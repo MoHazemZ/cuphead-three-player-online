@@ -1,0 +1,305 @@
+// C# 7.3, Cuphead GOG 1.3.4 x64, BepInEx 5, Unity 2017.4.9.
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using BepInEx.Configuration;
+using CupheadOnline.Net;
+using CupheadOnline.Sync;
+using UnityEngine;
+
+namespace CupheadOnline.UI
+{
+    internal static class LocalSettings
+    {
+        private enum Page { Closed, Pause, Controls, Display }
+        private sealed class Binding
+        {
+            public string label;
+            public ConfigEntry<KeyCode> first, second;
+            public int action;
+            public bool Held { get { return Input.GetKey(first.Value) || Input.GetKey(second.Value); } }
+            public bool Down { get { return Input.GetKeyDown(first.Value) || Input.GetKeyDown(second.Value); } }
+        }
+        private static readonly List<Binding> bindings = new List<Binding>();
+        private static readonly VirtualPad keyboard = new VirtualPad(), blocked = new VirtualPad();
+        private static Binding controls, display, pause;
+        private static Binding debugPanel, zoomOut, zoomIn, zoomReset;
+        private static ConfigEntry<bool> custom, mouseAim, showCursor;
+        private static ConfigEntry<string> graphics;
+        private static Page page;
+        private static ConfigEntry<KeyCode> capture;
+        private static bool ownsFreeze, suppressUntilRelease;
+        private static int mask, sampleFrame = -1, captureFrame;
+        private static Rect window;
+        private static Vector2 scroll;
+        private static string width, height, graphicsError;
+        private static bool fullscreen, vsync;
+        internal static bool Capturing { get { return capture != null || captureFrame == Time.frameCount; } }
+        internal static bool Open { get { return page != Page.Closed; } }
+        internal static bool ShowCursor { get { return Open || (showCursor != null && showCursor.Value && mouseAim.Value); } }
+        private static bool Blocked { get { return Open || mask != 0 || Overlay.Visible || !Application.isFocused || suppressUntilRelease; } }
+
+        private static Binding Bind(string name, int id, KeyCode key, KeyCode alt = KeyCode.None)
+        {
+            Binding b = new Binding { label = name, action = id,
+                first = Plugin.Instance.Config.Bind("Local controls", name, key, "Primary binding."),
+                second = Plugin.Instance.Config.Bind("Local controls", name + " alternate", alt, "Alternate binding.") };
+            bindings.Add(b); return b;
+        }
+        internal static void Init()
+        {
+            var config = Plugin.Instance.Config;
+            custom = config.Bind("Local controls", "Use custom keyboard", false, "Use the F10 bindings for the local seat.");
+            mouseAim = config.Bind("Local controls", "Aim at cursor", false, "Point ground weapons and plane peashots at the cursor.");
+            showCursor = config.Bind("Local controls", "Show aim cursor", true, "Show the cursor when aiming.");
+            Bind("Move left", -1, KeyCode.A, KeyCode.LeftArrow); Bind("Move right", -2, KeyCode.D, KeyCode.RightArrow);
+            Bind("Move up", -3, KeyCode.W, KeyCode.UpArrow); Bind("Move down", -4, KeyCode.S, KeyCode.DownArrow);
+            Bind("Jump or parry", 2, KeyCode.Space, KeyCode.Z); Bind("Shoot", 3, KeyCode.Mouse0, KeyCode.X);
+            Bind("EX or super", 4, KeyCode.Mouse1, KeyCode.V); Bind("Switch weapon", 5, KeyCode.Tab, KeyCode.Mouse2);
+            Bind("Lock aim", 6, KeyCode.LeftControl); Bind("Dash or shrink plane", 7, KeyCode.LeftShift);
+            pause = Bind("Pause", 8, KeyCode.Escape); Bind("Next page", 11, KeyCode.E); Bind("Previous page", 12, KeyCode.Q);
+            Bind("Confirm", 13, KeyCode.Return, KeyCode.Z); Bind("Back", 14, KeyCode.Escape, KeyCode.X);
+            Bind("Equip menu", 15, KeyCode.Backspace); Bind("Menu up", 16, KeyCode.UpArrow, KeyCode.W);
+            Bind("Menu left", 18, KeyCode.LeftArrow, KeyCode.A); Bind("Menu down", 19, KeyCode.DownArrow, KeyCode.S);
+            Bind("Menu right", 20, KeyCode.RightArrow, KeyCode.D); Bind("Swap", 26, KeyCode.C);
+            controls = Bind("Controls menu", -5, KeyCode.F10); display = Bind("Display menu", -6, KeyCode.F11);
+            debugPanel=Bind("Multiplayer debug panel",-7,KeyCode.F5);
+            zoomOut=Bind("Camera zoom out",-8,KeyCode.F6); zoomIn=Bind("Camera zoom in",-9,KeyCode.F7);
+            zoomReset=Bind("Reset camera zoom",-10,KeyCode.Home);
+            graphics = config.Bind("Local display", "Mode", "", "Local width,height,fullscreen,vsync.");
+            string[] parts = graphics.Value.Split(',');
+            int w,h;
+            if (parts.Length == 4 && int.TryParse(parts[0],out w) && int.TryParse(parts[1],out h) && ValidSize(w,h))
+            { Screen.SetResolution(w,h,parts[2]=="1"); QualitySettings.vSyncCount = parts[3]=="1" ? 1 : 0; }
+        }
+        private static bool ValidSize(int w,int h) { return w >= 640 && w <= 16384 && h >= 360 && h <= 16384; }
+        internal static void SampleAim(PadState pad)
+        {
+            pad.MouseAim = false;
+            if (!mouseAim.Value || Blocked || Screen.width < 1 || Screen.height < 1) return;
+            Rect area = Letterbox.Pixels();
+            Vector2 point = Input.mousePosition;
+            if (!area.Contains(point)) return;
+            pad.MouseViewport = new Vector2((point.x-area.x)/area.width,(point.y-area.y)/area.height);
+            pad.MouseAim = true;
+        }
+        private static void SampleKeyboard()
+        {
+            if (sampleFrame == Time.frameCount) return;
+            sampleFrame = Time.frameCount;
+            var pad = keyboard.Latest;
+            pad.Held = 0;
+            foreach (var b in bindings)
+            {
+                if (b.action < 0 || (b.action == 8 && Session.Role != Role.None)) continue;
+                if (b.Held) pad.Held |= 1u << b.action;
+                if (b.Down) pad.Presses[b.action]++;
+            }
+            pad.Axes[0] = (bindings[1].Held?1:0) - (bindings[0].Held?1:0);
+            pad.Axes[1] = (bindings[2].Held?1:0) - (bindings[3].Held?1:0);
+            pad.Axes[2] = Bit(pad,20)-Bit(pad,18); pad.Axes[3] = Bit(pad,16)-Bit(pad,19);
+            SampleAim(pad);
+        }
+        private static int Bit(PadState pad,int id) { return (int)((pad.Held >> id) & 1); }
+        internal static bool CameraShortcut(KeyCode original)
+        {
+            if (Blocked || Capturing || controls.Down || display.Down || Input.GetKeyDown(Plugin.MenuKey.Value)) return false;
+            switch (original)
+            {
+                case KeyCode.F5: return debugPanel.Down;
+                case KeyCode.F8: return zoomOut.Down;
+                case KeyCode.F9: return zoomIn.Down;
+                case KeyCode.F10: return zoomReset.Down;
+                default: return Input.GetKeyDown(original);
+            }
+        }
+        internal static VirtualPad LocalPad()
+        {
+            if (custom == null) return null;
+            if (Blocked) return blocked;
+            if (!custom.Value) return null;
+            SampleKeyboard(); return keyboard;
+        }
+        internal static PadState GuestInput()
+        {
+            var pad = LocalPad();
+            return pad == null ? null : pad.Latest;
+        }
+        private static void Freeze(bool value)
+        {
+            if (value && !ownsFreeze && PauseManager.state == PauseManager.State.Unpaused)
+            { PauseManager.Pause(); ownsFreeze = true; }
+            if (!value && ownsFreeze) { ownsFreeze = false; PauseManager.Unpause(); }
+        }
+        internal static void SendMask(Connection connection)
+        {
+            var w = new NetWriter(1); w.U8((byte)mask); connection.SendReliable(MsgType.PrivatePause,w);
+        }
+        internal static void SetSlotPaused(int slot, bool value)
+        {
+            if (Session.Role != Role.Host) return;
+            int bit = 1 << (slot-1), next = value ? (mask|bit) : (mask & ~bit);
+            if (next == mask) return;
+            mask = next; Freeze(mask != 0);
+            if (Session.SecondConnected && Session.Connection != null) SendMask(Session.Connection);
+            if (Session.ThirdConnected && Session.ThirdConnection != null) SendMask(Session.ThirdConnection);
+        }
+        internal static void ReceiveMask(int value) { mask = value & 7; }
+        internal static void ClientConnected()
+        {
+            if (!Open) return;
+            var request=new NetWriter(1); request.Bool(true);
+            Session.Connection.SendReliable(MsgType.PrivatePause,request);
+        }
+        internal static void OpenControls() { SetPage(Page.Controls); }
+        internal static void OpenDisplay() { SetPage(Page.Display); }
+        internal static void EndSession()
+        {
+            mask = 0; page = Page.Closed; capture = null; Freeze(false);
+        }
+        private static void SetPage(Page next)
+        {
+            bool before = Open;
+            page = next; capture = null; scroll = Vector2.zero;
+            if (next == Page.Display)
+            {
+                width = Screen.width.ToString(); height = Screen.height.ToString(); fullscreen = Screen.fullScreen;
+                vsync = QualitySettings.vSyncCount > 0; graphicsError = null;
+            }
+            if (before == Open) return;
+            if (Open) { Overlay.Visible = false; keyboard.Reset(); }
+            else suppressUntilRelease = true;
+            if (Session.Role == Role.Host) SetSlotPaused(1,Open);
+            else if (Session.Role == Role.None) Freeze(Open);
+            else if (Session.State == LinkState.Connected)
+            { var w = new NetWriter(1); w.Bool(Open); Session.Connection.SendReliable(MsgType.PrivatePause,w); }
+        }
+        internal static void Tick()
+        {
+            if (suppressUntilRelease && !Input.anyKey) suppressUntilRelease = false;
+            if (Capturing || !Application.isFocused) return;
+            if (controls.Down) { SetPage(page == Page.Controls ? Page.Closed : Page.Controls); return; }
+            if (display.Down) { SetPage(page == Page.Display ? Page.Closed : Page.Display); return; }
+            if (!Open && (Session.Role == Role.None || Overlay.Visible)) return;
+            bool pressed = pause.Down;
+            if (!custom.Value && Rewired.ReInput.isReady)
+            {
+                RemoteInput.Sampling = true;
+                try { pressed |= Rewired.ReInput.players.GetPlayer(0).GetButtonDown((int)CupheadButton.Pause); }
+                finally { RemoteInput.Sampling = false; }
+            }
+            if (pressed) SetPage(Open ? Page.Closed : Page.Pause);
+        }
+        internal static void Draw()
+        {
+            if (!Open)
+            {
+                if (mask != 0)
+                {
+                    string who = "";
+                    for (int i=0;i<3;i++) if ((mask & (1<<i))!=0) who += (who.Length==0?"":", ")+"P"+(i+1);
+                    GUI.Box(new Rect((Screen.width-235)/2,18,235,30),"Paused by " + who);
+                }
+                return;
+            }
+            float w=Mathf.Min(490,Screen.width-16), h=Mathf.Min(page == Page.Controls ? 590 : 310,Screen.height-16);
+            window=new Rect((Screen.width-w)/2,(Screen.height-h)/2,w,h);
+            GUI.depth=-100;
+            Color previous=GUI.color; GUI.color=new Color(.08f,.075f,.075f,.96f);
+            GUI.DrawTexture(window,Texture2D.whiteTexture); GUI.color=previous;
+            GUI.ModalWindow(0x143CA9,window,DrawWindow,"Your pause menu");
+        }
+        private static void DrawWindow(int id)
+        {
+            GUILayout.BeginArea(new Rect(12,25,window.width-24,window.height-34));
+            if (capture != null)
+            {
+                GUILayout.Label("Press a keyboard key or mouse button.");
+                Rect clearRect=GUILayoutUtility.GetRect(120,28), cancelRect=GUILayoutUtility.GetRect(120,28);
+                Event e=Event.current;
+                if (GUI.Button(clearRect,"Clear this binding")) { capture.Value=KeyCode.None; capture=null; captureFrame=Time.frameCount; }
+                else if (GUI.Button(cancelRect,"Cancel rebinding")) { capture=null; captureFrame=Time.frameCount; }
+                else if (captureFrame != Time.frameCount && (e.type == EventType.KeyDown && e.keyCode != KeyCode.None || e.type == EventType.MouseDown && e.button>=0 && e.button<=6 && !clearRect.Contains(e.mousePosition) && !cancelRect.Contains(e.mousePosition)))
+                {
+                    capture.Value=e.type==EventType.MouseDown ? (KeyCode)((int)KeyCode.Mouse0+e.button) : e.keyCode;
+                    capture=null; captureFrame=Time.frameCount; e.Use();
+                }
+            }
+            else
+            {
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Controls")) SetPage(Page.Controls);
+                if (GUILayout.Button("Display")) SetPage(Page.Display);
+                if (GUILayout.Button("Resume")) SetPage(Page.Closed);
+                GUILayout.EndHorizontal();
+                if (page==Page.Controls)
+                {
+                    custom.Value=GUILayout.Toggle(custom.Value,"Use custom keyboard and mouse bindings");
+                    mouseAim.Value=GUILayout.Toggle(mouseAim.Value,"Aim weapons at cursor");
+                    showCursor.Value=GUILayout.Toggle(showCursor.Value,"Show aim cursor");
+                    scroll=GUILayout.BeginScrollView(scroll);
+                    foreach (var b in bindings)
+                    {
+                        GUILayout.BeginHorizontal(); GUILayout.Label(b.label,GUILayout.Width(151));
+                        BindButton(b.first); BindButton(b.second); GUILayout.EndHorizontal();
+                    }
+                    GUILayout.BeginHorizontal(); GUILayout.Label("Online menu",GUILayout.Width(151)); BindButton(Plugin.MenuKey); GUILayout.EndHorizontal();
+                    GUILayout.EndScrollView();
+                }
+                else if (page==Page.Display)
+                {
+                    GUILayout.BeginHorizontal(); GUILayout.Label("Resolution"); width=GUILayout.TextField(width,5); GUILayout.Label("×"); height=GUILayout.TextField(height,5); GUILayout.EndHorizontal();
+                    fullscreen=GUILayout.Toggle(fullscreen,"Fullscreen"); vsync=GUILayout.Toggle(vsync,"VSync");
+                    if (GUILayout.Button("Apply display settings"))
+                    {
+                        int w,h;
+                        if (int.TryParse(width,out w) && int.TryParse(height,out h) && ValidSize(w,h))
+                        { Screen.SetResolution(w,h,fullscreen); QualitySettings.vSyncCount=vsync?1:0; graphics.Value=w+","+h+","+(fullscreen?"1":"0")+","+(vsync?"1":"0"); graphicsError=null; }
+                        else graphicsError="Enter a resolution from 640 × 360 through 16384 × 16384.";
+                    }
+                    if (graphicsError!=null) GUILayout.Label(graphicsError);
+                }
+                else if (page==Page.Pause) GUILayout.Label("Gameplay resumes when everyone closes their menu.");
+            }
+            GUILayout.EndArea();
+        }
+        private static void BindButton(ConfigEntry<KeyCode> key)
+        { if (GUILayout.Button(key.Value.ToString(),GUILayout.MinWidth(75))) { capture=key; captureFrame=Time.frameCount; } }
+    }
+
+    // The original multiplayer patch also binds F8 and F10 to camera scale even with its debug panel closed.
+    [HarmonyPatch(typeof(Cuphead8Debug),"Update")]
+    internal static class CameraKeys
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var original=AccessTools.Method(typeof(Input),"GetKeyDown",new[]{typeof(KeyCode)});
+            var replacement=AccessTools.Method(typeof(LocalSettings),"CameraShortcut");
+            foreach (var instruction in instructions)
+            {
+                if (instruction.Calls(original)) instruction.operand=replacement;
+                yield return instruction;
+            }
+        }
+    }
+    [HarmonyPatch(typeof(Cuphead8Debug),"OnGUI")]
+    internal static class CameraLabels
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            foreach (var instruction in instructions)
+            {
+                switch (instruction.operand as string)
+                {
+                    case "CUPHEAD 8P DEBUG  |  F5: HIDE": instruction.operand="MULTIPLAYER DEBUG"; break;
+                    case "Hide (F5)": instruction.operand="Hide"; break;
+                    case "Zoom Out (F8)": instruction.operand="Zoom out"; break;
+                    case "Zoom In (F9)": instruction.operand="Zoom in"; break;
+                    case "Reset (F10)": instruction.operand="Reset zoom"; break;
+                }
+                yield return instruction;
+            }
+        }
+    }
+}

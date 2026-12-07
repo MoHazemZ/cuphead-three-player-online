@@ -55,4 +55,3 @@ Internet play between separate households and Steam invite flows were untested i
 Based on nikrabaev's Online Co-op for Cuphead. The original MIT license and third-party notices are retained. [Upstream project](https://github.com/nikrabaev/cuphead-online-coop)
 
 The custom artwork uses the character reference supplied for this project and AI-assisted sprite drawings. Cuphead, Sonic and Dragon Ball characters and trademarks belong to their respective owners.
-

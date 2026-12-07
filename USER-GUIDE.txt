@@ -1,0 +1,88 @@
+Cuphead 3P 0.7.3 • Windows GOG 1.3.4 + The Delicious Last Course
+
+FIXES IN 0.7.3
+
+Reconnecting keeps your character when it is available. The F8 character choice updates P1's save-screen portrait. Character changes and releases wait until scene loading finishes. The host discards malformed input before changing control state, and old packets cannot postpone releasing stale controls. The Release button is disabled until a guest is connected.
+
+INSTALL OR UPDATE
+
+1. Close Cuphead. Use a copy of your GOG game folder with the DLC installed.
+2. Open the archive. Copy every item inside into the folder containing Cuphead.exe.
+   Allow Windows to merge folders and replace matching files.
+3. If you previously used the old two-player mod, move BepInEx\plugins\CupheadOnline.dll outside the plugins folder. The current plugin is CupheadOnline3P.dll.
+4. Everyone playing together should use the same release. Launch Cuphead.exe from the updated folder.
+
+PICK YOUR CHARACTER
+
+Choose a save, then press Left or Right in the orange PLEASE SELECT PLAYER row. Cycle through Cuphead, Mugman and the custom rose-haired character. Confirm when your portrait appears. You can also click P1 · Custom in the side panel. P1's choice is saved per slot and works solo or while hosting.
+
+In an online game, open F8 to choose Cuphead, Mugman or Rose for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character before the host can enter a level. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
+
+The rose character uses 1,273 custom drawings across 115 action sheets. This release revises 353 drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. P3 uses the rose palette by default. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The separate sprite-sheet download is for viewing or editing.
+
+HOST AND JOIN
+
+F8 opens or closes the online panel. The side-panel buttons on the save screen also open it.
+
+• Two people total. P1 chooses Host by IP. The friend chooses Join as P2.
+• Three people total. P1 chooses Host three players by IP. Each friend chooses a different slot, Join as P2 or Join as P3.
+• While hosting, use Copy IP next to the address you want to share. Copy includes the base UDP port. Use Next network if the PC has several adapters.
+• On the same Wi-Fi or a shared gaming VPN, copy the address for that network. Over the internet, use Show public IP for internet play, then Copy IP. This button looks up the host's public IPv4 through ipify. Public IP lookup can be retried.
+• Guests open F8, click Paste IP, check the address and choose their slot. Typing an IPv4 address or hostname also works. Both guests paste the SAME address. P3 adds one to the port automatically.
+• The default base UDP port is 27960. For direct internet play, forward UDP 27960 to the host PC for P2, and UDP 27961 for P3. Allow Cuphead through the host's firewall. If you set a different base port, forward that port and the next one. A shared gaming VPN is another option when the router cannot accept inbound connections.
+• The host picks the save and enters the map or a level. Guests can use their own keyboard or controller. Press a gameplay button after joining if your character has not appeared yet.
+• The host's game runs the action and saves progress. The F8 panel shows connection status, latency and traffic. Use Stop hosting or Disconnect to leave. The mod attempts reconnection for up to 60 seconds after a dropped link.
+
+MOUSE AIM AND INPUTS
+
+Press F10 or choose My controls in F8. Enable Use custom keyboard and mouse bindings to use the table below. Leave it off to use the game's existing controller and keyboard mappings. Aim weapons at cursor and Show aim cursor are independent toggles. To play with mouse aiming and mouse buttons, enable the custom bindings and cursor aiming together.
+
+Cursor aim points standard ground shots toward the pointer while you move independently. The plane peashot, peashot EX and basic laser also follow the pointer. Weapon-specific behavior such as bomb arcs, homing, spread and special attacks still applies. Each guest aims on their own screen.
+
+Default custom bindings
+
+  Movement                         W A S D or arrow keys
+  Jump / parry                     Space or Z
+  Shoot                            Left mouse or X
+  EX / super                       Right mouse or V
+  Switch weapon                    Tab or middle mouse
+  Lock aim                         Left Ctrl
+  Dash / shrink plane              Left Shift
+  Pause                            Esc
+  Next / previous page             E / Q
+  Confirm                          Enter or Z
+  Back                             Esc or X
+  Equip menu                       Backspace
+  Menu directions                  Arrow keys or W A S D
+  Swap                             C
+  Online panel                     F8
+  Controls                         F10
+  Display                          F11
+  Multiplayer debug panel          F5
+  Zoom out / zoom in               F6 / F7
+  Reset camera zoom                Home
+
+Click a binding, then press the desired keyboard key or mouse button. The two columns are primary and alternate inputs. Clear this binding empties that slot. Cancel rebinding keeps its previous value. Function keys and side mouse buttons are supported when Unity receives them. You can also change the F8, F10 and F11 shortcuts here. These preferences are saved on your PC.
+
+PRIVATE PAUSE AND DISPLAY
+
+In an online game, press your Pause binding or your controller's pause button. F10 and F11 also open private menus. Other players see who paused and can open their own menus. Control changes and display settings stay on the PC that changed them. Gameplay resumes once everyone has selected Resume or closed their menu. Leaving the session releases that player's pause.
+
+Press F11 or click My display in F8. Enter a width and height, choose fullscreen or windowed mode, toggle VSync, and select Apply display settings. In solo play, the normal game pause menu is also available.
+
+MULTIPLAYER GAME OPTIONS
+
+• On the host, F6 and F7 change the game camera zoom on the map and in Run & Gun levels. Home restores normal zoom. F8 and F10 open their menus without changing camera size. You can rebind the camera keys in F10.
+• Press F5 for the bundled multiplayer debug panel. It shows alive players, difficulty, enemy health multiplier, input status and camera zoom. Its buttons change camera zoom or starting health (1–9). Apply Now applies the health setting. Reset Achievements clears the bundled mod's achievement progress.
+• The game's Options menu includes multiplayer difficulty outside a level. The bundled patch offers Easy, Normal, Hard and Extreme. The host's gameplay settings affect the shared game.
+• The bundled patch also includes mod achievements, points, optional achievement sounds and popups, and player colors and patterns. Look for Mod Achievements in the game's level pause menu in solo play. The game's native controller mapper includes Player Color. Some colors require achievement points.
+
+SAVES, SETTINGS AND CONNECTION TROUBLE
+
+• The host can pick any existing save. The mod's default save-backup setting keeps up to ten changed snapshots under BepInEx\CupheadOnline\SaveBackups when starting online sessions.
+• Local settings are in BepInEx\config\dev.cupheadonline.mod.cfg. This includes input bindings, display mode, player name, remembered address, port, backup settings and network send interval. A send interval of 1 sends every frame, and 2 sends every other frame.
+• Missing F8 menu. Check that the mod folders are beside the Cuphead.exe you launched. Open BepInEx\LogOutput.log and look for Cuphead three-player online.
+• P2 works but P3 cannot join. Start Host three players by IP and make sure the second UDP port is reachable. P3 should paste the base port exactly as the host copied it.
+• A guest can connect on Wi-Fi but not over the internet. Check the host firewall, UDP forwarding and whether the provider uses carrier-grade NAT. The address alone does not establish an inbound route.
+• Custom bindings seem inactive. Open F10 and enable Use custom keyboard and mouse bindings. If aiming still follows the keyboard, enable Aim weapons at cursor too.
+• To return to native input, turn off the two custom input toggles. F8 also provides My controls and My display if you change a shortcut.

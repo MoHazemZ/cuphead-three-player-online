@@ -1,0 +1,14 @@
+bin/
+obj/
+dist/
+.vs/
+.idea/
+*.dll
+*.pdb
+*.exe
+*.sav
+*.log
+*.user
+*.rsp
+.env
+.env.*
