@@ -4,6 +4,21 @@ Version 0.7.3 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The 
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
+## Download and install
+
+Download the copy-paste package from the v0.7.3 release. Sign in to a GitHub account with access to this private repository. [Open the release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.7.3)
+
+- [Copy-paste RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.3/Cuphead-3P-0.7.3-Copy-Paste.rar)
+- [Copy-paste ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.3/Cuphead-3P-0.7.3-Copy-Paste.zip)
+- [SHA-256 checksums](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.3/SHA256SUMS.txt)
+
+1. Close Cuphead.
+2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
+3. Launch that copy of Cuphead.exe. Everyone playing together should install the same release.
+4. Press F8 to host or join and choose your character. F10 opens controls and F11 opens display settings.
+
+The archive includes the mod plugins, loader files, custom sprite textures, GOG compatibility files and a full README. Use it with Windows x64 GOG Cuphead 1.3.4 and your installed DLC.
+
 ## Features
 
 - F8 online menu with host address copying, address pasting and player selection.
@@ -55,3 +70,4 @@ Internet play between separate households and Steam invite flows were untested i
 Based on nikrabaev's Online Co-op for Cuphead. The original MIT license and third-party notices are retained. [Upstream project](https://github.com/nikrabaev/cuphead-online-coop)
 
 The custom artwork uses the character reference supplied for this project and AI-assisted sprite drawings. Cuphead, Sonic and Dragon Ball characters and trademarks belong to their respective owners.
+
