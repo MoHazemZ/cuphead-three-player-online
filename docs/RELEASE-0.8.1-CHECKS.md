@@ -34,7 +34,7 @@ Actual game Mono, median milliseconds for four discovery iterations. These are n
 - The lag tests used three local game processes and a local UDP proxy. A real friend session, different ISP, Wi-Fi, router/NAT path and public internet remain unverified.
 - The local proxy simulation does not reproduce every loss burst, bufferbloat or route change that may cause a friend's spikes.
 - Automated input exercised native game menus, but physical keyboard/gamepad behavior was not independently retested. Steam transport and every boss/screen were not covered.
-- GitHub-hosted CI was not run. Six runtime-typed hook lookups are outside static HookCheck coverage.
+- [GitHub Actions protocol/session CI passed](https://github.com/MoHazemZ/cuphead-three-player-online/actions/runs/48183219440). Six runtime-typed hook lookups are outside static HookCheck coverage.
 - The timing comparison covers scene discovery only and does not establish whole-game FPS gains.
 
-SHA-256 values for the copy-paste ZIP/RAR, plugin-update ZIP and embedded DLL are listed in [SHA256SUMS-0.8.1.txt](SHA256SUMS-0.8.1.txt). The copy-paste archives are attached to the v0.8.1 GitHub release.
+SHA-256 values for the published plugin-update ZIP and embedded DLL are listed in [SHA256SUMS-0.8.1.txt](SHA256SUMS-0.8.1.txt). The GitHub release includes the mod-only plugin update; the local full copy-paste archives contain Cuphead game files and are not uploaded.

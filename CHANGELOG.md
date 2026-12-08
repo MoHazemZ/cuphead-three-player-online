@@ -13,6 +13,7 @@ v0.8.1 is the cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delic
 - Primary build runs HookCheck before packaging; explicit portable game/loader references, linked-source protocol/session tests and CI workflow.
 - Plum Rose artwork, game assemblies, animation sheets, DLC files and gameplay balance retained.
 - The exact update-package DLL passed a three-copy gameplay regression and local UDP loss/jitter/reconnect simulation. See [v0.8.1 verification results](docs/RELEASE-0.8.1-CHECKS.md); real internet and a friend's PC remain unverified.
+- GitHub provides the mod-only Plugin-Update ZIP; each player needs an existing Cuphead GOG 1.3.4 + DLC installation. The complete local copy-paste archive bundles game data and is not uploaded.
 
 ## v0.8.0 — Boss-card controls, optional Ready, performance and Rose card
 

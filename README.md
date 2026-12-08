@@ -4,6 +4,8 @@ Version 0.8.1 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The 
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
+Download the [v0.8.1 release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.1). The release's `Cuphead-3P-0.8.1-Plugin-Update.zip` contains mod and loader files, not Cuphead game data. Each player needs their own Windows x64 GOG Cuphead 1.3.4 installation with DLC; close the game and extract the ZIP into the folder containing `Cuphead.exe`.
+
 The cumulative update adds native online menus and original health sprites, packet-loss recovery and network controls, local teammate/bullet visibility options, and corrected Esc/Back routing. [Every feature and change since v0.7.4](CHANGELOG.md).
 
 ![Three-player gameplay with local-player marker and faded teammates](docs/images/three-player-0.7.4.png)
@@ -14,7 +16,7 @@ Uses **protocol 8**: every participating PC must update. A connection-generation
 
 F8 shows per-peer bandwidth and offers separate P2/P3 address copying. P3 invites use `p3://host:actual-port`; plain/base-port joining remains supported. F9 or the F8 Export button saves a bounded local diagnostics report under `BepInEx/CupheadOnline/Diagnostics`. Address/path/credential patterns are redacted; player names and other log content can remain. Nothing uploads automatically. Update checks now target this repository.
 
-`Build.ps1` runs HookCheck before packaging. Portable protocol and actual-session source tests run without game binaries; the CI workflow runs both suites. Real internet play remains unverified.
+`Build.ps1` runs HookCheck before packaging. Portable protocol and actual-session source tests run without game binaries; [GitHub Actions passed](https://github.com/MoHazemZ/cuphead-three-player-online/actions/runs/48183219440) for the v0.8.1 source. Real internet play remains unverified.
 
 See [v0.8.1 verification results](docs/RELEASE-0.8.1-CHECKS.md) for exact-artifact checks, runtime coverage, and remaining test limits.
 
@@ -54,14 +56,14 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ## Download and install
 
-The local v0.8.1 copy-paste RAR/ZIP are alongside this project in `outputs`. The last published release is [v0.8.0](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.0); it cannot connect to this protocol-8 build.
+Download the [v0.8.1 GitHub release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.1) and use `Cuphead-3P-0.8.1-Plugin-Update.zip`. It contains mod and loader files, not Cuphead game data; each player needs their own Windows x64 GOG Cuphead 1.3.4 installation with DLC. The complete local copy-paste archives in the workspace contain game files and are not part of the GitHub release.
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
 3. Launch that copy of Cuphead.exe. Everyone playing together should install the same release.
 4. Press F8 to host or join, choose your character, and optionally enable Require everyone Ready. F10 opens controls and F11 opens display settings.
 
-The archive includes the mod plugins, loader files, custom sprite textures, GOG compatibility files and a full README. Use it with Windows x64 GOG Cuphead 1.3.4 and your installed DLC.
+The Plugin-Update archive includes the mod plugins, loader files, custom sprite textures, GOG compatibility plugin and a README. It does not include game data. Use it with your own Windows x64 GOG Cuphead 1.3.4 installation and DLC.
 
 ## Features
 
