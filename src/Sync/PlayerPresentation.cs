@@ -12,6 +12,8 @@ namespace CupheadOnline.Sync
         internal const byte Projectile=1, Revive=2;
         private static readonly HashSet<SpriteRenderer> applied=new HashSet<SpriteRenderer>();
         private static readonly List<SpriteRenderer> spriteBuffer=new List<SpriteRenderer>();
+        private static readonly List<SpriteRenderer> deadGuests=new List<SpriteRenderer>();
+        private static readonly List<SpriteRenderer> arrowSprites=new List<SpriteRenderer>();
         private static readonly Dictionary<SpriteRenderer,byte> guest_kinds=new Dictionary<SpriteRenderer,byte>();
         private struct Original {public SpriteRenderer sprite; public Color color;}
         private struct PlayerRoot {public Component root;public byte owner;}
@@ -21,6 +23,9 @@ namespace CupheadOnline.Sync
         private static readonly Dictionary<SpriteRenderer,byte> guests=new Dictionary<SpriteRenderer,byte>();
         private static readonly Dictionary<SpriteRenderer,Vector3> guest_anchors=new Dictionary<SpriteRenderer,Vector3>();
         private static Texture2D cursor,arrow;
+        private static GUISkin arrowSkin;
+        private static GUIStyle arrowStyle;
+        private static readonly string[] playerLabels={"P1","P2","P3"};
         private static Vector3 local_bottom;
         private static bool has_local;
         private static int last_camera_frame=-10;
@@ -43,7 +48,7 @@ namespace CupheadOnline.Sync
             if(attack!=0){owner=attack;kind=Projectile;return;}
             var explosion=renderer.GetComponentInParent<WeaponExploderProjectileExplosion>();
             if(explosion!=null) {
-                var weapon=AccessTools.Field(typeof(WeaponExploderProjectileExplosion),"weapon").GetValue(explosion);
+                var weapon=ShotOwnership.ExplosionWeapon.GetValue(explosion);
                 owner=ShotOwnership.Player(weapon);kind=Projectile;if(owner!=0)ShotOwnership.Roots[explosion.transform]=owner;return;
             }
             for(int i=roots.Count-1;i>=0;i--) {
@@ -112,11 +117,12 @@ namespace CupheadOnline.Sync
             if(Session.Role==Role.None || camera.targetTexture!=null)return;
             if(last_camera_frame!=Time.frameCount){has_local=false;last_camera_frame=Time.frameCount;}
             if(Session.Role==Role.Client) {
-                var dead=new List<SpriteRenderer>();
+                var dead=deadGuests;dead.Clear();
                 foreach(var item in guests) {
                     if(item.Key==null)dead.Add(item.Key);else {byte kind;guest_kinds.TryGetValue(item.Key,out kind);Apply(item.Key,item.Value,kind,camera);}
                 }
                 foreach(var item in dead){guests.Remove(item);guest_anchors.Remove(item);guest_kinds.Remove(item);}
+                dead.Clear();
             } else {
                 for(int i=roots.Count-1;i>=0;i--) {
                     if(roots[i].root==null){roots.RemoveAt(i);continue;}
@@ -155,7 +161,7 @@ namespace CupheadOnline.Sync
         {
             for(int i=roots.Count-1;i>=0;i--)if(roots[i].root==null)roots.RemoveAt(i);
             if(Session.Role!=Role.None)return;
-            Restore();ShotOwnership.Roots.Clear();ShotOwnership.PendingExplosions.Clear();guests.Clear();guest_anchors.Clear();guest_kinds.Clear();
+            Restore();deadGuests.Clear();arrowSprites.Clear();ShotOwnership.Roots.Clear();ShotOwnership.PendingExplosions.Clear();guests.Clear();guest_anchors.Clear();guest_kinds.Clear();
         }
         private static Texture2D Shape(bool is_cursor)
         {
@@ -175,26 +181,32 @@ namespace CupheadOnline.Sync
             if(Event.current.type!=EventType.Repaint)return;
             GUI.depth=-200;
             has_local=false;
-            if(Session.Role==Role.Client) {
+            bool show_arrow=Session.Role!=Role.None && LocalSettings.LocalArrow.Value && !NativeMenus.BackContext && !LocalSettings.Open && !Overlay.Visible;
+            if(show_arrow && Session.Role==Role.Client) {
                 foreach(var pair in guests)Locate(pair.Key,pair.Value);
-            } else if(Session.Role==Role.Host) {
-                foreach(var item in roots)if(item.root!=null && (item.root is AbstractPlayerController || item.root is MapPlayerController))
-                    foreach(var sprite in item.root.GetComponentsInChildren<SpriteRenderer>(false))Locate(sprite,item.owner);
+            } else if(show_arrow && Session.Role==Role.Host) {
+                foreach(var item in roots)if(item.root!=null && (item.root is AbstractPlayerController || item.root is MapPlayerController)) {
+                    item.root.GetComponentsInChildren<SpriteRenderer>(false,arrowSprites);
+                    foreach(var sprite in arrowSprites)Locate(sprite,item.owner);
+                }
             }
+            arrowSprites.Clear();
             if(LocalSettings.AimCursor) {
                 if(cursor==null)cursor=Shape(true);
                 Vector3 pos=Input.mousePosition;
                 GUI.DrawTexture(new Rect(pos.x-10,Screen.height-pos.y-10,20,20),cursor);
             }
-            if(Session.Role!=Role.None && LocalSettings.LocalArrow.Value && has_local && !NativeMenus.BackContext &&
-                !LocalSettings.Open && !Overlay.Visible) {
+            if(show_arrow && has_local) {
                 if(arrow==null)arrow=Shape(false);
                 float x=Mathf.Clamp(local_bottom.x,14,Screen.width-14);
                 float y=Mathf.Clamp(Screen.height-local_bottom.y+5,6,Screen.height-28);
                 GUI.DrawTexture(new Rect(x-9,y,18,18),arrow);
-                var style=new GUIStyle(GUI.skin.label) {alignment=TextAnchor.MiddleCenter,fontSize=11};
-                style.normal.textColor=new Color(1f,.87f,.27f);
-                GUI.Label(new Rect(x-21,y+17,42,16),"P"+(Session.Role==Role.Client?Session.ClientSlot:1),style);
+                if(arrowStyle==null || arrowSkin!=GUI.skin) {
+                    arrowSkin=GUI.skin;arrowStyle=new GUIStyle(arrowSkin.label) {alignment=TextAnchor.MiddleCenter,fontSize=11};
+                    arrowStyle.normal.textColor=new Color(1f,.87f,.27f);
+                }
+                int local=Session.Role==Role.Client?Session.ClientSlot:1;
+                GUI.Label(new Rect(x-21,y+17,42,16),playerLabels[Mathf.Clamp(local-1,0,2)],arrowStyle);
             }
         }
     }

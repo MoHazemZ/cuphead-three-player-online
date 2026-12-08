@@ -16,6 +16,7 @@ namespace CupheadOnline.Sync
         private static readonly List<Transform> dead=new List<Transform>();
         private static readonly Dictionary<Type,FieldInfo> playerFields=new Dictionary<Type,FieldInfo>();
         private static readonly Dictionary<Type,FieldInfo> capturedFields=new Dictionary<Type,FieldInfo>();
+        internal static readonly FieldInfo ExplosionWeapon=AccessTools.Field(typeof(WeaponExploderProjectileExplosion),"weapon");
         internal static bool Combat(Type type)
         {
             return typeof(AbstractProjectile).IsAssignableFrom(type) || typeof(AbstractLevelWeapon).IsAssignableFrom(type) ||
@@ -70,7 +71,7 @@ namespace CupheadOnline.Sync
             for(int i=PendingExplosions.Count-1;i>=0;i--) {
                 var effect=PendingExplosions[i];
                 if(effect==null){PendingExplosions.RemoveAt(i);continue;}
-                byte owner=Player(AccessTools.Field(typeof(WeaponExploderProjectileExplosion),"weapon").GetValue(effect));
+                byte owner=Player(ExplosionWeapon.GetValue(effect));
                 if(owner!=0){Roots[effect.transform]=owner;PendingExplosions.RemoveAt(i);}
             }
             dead.Clear();foreach(var item in Roots)if(item.Key==null)dead.Add(item.Key);

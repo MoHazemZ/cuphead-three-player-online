@@ -1,6 +1,7 @@
 // C# 7.3; Cuphead 1.3.4 GOG x64 with multiplayer assembly; BepInEx 5 on Unity 2017.4.9.
 using System;
 using System.Text;
+using System.Runtime.InteropServices;
 
 namespace CupheadOnline.Net
 {
@@ -61,6 +62,12 @@ namespace CupheadOnline.Net
 
     public sealed class NetWriter
     {
+        [StructLayout(LayoutKind.Explicit)]
+        private struct FloatBits
+        {
+            [FieldOffset(0)] public float Value;
+            [FieldOffset(0)] public int Bits;
+        }
         public byte[] Buffer;
         public int Length;
 
@@ -105,7 +112,8 @@ namespace CupheadOnline.Net
 
         public void F32(float v)
         {
-            I32(BitConverter.ToInt32(BitConverter.GetBytes(v), 0));
+            // Reinterpret without allocating, then retain the protocol's explicit little-endian encoding.
+            I32(new FloatBits { Value = v }.Bits);
         }
 
         public void VarU(uint v)
@@ -121,9 +129,10 @@ namespace CupheadOnline.Net
         public void Str(string s)
         {
             if (s == null) s = string.Empty;
-            byte[] bytes = Encoding.UTF8.GetBytes(s);
-            VarU((uint)bytes.Length);
-            Bytes(bytes, 0, bytes.Length);
+            int count = Encoding.UTF8.GetByteCount(s);
+            VarU((uint)count);
+            Ensure(count);
+            Length += Encoding.UTF8.GetBytes(s, 0, s.Length, Buffer, Length);
         }
 
         public void Bytes(byte[] src, int offset, int count)

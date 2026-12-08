@@ -1,6 +1,15 @@
-# Changes from v0.7.4 to v0.7.8
+# Changes from v0.7.4 to v0.7.9
 
-v0.7.8 is the complete cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+v0.7.9 is the complete cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+
+## v0.7.9 — Performance cleanup
+
+- Removed per-float temporary arrays and temporary UTF-8 byte arrays in the serializer, preserving bytes and protocol 7.
+- Reused per-connection unreliable payload storage, with independent peer ownership and unchanged reliable retransmit storage.
+- Reused input/camera writers, visibility/arrow lists and arrow style; cached fixed reflection metadata and reused shop labels/menu-state comparisons.
+- Retained existing input/gameplay/animation timing, send cadence, dynamic sprite discovery, periodic recovery, native Escape behavior, three seats, all character assets and GOG DLC files.
+- Exact-source wire/lifetime tests, target-Mono operation benchmarks, scripted three-player gameplay/menu/visibility/revival/DLC checks and fresh protocol-7 simulated loss/reconnect checks passed.
+- The full package changes only the online plugin and README relative to v0.7.8. Overall frame performance remains inconclusive; [measurements and limits](docs/PERFORMANCE.md).
 
 ## v0.7.8 — Escape / Back routing
 

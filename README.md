@@ -1,6 +1,6 @@
 # Cuphead three-player online
 
-Version 0.7.8 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.7.9 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
@@ -8,13 +8,17 @@ The cumulative update adds native online menus and original health sprites, pack
 
 ![Three-player gameplay with local-player marker and faded teammates](docs/images/three-player-0.7.4.png)
 
-## 0.7.8 update
+## 0.7.9 performance update
+
+Reduces float/text/packet allocations, reuses input/camera writers and local visibility lists, and caches fixed reflection metadata. Per-connection snapshot storage preserves queued payload copies; reliable ACK/retransmit storage stays separate. Protocol 7, send cadence, dynamic renderer discovery and periodic recovery refreshes are retained. The full copy-paste package preserves all existing artwork and DLC compatibility files. See [performance measurements and test limits](docs/PERFORMANCE.md).
+
+## Retained from 0.7.8
 
 Esc now backs out of native ONLINE CO-OP/Join-P2/P3 pages and save selection, including guest input. It opens the native pause menu on the root world map and acts as Back in equipment, shop and map dialogs. An open F8 lobby or private settings page closes first and consumes the key until release. F10/F11 remain private settings shortcuts; private level pause is retained. Equipment ownership now checks its independent active state, and guests distinguish a root map from an open native page. All PCs should update together; protocol remains 7.
 
 ## Retained from 0.7.7
 
-F11 / F8 > My display adds local hide/fade settings for teammates and friends' bullets, each with a 0-100% numeric field and slider. Own character/shots and enemies remain visible. The default revive exception shows teammates' ghosts at native opacity; living characters return to the selected visibility after reviving. Each PC saves its own preferences. Protocol 7 carries shot ownership/revive metadata, so all peers should install 0.7.8 together.
+F11 / F8 > My display adds local hide/fade settings for teammates and friends' bullets, each with a 0-100% numeric field and slider. Own character/shots and enemies remain visible. The default revive exception shows teammates' ghosts at native opacity; living characters return to the selected visibility after reviving. Each PC saves its own preferences. Protocol 7 carries shot ownership/revive metadata, so all peers should install 0.7.9 together.
 
 ![Local visibility options](docs/images/visibility-options-0.7.7.png)
 
@@ -32,11 +36,11 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ## Download and install
 
-Download the complete copy-paste package from the v0.7.8 release. [Open the release and cumulative notes](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.7.8)
+Download the complete copy-paste package from the v0.7.9 release. [Open the release and cumulative notes](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.7.9)
 
-- [Copy-paste RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.8/Cuphead-3P-0.7.8-Copy-Paste.rar)
-- [Copy-paste ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.8/Cuphead-3P-0.7.8-Copy-Paste.zip)
-- [SHA-256 checksums](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.8/SHA256SUMS-0.7.8.txt)
+- [Copy-paste RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.9/Cuphead-3P-0.7.9-Copy-Paste.rar)
+- [Copy-paste ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.9/Cuphead-3P-0.7.9-Copy-Paste.zip)
+- [SHA-256 checksums](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.9/SHA256SUMS-0.7.9.txt)
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
@@ -61,7 +65,7 @@ The archive includes the mod plugins, loader files, custom sprite textures, GOG 
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,181 alternate sprite bindings.
 
-Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4-v0.7.8 history. All PCs should install v0.7.8; the network protocol is 7.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4-v0.7.9 history. All PCs should install v0.7.9; the network protocol is 7.
 
 ## Build on Windows
 
@@ -75,7 +79,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.7.8-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.7.9-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 
@@ -92,6 +96,8 @@ dotnet build .\CupheadOnline.csproj -c Release -p:GameManaged='D:\Games\Cuphead-
 - tools/HookCheck checks named game hooks for the SDK-style build.
 
 ## Verification
+
+v0.7.9 compiled and passed exact-source codec/queue tests, actual-game Mono operation benchmarks, scripted three-player menu/gameplay/visibility/revival/DLC checks, and fresh protocol-7 simulated loss/reconnect checks. The full RAR/ZIP have identical 43-file payloads; only the online plugin and README changed from v0.7.8. Whole-game frame timings were mixed; no general FPS gain is established. [Measurements and coverage](docs/PERFORMANCE.md).
 
 All v0.7.5-v0.7.8 plugins compiled. Local three-instance checks covered native menus/original HUD, protocol-6 simulated loss/reconnect recovery, independent visibility with death/revival/plane/DLC rendering, and scripted Esc routing. Real Escape was observed in the v0.7.8 host Join P2 lobby; physical guest/map/equipment coverage remains unverified. Full RAR/ZIP payloads were independently tested, extracted and compared; SHA-256 checksums are attached to the release.
 

@@ -1,6 +1,14 @@
-Cuphead 3P 0.7.8 • Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.7.9 • Windows GOG 1.3.4 + The Delicious Last Course
 
-NEW IN 0.7.8 - ESC / BACK MENU FIX
+NEW IN 0.7.9 - PERFORMANCE CLEANUP
+
+This update reduces temporary managed-memory allocations during network serialization and local rendering. It reuses input/camera writers and per-connection snapshot storage, avoids temporary float/text byte arrays, caches fixed menu/projectile reflection metadata, and reuses visibility/arrow scratch data. Shop labels reuse their bookkeeping too.
+
+Controls, player count, gameplay, animation timing, send frequency, protocol 7, dynamic bullet/effect discovery and periodic packet-loss recovery remain as before. The original health HUD, custom Rose art, GOG DLC compatibility, all local visibility options and the 0.7.8 Escape fixes are included. No new setting needs to be enabled for these changes.
+
+Close Cuphead and copy the complete archive into the game folder. Install 0.7.9 on every participating PC. Existing per-PC preferences remain in the local configuration file. This cleanup does not guarantee a particular FPS or remove internet/Wi-Fi latency; the same F8 world-update controls remain available if upload bandwidth is limited.
+
+RETAINED FROM 0.7.8 - ESC / BACK MENU FIX
 
 Esc now belongs to the current screen before custom pause:
 - Title ONLINE CO-OP / JOIN GAME / PLAYER 2 or PLAYER 3 / IP entry: Esc backs through the online pages to the native main menu. During IP editing the first Back finishes editing.
@@ -9,7 +17,7 @@ Esc now belongs to the current screen before custom pause:
 - F8 lobby or YOUR SETTINGS already open: Esc closes that local overlay/settings page. The same key press is consumed until release so it cannot also open another menu underneath.
 - During a level, the private pause menu remains available. F10 (My controls) and F11 (My display) remain local shortcuts on maps and in levels. Native map menus are shared; private F10/F11 pages stay on your computer.
 
-Install 0.7.8 on every PC to get the input fix on each seat. Protocol remains 7. The complete archive retains the three-seat limit, custom character/art, original HUD, local visibility controls and DLC compatibility.
+Install the current release on every PC to get the fixes on each seat. Protocol remains 7. The complete archive retains the three-seat limit, custom character/art, original HUD, local visibility controls and DLC compatibility.
 
 RETAINED FROM 0.7.7 - LOCAL VISIBILITY OPTIONS
 
@@ -25,7 +33,7 @@ Hide toggles override the matching percentage while enabled. The revive option o
 
 Each computer saves its own preferences. Your friend can choose entirely different values. Visibility changes affect camera rendering only, preserving collisions, damage, parrying/revival, and the state streamed to other players. Defaults retain the prior behavior: 40% teammate opacity, 100% friend-shot opacity, hide toggles off, revive visibility on.
 
-IMPORTANT: Everyone should install 0.7.8 together. The network protocol remains 7 so guest screens receive explicit shot ownership and revive flags. Builds using older network protocols cannot join this version. Install the complete archive with Cuphead closed; the custom character, original health HUD, native online menu and DLC compatibility files remain included.
+IMPORTANT: Everyone should install 0.7.9 together. The network protocol remains 7 so guest screens receive explicit shot ownership and revive flags. Builds using older network protocols cannot join this version. Install the complete archive with Cuphead closed; the custom character, original health HUD, native online menu and DLC compatibility files remain included.
 
 RETAINED FROM 0.7.6 - PACKET-LOSS RECOVERY AND BANDWIDTH CONTROL
 

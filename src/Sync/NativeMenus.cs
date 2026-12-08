@@ -13,6 +13,12 @@ namespace CupheadOnline.Sync
     internal static class NativeMenus
     {
         private static byte remote_context;
+        private static readonly FieldInfo pause_field=AccessTools.Field(typeof(MapUI),"pauseUI");
+        private static readonly FieldInfo shopper_field=AccessTools.Field(typeof(ShopScene),"activeShopper");
+        private static readonly FieldInfo players_field=AccessTools.Field(typeof(ShopScene),"eightPlayers");
+        private static readonly MethodInfo item_getter=AccessTools.PropertyGetter(typeof(ShopScenePlayer),"CurrentItem");
+        private static readonly string[] text_fields={"displayNameText","subText","descriptionText"};
+        private static readonly FieldInfo[] text_members={AccessTools.Field(typeof(ShopScenePlayer),"displayNameText"),AccessTools.Field(typeof(ShopScenePlayer),"subText"),AccessTools.Field(typeof(ShopScenePlayer),"descriptionText")};
         private static readonly Dictionary<TMPro.TextMeshProUGUI,Text> shop_texts=new Dictionary<TMPro.TextMeshProUGUI,Text>();
         private sealed class ShopLabel {public Text text;public UiState state;public int frame;}
         private static readonly Dictionary<int,ShopLabel> shop_labels=new Dictionary<int,ShopLabel>();
@@ -21,12 +27,15 @@ namespace CupheadOnline.Sync
             Text text=graphic as Text;if(text==null || ShopScene.Current==null)return;
             bool owned=false;foreach(var candidate in shop_texts.Values)if(candidate==text){owned=true;break;}
             if(!owned)return;
-            shop_labels[text.GetInstanceID()]=new ShopLabel {text=text,state=state,frame=Time.frameCount};
+            ShopLabel label;int id=text.GetInstanceID();
+            if(!shop_labels.TryGetValue(id,out label)){label=new ShopLabel();shop_labels[id]=label;}
+            label.text=text;label.state=state;label.frame=Time.frameCount;
         }
         private static void ReadableShop(ShopScenePlayer player)
         {
-            foreach(string field in new[]{"displayNameText","subText","descriptionText"}) {
-                var source=(TMPro.TextMeshProUGUI)AccessTools.Field(typeof(ShopScenePlayer),field).GetValue(player);
+            for(int i=0;i<text_fields.Length;i++) {
+                string field=text_fields[i];
+                var source=(TMPro.TextMeshProUGUI)text_members[i].GetValue(player);
                 if(source==null || source.font==null)continue;
                 Text text;
                 if(!shop_texts.TryGetValue(source,out text) || text==null) {
@@ -51,7 +60,8 @@ namespace CupheadOnline.Sync
                 text.color=color;text.lineSpacing=1f;
             }
         }
-        private static string last_payload, item_title="", item_description="";
+        private static string last_title, last_description, item_title="", item_description="";
+        private static byte last_context;
         private static float last_sent;
         private static bool previousBackPage;
         internal static string DisplayScene {get {
@@ -76,7 +86,7 @@ namespace CupheadOnline.Sync
                 if(MapBasicStartUI.Current!=null && MapBasicStartUI.Current.CurrentState!=AbstractMapSceneStartUI.State.Inactive)return true;
                 if(SpeechBubble.Instance!=null && SpeechBubble.Instance.displayState==SpeechBubble.DisplayState.WaitForSelection)return true;
                 if(MapUI.Current!=null) {
-                    var pause=AccessTools.Field(typeof(MapUI),"pauseUI").GetValue(MapUI.Current) as MapPauseUI;
+                    var pause=pause_field.GetValue(MapUI.Current) as MapPauseUI;
                     if(pause!=null && pause.state!=AbstractPauseGUI.State.Unpaused)return true;
                 }
             }
@@ -95,19 +105,18 @@ namespace CupheadOnline.Sync
             string title="", description="";
             ShopScene shop=ShopScene.Current;
             if(shop!=null) {
-                int seat=(int)AccessTools.Field(typeof(ShopScene),"activeShopper").GetValue(shop);
-                var players=(ShopScenePlayer[])AccessTools.Field(typeof(ShopScene),"eightPlayers").GetValue(shop);
+                int seat=(int)shopper_field.GetValue(shop);
+                var players=(ShopScenePlayer[])players_field.GetValue(shop);
                 if(seat>=0 && seat<3 && players!=null && players[seat]!=null && players[seat].items!=null && players[seat].items.Count>0) {
                     ReadableShop(players[seat]);
-                    var item=(ShopSceneItem)AccessTools.PropertyGetter(typeof(ShopScenePlayer),"CurrentItem").Invoke(players[seat],null);
+                    var item=(ShopSceneItem)item_getter.Invoke(players[seat],null);
                     if(item!=null){title=item.DisplayName+" - "+item.Subtext;description=item.Description.Replace("\\n","\n");}
                 }
             }
             if(shop==null && shop_texts.Count>0){shop_texts.Clear();shop_labels.Clear();}
             item_title=title;item_description=description;
-            string payload=context+"|"+title+"|"+description;
-            if(payload==last_payload && Time.unscaledTime-last_sent<1f)return;
-            last_payload=payload;last_sent=Time.unscaledTime;
+            if(context==last_context && title==last_title && description==last_description && Time.unscaledTime-last_sent<1f)return;
+            last_context=context;last_title=title;last_description=description;last_sent=Time.unscaledTime;
             var w=new NetWriter();w.U8(context);w.Str(title);w.Str(description);
             connection.SendReliable(MsgType.NativeMenu,w);
         }
@@ -117,7 +126,7 @@ namespace CupheadOnline.Sync
             if(r.Remaining!=0 || context>2)return;
             remote_context=context;item_title=title;item_description=description;
         }
-        internal static void Reset() {previousBackPage=false;remote_context=0;last_payload=null;item_title=item_description="";}
+        internal static void Reset() {previousBackPage=false;remote_context=0;last_title=last_description=null;item_title=item_description="";}
         internal static void Draw()
         {
             if(Session.Role!=Role.Host || item_title.Length==0 ||

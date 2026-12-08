@@ -317,11 +317,13 @@ namespace CupheadOnline.Sync
         // ------------------------------------------------------------------ cameras
 
         private static Camera[] frameCameras = new Camera[0];
+        private static readonly NetWriter cameraWriter = new NetWriter(256);
 
         private static void CaptureCameras(Connection connection, Scene scene)
         {
             Camera[] cams = frameCameras;
-            NetWriter w = new NetWriter(256);
+            NetWriter w = cameraWriter;
+            w.Reset();
             w.U16(sceneSerial);
             w.U32(frame);
             int countPos = w.Length;

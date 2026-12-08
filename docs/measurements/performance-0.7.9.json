@@ -1,0 +1,1410 @@
+{
+  "version": "0.7.9",
+  "protocol_tests": {
+    "status": "PASS",
+    "scope": "Actual Protocol.cs and Connection.cs; stubs only for Plugin.Log and IDatagramTransport. .NET 10 microbench, not game Mono or FPS.",
+    "runtime": ".NET 10.0.14",
+    "gates": [
+      "100016 float bit patterns including signed zero/infinity/NaNs",
+      "UTF8 null/ASCII/Arabic/emoji/malformed surrogates/varint boundaries",
+      "writer growth/reset and primitive roundtrips",
+      "unreliable caller mutation, growth, multiple datagrams, oversize drop, queue reset, no-peer preservation",
+      "independent P2/P3 world queues and both flush orders",
+      "reliable caller mutation, independent ACK/retransmit, reorder/duplicate delivery, disposal"
+    ],
+    "float_cases": 100016,
+    "string_cases": 13,
+    "packet_messages_checked": 222,
+    "codec_sha256": "42563814301aab640566b6fb9e5c53b78007c6e6e99a961207c90bd3416f1512",
+    "packet_sha256": "43fcffa074906294e75d4ca67f8522fcccddea15a10052bf68f970c0e0df26be",
+    "before_after_wire_hashes_identical": true,
+    "benchmarks": [
+      {
+        "name": "F32",
+        "operations": 300000,
+        "before_allocated_bytes_median": 9600000,
+        "after_allocated_bytes_median": 0,
+        "allocation_reduction_percent": 100.0,
+        "before_ms_median": 6.4133,
+        "after_ms_median": 1.6404
+      },
+      {
+        "name": "UTF8 Str",
+        "operations": 50000,
+        "before_allocated_bytes_median": 3200000,
+        "after_allocated_bytes_median": 0,
+        "allocation_reduction_percent": 100.0,
+        "before_ms_median": 1.4235,
+        "after_ms_median": 3.7742
+      },
+      {
+        "name": "unreliable 16 messages + Flush",
+        "operations": 160000,
+        "before_allocated_bytes_median": 42240000,
+        "after_allocated_bytes_median": 0,
+        "allocation_reduction_percent": 100.0,
+        "before_ms_median": 15.5537,
+        "after_ms_median": 12.8201
+      }
+    ],
+    "candidate_source_sha256": {
+      "Protocol.cs": "c54b372e9a20a1e548105a7cedf6dae8bac95e42200caa5e22d3bd89b91306ac",
+      "Connection.cs": "33f95e6709466a52645b6f2dd8030d3a5a40ebb3a2c47f6a6d15c58418024967"
+    }
+  },
+  "actual_mono": {
+    "runtime": "Mono 2.0 (Visual Studio built mono)",
+    "scope": "Actual game Mono microbenchmark: frozen before and candidate classes; no-copy transport. Timings and GC.CollectionCount(0) only; not allocated bytes or FPS.",
+    "total_ms": 723.5105,
+    "warmups_per_variant": 2,
+    "alternating_order": true,
+    "samples": [
+      {
+        "name": "F32",
+        "variant": "before-0.7.8",
+        "repeat": 1,
+        "order": 1,
+        "operations": 300000,
+        "milliseconds": 13.4741,
+        "gc0_collections": 0
+      },
+      {
+        "name": "F32",
+        "variant": "after-0.7.9",
+        "repeat": 1,
+        "order": 2,
+        "operations": 300000,
+        "milliseconds": 2.2156,
+        "gc0_collections": 0
+      },
+      {
+        "name": "F32",
+        "variant": "after-0.7.9",
+        "repeat": 2,
+        "order": 1,
+        "operations": 300000,
+        "milliseconds": 2.1736,
+        "gc0_collections": 0
+      },
+      {
+        "name": "F32",
+        "variant": "before-0.7.8",
+        "repeat": 2,
+        "order": 2,
+        "operations": 300000,
+        "milliseconds": 12.5101,
+        "gc0_collections": 0
+      },
+      {
+        "name": "F32",
+        "variant": "before-0.7.8",
+        "repeat": 3,
+        "order": 1,
+        "operations": 300000,
+        "milliseconds": 12.6004,
+        "gc0_collections": 0
+      },
+      {
+        "name": "F32",
+        "variant": "after-0.7.9",
+        "repeat": 3,
+        "order": 2,
+        "operations": 300000,
+        "milliseconds": 2.1709,
+        "gc0_collections": 0
+      },
+      {
+        "name": "UTF8 Str",
+        "variant": "before-0.7.8",
+        "repeat": 1,
+        "order": 1,
+        "operations": 50000,
+        "milliseconds": 5.811,
+        "gc0_collections": 0
+      },
+      {
+        "name": "UTF8 Str",
+        "variant": "after-0.7.9",
+        "repeat": 1,
+        "order": 2,
+        "operations": 50000,
+        "milliseconds": 3.4844,
+        "gc0_collections": 0
+      },
+      {
+        "name": "UTF8 Str",
+        "variant": "after-0.7.9",
+        "repeat": 2,
+        "order": 1,
+        "operations": 50000,
+        "milliseconds": 3.4569,
+        "gc0_collections": 0
+      },
+      {
+        "name": "UTF8 Str",
+        "variant": "before-0.7.8",
+        "repeat": 2,
+        "order": 2,
+        "operations": 50000,
+        "milliseconds": 5.6892,
+        "gc0_collections": 0
+      },
+      {
+        "name": "UTF8 Str",
+        "variant": "before-0.7.8",
+        "repeat": 3,
+        "order": 1,
+        "operations": 50000,
+        "milliseconds": 5.3773,
+        "gc0_collections": 0
+      },
+      {
+        "name": "UTF8 Str",
+        "variant": "after-0.7.9",
+        "repeat": 3,
+        "order": 2,
+        "operations": 50000,
+        "milliseconds": 3.6809,
+        "gc0_collections": 0
+      },
+      {
+        "name": "unreliable 16 messages + Flush",
+        "variant": "before-0.7.8",
+        "repeat": 1,
+        "order": 1,
+        "operations": 160000,
+        "milliseconds": 37.877,
+        "gc0_collections": 1
+      },
+      {
+        "name": "unreliable 16 messages + Flush",
+        "variant": "after-0.7.9",
+        "repeat": 1,
+        "order": 2,
+        "operations": 160000,
+        "milliseconds": 11.6194,
+        "gc0_collections": 0
+      },
+      {
+        "name": "unreliable 16 messages + Flush",
+        "variant": "after-0.7.9",
+        "repeat": 2,
+        "order": 1,
+        "operations": 160000,
+        "milliseconds": 10.9123,
+        "gc0_collections": 0
+      },
+      {
+        "name": "unreliable 16 messages + Flush",
+        "variant": "before-0.7.8",
+        "repeat": 2,
+        "order": 2,
+        "operations": 160000,
+        "milliseconds": 36.5227,
+        "gc0_collections": 1
+      },
+      {
+        "name": "unreliable 16 messages + Flush",
+        "variant": "before-0.7.8",
+        "repeat": 3,
+        "order": 1,
+        "operations": 160000,
+        "milliseconds": 36.2688,
+        "gc0_collections": 1
+      },
+      {
+        "name": "unreliable 16 messages + Flush",
+        "variant": "after-0.7.9",
+        "repeat": 3,
+        "order": 2,
+        "operations": 160000,
+        "milliseconds": 11.8405,
+        "gc0_collections": 0
+      }
+    ],
+    "sink": 1182002610
+  },
+  "actual_mono_medians": [
+    {
+      "name": "F32",
+      "before-0.7.8": {
+        "milliseconds_median": 12.6004,
+        "gc0_median": 0,
+        "operations": 300000
+      },
+      "after-0.7.9": {
+        "milliseconds_median": 2.1736,
+        "gc0_median": 0,
+        "operations": 300000
+      }
+    },
+    {
+      "name": "UTF8 Str",
+      "before-0.7.8": {
+        "milliseconds_median": 5.6892,
+        "gc0_median": 0,
+        "operations": 50000
+      },
+      "after-0.7.9": {
+        "milliseconds_median": 3.4844,
+        "gc0_median": 0,
+        "operations": 50000
+      }
+    },
+    {
+      "name": "unreliable 16 messages + Flush",
+      "before-0.7.8": {
+        "milliseconds_median": 36.5227,
+        "gc0_median": 1,
+        "operations": 160000
+      },
+      "after-0.7.9": {
+        "milliseconds_median": 11.6194,
+        "gc0_median": 0,
+        "operations": 160000
+      }
+    }
+  ],
+  "game_profiles": {
+    "before": [
+      {
+        "version": "0.7.8",
+        "role": "Host",
+        "seconds": 20.325165,
+        "frames": 1725,
+        "frame_p50_ms": 11.5124,
+        "frame_p95_ms": 19.2348,
+        "frame_p99_ms": 27.497601,
+        "gc0_collections": 2,
+        "heap_begin": 72282112,
+        "heap_end": 80023552,
+        "sent_bytes": 718024,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 1724,
+            "inclusive_ms": 8463.0381
+          },
+          "ClientMirror.Update": {
+            "calls": 1725,
+            "inclusive_ms": 3.0063
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 10344,
+            "inclusive_ms": 422.9084
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 3448,
+            "inclusive_ms": 77.7944
+          },
+          "NativeMenus.Send": {
+            "calls": 1724,
+            "inclusive_ms": 42.2678
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "Connection.Flush": {
+            "calls": 3448,
+            "inclusive_ms": 198.9364
+          }
+        },
+        "scenario": "map",
+        "repeat": 1,
+        "slot": 1
+      },
+      {
+        "version": "0.7.8",
+        "role": "Client",
+        "seconds": 20.30859,
+        "frames": 6244,
+        "frame_p50_ms": 3.1489,
+        "frame_p95_ms": 5.5529,
+        "frame_p99_ms": 7.5144,
+        "gc0_collections": 0,
+        "heap_begin": 74477568,
+        "heap_end": 91328512,
+        "sent_bytes": 331571,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 6244,
+            "inclusive_ms": 7.5694
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 37458,
+            "inclusive_ms": 407.3589
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 12486,
+            "inclusive_ms": 138.7321
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 6243,
+            "inclusive_ms": 112.4982
+          },
+          "Connection.Flush": {
+            "calls": 6243,
+            "inclusive_ms": 458.9072
+          }
+        },
+        "scenario": "map",
+        "repeat": 1,
+        "slot": 2
+      },
+      {
+        "version": "0.7.8",
+        "role": "Client",
+        "seconds": 20.320541,
+        "frames": 6269,
+        "frame_p50_ms": 3.1331,
+        "frame_p95_ms": 5.5952,
+        "frame_p99_ms": 7.7318,
+        "gc0_collections": 0,
+        "heap_begin": 74375168,
+        "heap_end": 91381760,
+        "sent_bytes": 332896,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 6269,
+            "inclusive_ms": 7.905
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 37608,
+            "inclusive_ms": 409.8884
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 12536,
+            "inclusive_ms": 140.3497
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 6268,
+            "inclusive_ms": 112.3347
+          },
+          "Connection.Flush": {
+            "calls": 6268,
+            "inclusive_ms": 457.4925
+          }
+        },
+        "scenario": "map",
+        "repeat": 1,
+        "slot": 3
+      },
+      {
+        "version": "0.7.8",
+        "role": "Host",
+        "seconds": 20.299202,
+        "frames": 2139,
+        "frame_p50_ms": 8.290199,
+        "frame_p95_ms": 15.2692,
+        "frame_p99_ms": 19.0849,
+        "gc0_collections": 3,
+        "heap_begin": 72331264,
+        "heap_end": 76390400,
+        "sent_bytes": 882666,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 2138,
+            "inclusive_ms": 8770.881
+          },
+          "ClientMirror.Update": {
+            "calls": 2139,
+            "inclusive_ms": 3.1313
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 12828,
+            "inclusive_ms": 426.1763
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 4276,
+            "inclusive_ms": 79.5649
+          },
+          "NativeMenus.Send": {
+            "calls": 2138,
+            "inclusive_ms": 44.4898
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "Connection.Flush": {
+            "calls": 4276,
+            "inclusive_ms": 199.7383
+          }
+        },
+        "scenario": "map",
+        "repeat": 2,
+        "slot": 1
+      },
+      {
+        "version": "0.7.8",
+        "role": "Client",
+        "seconds": 20.301582,
+        "frames": 7812,
+        "frame_p50_ms": 2.3117,
+        "frame_p95_ms": 4.5726,
+        "frame_p99_ms": 5.8407,
+        "gc0_collections": 1,
+        "heap_begin": 74502144,
+        "heap_end": 79941632,
+        "sent_bytes": 414675,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 7812,
+            "inclusive_ms": 7.0892
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 46866,
+            "inclusive_ms": 400.9249
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 15622,
+            "inclusive_ms": 143.0386
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 7811,
+            "inclusive_ms": 116.8928
+          },
+          "Connection.Flush": {
+            "calls": 7811,
+            "inclusive_ms": 475.1829
+          }
+        },
+        "scenario": "map",
+        "repeat": 2,
+        "slot": 2
+      },
+      {
+        "version": "0.7.8",
+        "role": "Client",
+        "seconds": 20.31144,
+        "frames": 7846,
+        "frame_p50_ms": 2.313,
+        "frame_p95_ms": 4.5382,
+        "frame_p99_ms": 5.7258,
+        "gc0_collections": 1,
+        "heap_begin": 74407936,
+        "heap_end": 80003072,
+        "sent_bytes": 416501,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 7846,
+            "inclusive_ms": 7.4624
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 47070,
+            "inclusive_ms": 400.659
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 15690,
+            "inclusive_ms": 143.0153
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 7845,
+            "inclusive_ms": 118.7809
+          },
+          "Connection.Flush": {
+            "calls": 7845,
+            "inclusive_ms": 481.8209
+          }
+        },
+        "scenario": "map",
+        "repeat": 2,
+        "slot": 3
+      },
+      {
+        "version": "0.7.8",
+        "role": "Host",
+        "seconds": 20.300301,
+        "frames": 3075,
+        "frame_p50_ms": 6.1819,
+        "frame_p95_ms": 9.3609,
+        "frame_p99_ms": 11.5926,
+        "gc0_collections": 5,
+        "heap_begin": 74588160,
+        "heap_end": 80191488,
+        "sent_bytes": 2359262,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 3074,
+            "inclusive_ms": 10903.1199
+          },
+          "ClientMirror.Update": {
+            "calls": 3075,
+            "inclusive_ms": 3.302
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 15370,
+            "inclusive_ms": 665.8007
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 6148,
+            "inclusive_ms": 128.326
+          },
+          "NativeMenus.Send": {
+            "calls": 3074,
+            "inclusive_ms": 7.43
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "Connection.Flush": {
+            "calls": 6148,
+            "inclusive_ms": 186.3503
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 1,
+        "slot": 1
+      },
+      {
+        "version": "0.7.8",
+        "role": "Client",
+        "seconds": 20.287552,
+        "frames": 8192,
+        "frame_p50_ms": 1.8276,
+        "frame_p95_ms": 3.0098,
+        "frame_p99_ms": 3.5956,
+        "gc0_collections": 2,
+        "heap_begin": 76083200,
+        "heap_end": 83386368,
+        "sent_bytes": 534137,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 10066,
+            "inclusive_ms": 5.6227
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 60390,
+            "inclusive_ms": 3425.2171
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 20130,
+            "inclusive_ms": 555.757
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 10065,
+            "inclusive_ms": 101.6086
+          },
+          "Connection.Flush": {
+            "calls": 10065,
+            "inclusive_ms": 404.1473
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 1,
+        "slot": 2
+      },
+      {
+        "version": "0.7.8",
+        "role": "Client",
+        "seconds": 20.2985,
+        "frames": 8192,
+        "frame_p50_ms": 1.8431,
+        "frame_p95_ms": 3.0547,
+        "frame_p99_ms": 3.7211,
+        "gc0_collections": 2,
+        "heap_begin": 75984896,
+        "heap_end": 83267584,
+        "sent_bytes": 530109,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 9990,
+            "inclusive_ms": 6.4308
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 59934,
+            "inclusive_ms": 3543.4981
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 19978,
+            "inclusive_ms": 558.8034
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 9989,
+            "inclusive_ms": 156.8076
+          },
+          "Connection.Flush": {
+            "calls": 9989,
+            "inclusive_ms": 398.2955
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 1,
+        "slot": 3
+      },
+      {
+        "version": "0.7.8",
+        "role": "Host",
+        "seconds": 20.29126,
+        "frames": 3009,
+        "frame_p50_ms": 5.9683,
+        "frame_p95_ms": 10.6074,
+        "frame_p99_ms": 13.0705,
+        "gc0_collections": 5,
+        "heap_begin": 74547200,
+        "heap_end": 79273984,
+        "sent_bytes": 2319480,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 3008,
+            "inclusive_ms": 10880.6501
+          },
+          "ClientMirror.Update": {
+            "calls": 3009,
+            "inclusive_ms": 3.2564
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 15040,
+            "inclusive_ms": 690.9568
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 6016,
+            "inclusive_ms": 129.8553
+          },
+          "NativeMenus.Send": {
+            "calls": 3008,
+            "inclusive_ms": 7.6229
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "Connection.Flush": {
+            "calls": 6016,
+            "inclusive_ms": 189.8308
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 2,
+        "slot": 1
+      },
+      {
+        "version": "0.7.8",
+        "role": "Client",
+        "seconds": 20.294403,
+        "frames": 8192,
+        "frame_p50_ms": 1.8815,
+        "frame_p95_ms": 3.6708,
+        "frame_p99_ms": 4.6563,
+        "gc0_collections": 1,
+        "heap_begin": 76349440,
+        "heap_end": 91160576,
+        "sent_bytes": 503727,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 9492,
+            "inclusive_ms": 5.5341
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 56946,
+            "inclusive_ms": 3968.1865
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 18982,
+            "inclusive_ms": 606.3008
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 9491,
+            "inclusive_ms": 100.0251
+          },
+          "Connection.Flush": {
+            "calls": 9491,
+            "inclusive_ms": 394.3039
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 2,
+        "slot": 2
+      },
+      {
+        "version": "0.7.8",
+        "role": "Client",
+        "seconds": 20.298767,
+        "frames": 8192,
+        "frame_p50_ms": 1.8942,
+        "frame_p95_ms": 3.7137,
+        "frame_p99_ms": 4.5876,
+        "gc0_collections": 1,
+        "heap_begin": 76271616,
+        "heap_end": 90832896,
+        "sent_bytes": 499275,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 9408,
+            "inclusive_ms": 6.2612
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 56442,
+            "inclusive_ms": 4073.8314
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 18814,
+            "inclusive_ms": 613.379
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 9407,
+            "inclusive_ms": 104.6302
+          },
+          "Connection.Flush": {
+            "calls": 9407,
+            "inclusive_ms": 392.3704
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 2,
+        "slot": 3
+      }
+    ],
+    "after": [
+      {
+        "version": "0.7.9",
+        "role": "Host",
+        "seconds": 20.291912,
+        "frames": 2137,
+        "frame_p50_ms": 8.1215,
+        "frame_p95_ms": 15.885699,
+        "frame_p99_ms": 20.276501,
+        "gc0_collections": 1,
+        "heap_begin": 73129984,
+        "heap_end": 83738624,
+        "sent_bytes": 883365,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 2136,
+            "inclusive_ms": 8987.42
+          },
+          "ClientMirror.Update": {
+            "calls": 2137,
+            "inclusive_ms": 3.5284
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 12816,
+            "inclusive_ms": 455.8172
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 4272,
+            "inclusive_ms": 28.4849
+          },
+          "NativeMenus.Send": {
+            "calls": 2136,
+            "inclusive_ms": 17.1112
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "Connection.Flush": {
+            "calls": 4272,
+            "inclusive_ms": 204.5805
+          }
+        },
+        "scenario": "map",
+        "repeat": 1,
+        "slot": 1
+      },
+      {
+        "version": "0.7.9",
+        "role": "Client",
+        "seconds": 20.288227,
+        "frames": 7808,
+        "frame_p50_ms": 2.4392,
+        "frame_p95_ms": 4.2913,
+        "frame_p99_ms": 5.649,
+        "gc0_collections": 1,
+        "heap_begin": 74481664,
+        "heap_end": 76398592,
+        "sent_bytes": 414487,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 7808,
+            "inclusive_ms": 7.345
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 46842,
+            "inclusive_ms": 474.4828
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 15614,
+            "inclusive_ms": 77.7876
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 7807,
+            "inclusive_ms": 124.382
+          },
+          "Connection.Flush": {
+            "calls": 7807,
+            "inclusive_ms": 513.0406
+          }
+        },
+        "scenario": "map",
+        "repeat": 1,
+        "slot": 2
+      },
+      {
+        "version": "0.7.9",
+        "role": "Client",
+        "seconds": 20.281445,
+        "frames": 7460,
+        "frame_p50_ms": 2.7414,
+        "frame_p95_ms": 4.3546,
+        "frame_p99_ms": 5.8021,
+        "gc0_collections": 1,
+        "heap_begin": 74465280,
+        "heap_end": 75997184,
+        "sent_bytes": 396043,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 7460,
+            "inclusive_ms": 6.6948
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 44754,
+            "inclusive_ms": 402.8742
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 14918,
+            "inclusive_ms": 69.6212
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 7459,
+            "inclusive_ms": 121.9718
+          },
+          "Connection.Flush": {
+            "calls": 7459,
+            "inclusive_ms": 500.9075
+          }
+        },
+        "scenario": "map",
+        "repeat": 1,
+        "slot": 3
+      },
+      {
+        "version": "0.7.9",
+        "role": "Host",
+        "seconds": 20.515892,
+        "frames": 2148,
+        "frame_p50_ms": 8.7956,
+        "frame_p95_ms": 15.5315,
+        "frame_p99_ms": 19.216301,
+        "gc0_collections": 1,
+        "heap_begin": 73170944,
+        "heap_end": 84090880,
+        "sent_bytes": 886486,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 2147,
+            "inclusive_ms": 8962.0642
+          },
+          "ClientMirror.Update": {
+            "calls": 2148,
+            "inclusive_ms": 3.4811
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 12882,
+            "inclusive_ms": 459.7821
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 4294,
+            "inclusive_ms": 28.322
+          },
+          "NativeMenus.Send": {
+            "calls": 2147,
+            "inclusive_ms": 17.0226
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "Connection.Flush": {
+            "calls": 4294,
+            "inclusive_ms": 204.4747
+          }
+        },
+        "scenario": "map",
+        "repeat": 2,
+        "slot": 1
+      },
+      {
+        "version": "0.7.9",
+        "role": "Client",
+        "seconds": 20.422707,
+        "frames": 8062,
+        "frame_p50_ms": 2.3844,
+        "frame_p95_ms": 4.1976,
+        "frame_p99_ms": 5.5232,
+        "gc0_collections": 1,
+        "heap_begin": 74502144,
+        "heap_end": 76800000,
+        "sent_bytes": 427925,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 8062,
+            "inclusive_ms": 7.3212
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 48366,
+            "inclusive_ms": 415.2314
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 16122,
+            "inclusive_ms": 85.4919
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 8061,
+            "inclusive_ms": 124.1404
+          },
+          "Connection.Flush": {
+            "calls": 8061,
+            "inclusive_ms": 506.4038
+          }
+        },
+        "scenario": "map",
+        "repeat": 2,
+        "slot": 2
+      },
+      {
+        "version": "0.7.9",
+        "role": "Client",
+        "seconds": 20.341225,
+        "frames": 7940,
+        "frame_p50_ms": 2.4331,
+        "frame_p95_ms": 4.2744,
+        "frame_p99_ms": 5.7851,
+        "gc0_collections": 1,
+        "heap_begin": 74502144,
+        "heap_end": 76517376,
+        "sent_bytes": 421483,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 7940,
+            "inclusive_ms": 6.7922
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 47634,
+            "inclusive_ms": 418.9172
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 15878,
+            "inclusive_ms": 70.5812
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 7939,
+            "inclusive_ms": 119.454
+          },
+          "Connection.Flush": {
+            "calls": 7939,
+            "inclusive_ms": 502.5624
+          }
+        },
+        "scenario": "map",
+        "repeat": 2,
+        "slot": 3
+      },
+      {
+        "version": "0.7.9",
+        "role": "Host",
+        "seconds": 20.536079,
+        "frames": 1368,
+        "frame_p50_ms": 15.0387,
+        "frame_p95_ms": 20.120399,
+        "frame_p99_ms": 23.2892,
+        "gc0_collections": 1,
+        "heap_begin": 74530816,
+        "heap_end": 76533760,
+        "sent_bytes": 1323042,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 1367,
+            "inclusive_ms": 11300.7536
+          },
+          "ClientMirror.Update": {
+            "calls": 1368,
+            "inclusive_ms": 4.0831
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 6835,
+            "inclusive_ms": 595.4353
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 2734,
+            "inclusive_ms": 125.4335
+          },
+          "NativeMenus.Send": {
+            "calls": 1367,
+            "inclusive_ms": 3.0561
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "Connection.Flush": {
+            "calls": 2734,
+            "inclusive_ms": 204.8275
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 1,
+        "slot": 1
+      },
+      {
+        "version": "0.7.9",
+        "role": "Client",
+        "seconds": 20.417595,
+        "frames": 4351,
+        "frame_p50_ms": 4.5037,
+        "frame_p95_ms": 7.8773,
+        "frame_p99_ms": 9.303901,
+        "gc0_collections": 0,
+        "heap_begin": 75923456,
+        "heap_end": 86097920,
+        "sent_bytes": 231254,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 4351,
+            "inclusive_ms": 6.506
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 26100,
+            "inclusive_ms": 4610.5159
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 8700,
+            "inclusive_ms": 631.7835
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 4350,
+            "inclusive_ms": 122.3555
+          },
+          "Connection.Flush": {
+            "calls": 4350,
+            "inclusive_ms": 508.6309
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 1,
+        "slot": 2
+      },
+      {
+        "version": "0.7.9",
+        "role": "Client",
+        "seconds": 20.323311,
+        "frames": 4363,
+        "frame_p50_ms": 4.4913,
+        "frame_p95_ms": 7.8608,
+        "frame_p99_ms": 9.5083,
+        "gc0_collections": 0,
+        "heap_begin": 75849728,
+        "heap_end": 86032384,
+        "sent_bytes": 231890,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 4363,
+            "inclusive_ms": 6.8729
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 26172,
+            "inclusive_ms": 4569.2995
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 8724,
+            "inclusive_ms": 637.2229
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 4362,
+            "inclusive_ms": 120.6931
+          },
+          "Connection.Flush": {
+            "calls": 4362,
+            "inclusive_ms": 495.4371
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 1,
+        "slot": 3
+      },
+      {
+        "version": "0.7.9",
+        "role": "Host",
+        "seconds": 20.599747,
+        "frames": 2483,
+        "frame_p50_ms": 7.4119,
+        "frame_p95_ms": 13.5792,
+        "frame_p99_ms": 17.941401,
+        "gc0_collections": 1,
+        "heap_begin": 74543104,
+        "heap_end": 90845184,
+        "sent_bytes": 2011823,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 2482,
+            "inclusive_ms": 11553.6475
+          },
+          "ClientMirror.Update": {
+            "calls": 2483,
+            "inclusive_ms": 3.8394
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 12410,
+            "inclusive_ms": 632.3565
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 4964,
+            "inclusive_ms": 117.1854
+          },
+          "NativeMenus.Send": {
+            "calls": 2482,
+            "inclusive_ms": 2.9584
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "Connection.Flush": {
+            "calls": 4964,
+            "inclusive_ms": 203.872
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 2,
+        "slot": 1
+      },
+      {
+        "version": "0.7.9",
+        "role": "Client",
+        "seconds": 20.459961,
+        "frames": 7297,
+        "frame_p50_ms": 2.4577,
+        "frame_p95_ms": 5.0448,
+        "frame_p99_ms": 6.6993,
+        "gc0_collections": 1,
+        "heap_begin": 76304384,
+        "heap_end": 78569472,
+        "sent_bytes": 387392,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 7297,
+            "inclusive_ms": 5.2198
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 43776,
+            "inclusive_ms": 5166.432
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 14592,
+            "inclusive_ms": 640.6185
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 7296,
+            "inclusive_ms": 117.1075
+          },
+          "Connection.Flush": {
+            "calls": 7296,
+            "inclusive_ms": 458.2225
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 2,
+        "slot": 2
+      },
+      {
+        "version": "0.7.9",
+        "role": "Client",
+        "seconds": 20.315369,
+        "frames": 7328,
+        "frame_p50_ms": 2.4349,
+        "frame_p95_ms": 4.8949,
+        "frame_p99_ms": 6.6635,
+        "gc0_collections": 1,
+        "heap_begin": 76214272,
+        "heap_end": 78516224,
+        "sent_bytes": 389035,
+        "methods": {
+          "HostSync.Tick": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "ClientMirror.Update": {
+            "calls": 7328,
+            "inclusive_ms": 5.3702
+          },
+          "PlayerPresentation.BeforeCamera": {
+            "calls": 43962,
+            "inclusive_ms": 5110.2692
+          },
+          "PlayerPresentation.Draw": {
+            "calls": 14654,
+            "inclusive_ms": 647.9348
+          },
+          "NativeMenus.Send": {
+            "calls": 0,
+            "inclusive_ms": 0.0
+          },
+          "RemoteInput.SampleAndSend": {
+            "calls": 7327,
+            "inclusive_ms": 114.4726
+          },
+          "Connection.Flush": {
+            "calls": 7327,
+            "inclusive_ms": 448.6892
+          }
+        },
+        "scenario": "ground-shots",
+        "repeat": 2,
+        "slot": 3
+      }
+    ]
+  },
+  "network_phases": [
+    "120ms-rtt-jitter-2pct-loss",
+    "240ms-rtt-jitter-5pct-loss",
+    "after-reconnect",
+    "baseline",
+    "outage",
+    "recovered-clean",
+    "same-network-every-2-frames"
+  ],
+  "packaging": {
+    "version": "0.7.9",
+    "plugin_sha256": "6a664ed0aa2df93fc229608a1670266d45c5b088aa6f70bc4f02c5e431b7218e",
+    "payload_files": 43,
+    "changed_from_0.7.8": [
+      "BepInEx/plugins/CupheadOnline3P.dll",
+      "README-Cuphead-3P.txt"
+    ],
+    "source_files_matched": 35,
+    "test_copies_match": 3,
+    "test_probes_removed": true,
+    "archives": {
+      "Cuphead-3P-0.7.9-Copy-Paste.rar": "c2937773448d8452ed9ff085c4b5a7c25e208f4af99166dbdd28d5b4d43f4576",
+      "Cuphead-3P-0.7.9-Copy-Paste.zip": "3c5471fcbace8351bfd6b3b8ad3811132bf2bf1ae002e62bddd8c3d38f216979"
+    }
+  },
+  "evidence_runs": {
+    "baseline": "work\\ip-menu-qa\\perf-ezjdwbkv",
+    "candidate": "work\\ip-menu-qa\\perf-aoqgk4x7",
+    "regression": "work\\ip-menu-qa\\perf-hevq7u6g",
+    "gameplay": "work\\ip-menu-qa\\perf-0oup2a_2",
+    "wan": "work\\ip-menu-qa\\fixes-6kwxfe_7"
+  }
+}

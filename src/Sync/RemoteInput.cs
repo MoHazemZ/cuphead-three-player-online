@@ -205,12 +205,14 @@ namespace CupheadOnline.Sync
         private static PadState previousSource;
         private static readonly byte[] previousCounters = new byte[PadState.ActionCount];
         private static readonly byte[] wireCounters = new byte[PadState.ActionCount];
+        private static readonly NetWriter inputWriter = new NetWriter(48);
 
         public static void SampleAndSend(Connection connection)
         {
             PadState state = Scripted ?? UI.LocalSettings.GuestInput() ?? SampleLocal();
             if (state == null) return;
-            NetWriter w = new NetWriter(48);
+            NetWriter w = inputWriter;
+            w.Reset();
             w.U32(++localSeq);
             // Pausing or switching profiles changes the source of the counters. Keep one continuous sequence per guest.
             for (int i=0; i<PadState.ActionCount; i++)

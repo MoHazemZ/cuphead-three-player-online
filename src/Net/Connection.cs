@@ -32,7 +32,7 @@ namespace CupheadOnline.Net
         private struct Queued
         {
             public MsgType Type;
-            public byte[] Payload;
+            public int Offset;
             public int Length;
         }
 
@@ -40,6 +40,8 @@ namespace CupheadOnline.Net
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly LinkedList<Pending> unacked = new LinkedList<Pending>();
         private readonly List<Queued> unreliable = new List<Queued>();
+        // Each connection owns these bytes until its Flush finishes. Reliable retransmit storage is separate.
+        private readonly NetWriter queuedPayload = new NetWriter(4096);
         private readonly Dictionary<ushort, KeyValuePair<MsgType, byte[]>> outOfOrder = new Dictionary<ushort, KeyValuePair<MsgType, byte[]>>();
         private readonly NetWriter datagram = new NetWriter(2048);
         private readonly NetReader reader = new NetReader(new byte[0], 0, 0);
@@ -81,7 +83,9 @@ namespace CupheadOnline.Net
         /// <summary>Queues an unreliable message for the next Flush. Payload bytes are copied.</summary>
         public void SendUnreliable(MsgType type, NetWriter payload)
         {
-            unreliable.Add(new Queued { Type = type, Payload = payload.ToArray(), Length = payload.Length });
+            int offset = queuedPayload.Length;
+            queuedPayload.Bytes(payload.Buffer, 0, payload.Length);
+            unreliable.Add(new Queued { Type = type, Offset = offset, Length = payload.Length });
             if (MirrorWorldTo != null && IsWorldMessage(type)) MirrorWorldTo.SendUnreliable(type, payload);
         }
 
@@ -272,9 +276,10 @@ namespace CupheadOnline.Net
                 datagram.U8(0);
                 datagram.U8((byte)q.Type);
                 datagram.U16((ushort)q.Length);
-                datagram.Bytes(q.Payload, 0, q.Length);
+                datagram.Bytes(queuedPayload.Buffer, q.Offset, q.Length);
             }
             unreliable.Clear();
+            queuedPayload.Reset();
             if (datagram.Length > Protocol.HeaderSize || now - lastSend > 0.1)
             {
                 EmitDatagram();
