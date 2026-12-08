@@ -53,21 +53,45 @@ namespace CupheadOnline.Sync
         }
         private static string last_payload, item_title="", item_description="";
         private static float last_sent;
-        internal static bool Equipment { get { return Session.Role==Role.Client ? remote_context==2 :
-            AbstractEquipUI.Current!=null && AbstractEquipUI.Current.state!=AbstractPauseGUI.State.Unpaused; } }
-        internal static bool BackContext
-        {
-            get {
-                if(Session.Role==Role.Client)return remote_context!=0 || SceneManager.GetActiveScene().name.StartsWith("scene_shop");
-                if(ShopScene.Current!=null || Equipment)return true;
-                // Map dialogs/start cards own their Back action, including the transition frame.
-                if(Map.Current!=null && Map.Current.CurrentState!=Map.State.Ready)return true;
-                return false;
+        private static bool previousBackPage;
+        internal static string DisplayScene {get {
+            return Session.Role==Role.Client && ClientMirror.Mirroring && !string.IsNullOrEmpty(ClientMirror.LoadedScene)
+                ? ClientMirror.LoadedScene : SceneManager.GetActiveScene().name;
+        }}
+        private static bool MenuScene {get {
+            string scene=DisplayScene;
+            return scene.StartsWith("scene_map",StringComparison.Ordinal) || scene.StartsWith("scene_shop",StringComparison.Ordinal) ||
+                scene=="scene_slot_select" || scene=="scene_title" || scene=="scene_start";
+        }}
+        internal static bool Equipment {get {return Session.Role==Role.Client ? remote_context==2 :
+            AbstractEquipUI.Current!=null && (AbstractEquipUI.Current.CurrentState==AbstractEquipUI.ActiveState.Active ||
+                AbstractEquipUI.Current.AlternativeEquipmentOpen || AbstractEquipUI.Current.state!=AbstractPauseGUI.State.Unpaused);}}
+        private static bool NativePage {get {
+            if(Session.Role==Role.Client)return remote_context!=0;
+            if(ShopScene.Current!=null || Equipment)return true;
+            if(Map.Current!=null) {
+                if(Map.Current.CurrentState!=Map.State.Ready)return true;
+                if(MapDifficultySelectStartUI.Current!=null && MapDifficultySelectStartUI.Current.CurrentState!=AbstractMapSceneStartUI.State.Inactive)return true;
+                if(MapConfirmStartUI.Current!=null && MapConfirmStartUI.Current.CurrentState!=AbstractMapSceneStartUI.State.Inactive)return true;
+                if(MapBasicStartUI.Current!=null && MapBasicStartUI.Current.CurrentState!=AbstractMapSceneStartUI.State.Inactive)return true;
+                if(SpeechBubble.Instance!=null && SpeechBubble.Instance.displayState==SpeechBubble.DisplayState.WaitForSelection)return true;
+                if(MapUI.Current!=null) {
+                    var pause=AccessTools.Field(typeof(MapUI),"pauseUI").GetValue(MapUI.Current) as MapPauseUI;
+                    if(pause!=null && pause.state!=AbstractPauseGUI.State.Unpaused)return true;
+                }
             }
-        }
+            return false;
+        }}
+        internal static bool BackContext {get {return MenuScene || NativePage || previousBackPage;}}
+        internal static bool AllowMapPause {get {
+            return DisplayScene.StartsWith("scene_map",StringComparison.Ordinal) && !NativePage && !previousBackPage &&
+                !UI.LocalSettings.BlocksNativePause && !UI.Overlay.Visible && !UI.NativeOnlineMenu.IsOpen && !SceneLoader.CurrentlyLoading;
+        }}
+        // Retain ownership for the closing frame, so one Esc cannot close a card and reopen pause underneath it.
+        internal static void RememberBackPage() {previousBackPage=NativePage;}
         internal static void Send(Connection connection)
         {
-            byte context=(byte)(Equipment?2:BackContext?1:0);
+            byte context=(byte)(Equipment?2:NativePage?1:0);
             string title="", description="";
             ShopScene shop=ShopScene.Current;
             if(shop!=null) {
@@ -93,7 +117,7 @@ namespace CupheadOnline.Sync
             if(r.Remaining!=0 || context>2)return;
             remote_context=context;item_title=title;item_description=description;
         }
-        internal static void Reset() {remote_context=0;last_payload=null;item_title=item_description="";}
+        internal static void Reset() {previousBackPage=false;remote_context=0;last_payload=null;item_title=item_description="";}
         internal static void Draw()
         {
             if(Session.Role!=Role.Host || item_title.Length==0 ||

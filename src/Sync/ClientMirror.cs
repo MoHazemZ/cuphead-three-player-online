@@ -573,7 +573,7 @@ namespace CupheadOnline.Sync
                 ApplyMask(s, mask);
                 return;
             }
-            PlayerPresentation.Guest(s.Sr,st.Owner,st.Anchor);
+            PlayerPresentation.Guest(s.Sr,st.Owner,st.Anchor,st.Presentation);
             if ((mask & SpriteState.ColorBit) != 0) s.Sr.color = st.Color;
             if ((mask & SpriteState.Flags) != 0)
             {

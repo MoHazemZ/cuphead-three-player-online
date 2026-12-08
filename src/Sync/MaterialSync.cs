@@ -79,6 +79,7 @@ namespace CupheadOnline.Sync
         private static readonly List<string> scratchNames = new List<string>();
         private static readonly List<bool> scratchVector = new List<bool>();
         private static uint hostFrame;
+        private static uint refreshCycle;
 
         private static Layout LayoutOf(Shader shader)
         {
@@ -148,6 +149,8 @@ namespace CupheadOnline.Sync
         /// <summary>Host: send the parameters of every material used this frame that changed (or is due a refresh).</summary>
         public static void Flush(Connection connection, ushort serial, uint frame)
         {
+            // Count transmitted ticks: rendered frame modulo skips some material IDs at intervals 2/3.
+            refreshCycle++;
             int max = connection.MaxUnreliablePayload;
             chunk.Reset();
             chunk.U16(serial);
@@ -162,7 +165,7 @@ namespace CupheadOnline.Sync
                     t.LayoutSent = true;
                     t.FullSends = 3;
                 }
-                bool full = t.FullSends > 0 || (frame + (uint)t.Id) % 60 == 0;
+                bool full = t.FullSends > 0 || (refreshCycle + (uint)t.Id) % 60 == 0;
                 if (t.FullSends > 0) t.FullSends--;
                 entry.Reset();
                 int count = 0;

@@ -1,6 +1,55 @@
-Cuphead 3P 0.7.4 • Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.7.8 • Windows GOG 1.3.4 + The Delicious Last Course
 
-FIXES IN 0.7.4
+NEW IN 0.7.8 - ESC / BACK MENU FIX
+
+Esc now belongs to the current screen before custom pause:
+- Title ONLINE CO-OP / JOIN GAME / PLAYER 2 or PLAYER 3 / IP entry: Esc backs through the online pages to the native main menu. During IP editing the first Back finishes editing.
+- Save/player selection: Esc uses the native Back action, including a connected guest's Back input.
+- World map: Esc opens the original map pause menu when no card/dialog is open. On an open native menu, equipment card, shop or map dialog, Esc uses Back instead of opening YOUR SETTINGS. Equipment still advances through the connected players' turns as the native three-player equipment flow requires.
+- F8 lobby or YOUR SETTINGS already open: Esc closes that local overlay/settings page. The same key press is consumed until release so it cannot also open another menu underneath.
+- During a level, the private pause menu remains available. F10 (My controls) and F11 (My display) remain local shortcuts on maps and in levels. Native map menus are shared; private F10/F11 pages stay on your computer.
+
+Install 0.7.8 on every PC to get the input fix on each seat. Protocol remains 7. The complete archive retains the three-seat limit, custom character/art, original HUD, local visibility controls and DLC compatibility.
+
+RETAINED FROM 0.7.7 - LOCAL VISIBILITY OPTIONS
+
+Open F11, or F8 > My display. Scroll the Display page to reach all controls.
+
+- Hide teammates: makes the other living players invisible only on your screen. Your own character is not hidden. This also applies to online map avatars.
+- Teammate opacity: slider and typed percentage from 0 to 100. For example, 17.25 means 17.25% opacity. 0 makes teammates invisible; 100 preserves their native opacity.
+- Always show teammates needing revival: enabled by default. A teammate's death ghost and revive/join effect stay at native opacity even when Hide teammates is enabled or teammate opacity is 0. Turn this off if you want those visuals to follow the normal teammate visibility setting too. Your own ghost always stays at native opacity.
+- Hide friends' bullets and weapon effects: hides other players' owned projectiles and associated shot effects on your screen. Your own bullets stay visible. Enemy attacks and the level remain visible.
+- Friends' bullet opacity: independent slider and typed 0-100% value. This does not affect your own shots or enemy attacks.
+
+Hide toggles override the matching percentage while enabled. The revive option overrides teammate hiding/fading for revive visuals. After revival, the living character follows the normal teammate setting again. Native damage flashes/fades remain part of the animation; 100% does not remove those effects.
+
+Each computer saves its own preferences. Your friend can choose entirely different values. Visibility changes affect camera rendering only, preserving collisions, damage, parrying/revival, and the state streamed to other players. Defaults retain the prior behavior: 40% teammate opacity, 100% friend-shot opacity, hide toggles off, revive visibility on.
+
+IMPORTANT: Everyone should install 0.7.8 together. The network protocol remains 7 so guest screens receive explicit shot ownership and revive flags. Builds using older network protocols cannot join this version. Install the complete archive with Cuphead closed; the custom character, original health HUD, native online menu and DLC compatibility files remain included.
+
+RETAINED FROM 0.7.6 - PACKET-LOSS RECOVERY AND BANDWIDTH CONTROL
+
+Moving sprites and changing UI now receive periodic full refreshes too. Material-property refreshes also run at every update-frequency setting; their previous schedule could skip some materials at lower rates. Previously a lost one-time field change could remain wrong while another field kept changing. The new refresh repairs the missed field without reconnecting. This fixes a confirmed packet-loss recovery bug; it does not remove the latency of an internet connection.
+
+While hosting, F8 now has World updates buttons: Every frame, Every 2 frames, Every 3 frames. Try Every 2 frames when the guest's picture stutters and the host is smooth, especially if host upload capacity is limited. Every 3 frames sends still fewer snapshots. Lower update frequency can reduce bandwidth but makes motion less smooth; it does not guarantee that network spikes disappear. The setting saves on the host and can be changed without restarting the session.
+
+F8 also shows the latest measured ping beside the smoothed ping and the number of reliable messages waiting for acknowledgement. Three-player hosts can inspect P3's ping and pending messages separately. If another spike happens, note these values on both PCs and whether the host slowed down too. The existing LogOutput.log also records session/reconnect information. Do not treat a successful local test as verification of your ISP, Wi-Fi, router or real internet route.
+
+RETAINED FROM 0.7.5 - NATIVE ONLINE MENU AND ORIGINAL HEALTH DISPLAY
+
+The title menu now has ONLINE CO-OP directly below START. It uses Cuphead's native menu font, selection colors and sounds, inspired by Xillo23/CupheadOnlineCoop.
+
+HOST GAME: choose 2 PLAYERS or 3 PLAYERS, then choose your save and P1 character normally. The save screen shows session status and the host's LAN/VPN address. C copies that base IP:port; F8 opens the lobby for other adapters or public IP lookup.
+
+JOIN GAME: choose PLAYER 2 or PLAYER 3, select the IP row to type the host's base address, press Enter to finish editing, then select CONNECT. PASTE IP accepts clipboard addresses. P3 automatically uses the next UDP port. A gamepad can navigate every action; use the keyboard or Paste IP to enter an address. Esc/Back leaves each submenu, and while editing it first finishes editing. There is no automatic LAN search or router port forwarding.
+
+F8 opens/closes the native online submenu on the title menu. On save screens, maps and levels it opens the paper-style lobby: unique character picks, Ready states, host/join controls, copy/paste IP and Steam options where available. The old grey save-screen sidebar is hidden when the native menu is available. P1 still cycles Cuphead/Mugman/Rose with Left/Right on the original character selector.
+
+The plain Arial health boxes and 66%-size eight-player HUD layout are replaced by Cuphead's original animated health sprites, normal scale and three HUD positions. There are only three playable seats. P4-P8 joining, extra keyboard-player/difficulty menus, debug overlay and extra coin counters remain disabled. No extra player option is introduced by the new menu.
+
+Native menu adaptation: Xillo23/CupheadOnlineCoop, MIT. Its license is included under licenses. This update retains this project's three-player networking rather than replacing it with that reference's two-player network engine.
+
+FIXES RETAINED FROM 0.7.4
 
 Three playable seats only. The inherited eight-player debug panel, difficulty entry, extra keyboard-player option and unused map coin counters are removed. Three-player support and GOG DLC initialization are retained.
 
@@ -24,7 +73,7 @@ INSTALL OR UPDATE
 
 PICK YOUR CHARACTER
 
-Choose a save, then press Left or Right in the orange PLEASE SELECT PLAYER row. Cycle through Cuphead, Mugman and the custom rose-haired character. Confirm when your portrait appears. You can also click P1 · Custom in the side panel. P1's choice is saved per slot and works solo or while hosting.
+Choose a save, then press Left or Right in the orange PLEASE SELECT PLAYER row. Cycle through Cuphead, Mugman and the custom rose-haired character. Confirm when your portrait appears. P1's choice is saved per slot and works solo or while hosting.
 
 In an online game, open F8 to choose Cuphead, Mugman or Rose for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character and must press I'm Ready before the host can enter a level from the map. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
 
@@ -32,7 +81,7 @@ The rose character uses 1,273 custom drawings across 115 action sheets. The inst
 
 HOST AND JOIN
 
-F8 opens or closes the online panel. The side-panel buttons on the save screen also open it.
+Use ONLINE CO-OP on the title menu, or F8 in the save screen/map/level to open the online lobby.
 
 • Two people total. P1 chooses Host by IP. The friend chooses Join as P2.
 • Three people total. P1 chooses Host three players by IP. Each friend chooses a different slot, Join as P2 or Join as P3.
@@ -76,7 +125,7 @@ Click a binding, then press the desired keyboard key or mouse button. The two co
 
 PRIVATE PAUSE AND DISPLAY
 
-In an online game, press your Pause binding or your controller's pause button. F10 and F11 also open private menus. Other players see who paused and can open their own menus. Control changes and display settings stay on the PC that changed them. Gameplay resumes once everyone has selected Resume or closed their menu. Leaving the session releases that player's pause.
+During an online level, press your Pause binding or your controller's pause button for private pause. On the world map, Esc uses the original map pause/Back flow. F10 and F11 open private settings on either screen. Other players see who paused and can open their own menus. Control changes and display settings stay on the PC that changed them. Gameplay resumes once everyone has selected Resume or closed their menu. Leaving the session releases that player's pause.
 
 Press F11 or click My display in F8. Enter a width and height, choose fullscreen or windowed mode, toggle VSync, and select Apply display settings. In solo play, the normal game pause menu is also available.
 

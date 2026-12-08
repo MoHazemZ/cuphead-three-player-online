@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Globalization;
 using HarmonyLib;
 using BepInEx.Configuration;
 using CupheadOnline.Net;
@@ -28,6 +29,9 @@ namespace CupheadOnline.UI
         private static ConfigEntry<bool> custom, mouseAim, showCursor;
         internal static ConfigEntry<float> TeammateOpacity;
         internal static ConfigEntry<bool> LocalArrow;
+        internal static ConfigEntry<bool> HideTeammates, HideTeammateShots, ShowRevive;
+        internal static ConfigEntry<float> TeammateShotOpacity;
+        private static string teammatePercent, shotPercent;
         private static ConfigEntry<string> graphics;
         private static Page page;
         private static ConfigEntry<KeyCode> capture;
@@ -35,12 +39,18 @@ namespace CupheadOnline.UI
         private static int mask, sampleFrame = -1, captureFrame;
         private static Rect window;
         private static Vector2 scroll;
+        private static Vector2 displayScroll;
         private static string width, height, graphicsError;
         private static bool fullscreen, vsync;
         internal static bool Capturing { get { return capture != null || captureFrame == Time.frameCount; } }
         internal static bool Open { get { return page != Page.Closed; } }
         internal static bool AimCursor { get { return !Open && !Overlay.Visible && mouseAim!=null && mouseAim.Value && showCursor.Value && !NativeMenus.BackContext && CupheadLevelCamera.Current!=null && Application.isFocused; } }
         internal static bool ShowCursor { get { return Open || (showCursor != null && showCursor.Value && mouseAim.Value); } }
+        internal static bool EscapeDown {get {return Input.GetKeyDown(KeyCode.Escape);}}
+        internal static bool EscapeHeld {get {return Input.GetKey(KeyCode.Escape);}}
+        internal static bool BlocksNativePause {get {return Open || mask!=0 || Capturing || suppressUntilRelease;}}
+        internal static bool NativeBackDown {get {return EscapeDown && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
+        internal static bool NativeBackHeld {get {return EscapeHeld && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
         private static bool Blocked { get { return Open || mask != 0 || Overlay.Visible || !Application.isFocused || suppressUntilRelease; } }
 
         private static Binding Bind(string name, int id, KeyCode key, KeyCode alt = KeyCode.None)
@@ -57,6 +67,10 @@ namespace CupheadOnline.UI
             mouseAim = config.Bind("Local controls", "Aim at cursor", false, "Point ground weapons and plane peashots at the cursor.");
             TeammateOpacity=config.Bind("Local display","Teammate opacity",.4f,"Other characters opacity on this computer, from 0 to 1.");
             LocalArrow=config.Bind("Local display","Arrow below my character",true,"Mark the character controlled on this computer.");
+            HideTeammates=config.Bind("Local display","Hide teammates",false,"Hide other living characters on this computer only. Your own character stays visible.");
+            HideTeammateShots=config.Bind("Local display","Hide teammate shots",false,"Hide friends' bullets and owned weapon effects on this computer. Your own shots and enemy attacks stay visible.");
+            TeammateShotOpacity=config.Bind("Local display","Teammate shot opacity",1f,"Other players' bullets opacity on this computer, from 0 to 1.");
+            ShowRevive=config.Bind("Local display","Always show revive ghosts",true,"Show other players' death ghosts at their native opacity even when teammates are hidden or faded to zero.");
             showCursor = config.Bind("Local controls", "Show aim cursor", true, "Show the cursor when aiming.");
             Bind("Move left", -1, KeyCode.A, KeyCode.LeftArrow); Bind("Move right", -2, KeyCode.D, KeyCode.RightArrow);
             Bind("Move up", -3, KeyCode.W, KeyCode.UpArrow); Bind("Move down", -4, KeyCode.S, KeyCode.DownArrow);
@@ -100,10 +114,13 @@ namespace CupheadOnline.UI
             pad.Held = 0;
             foreach (var b in bindings)
             {
-                if (b.action < 0 || (b.action == 8 && Session.Role != Role.None)) continue;
+                if (b.action < 0 || (b.action == 8 && Session.Role != Role.None && !NativeMenus.AllowMapPause)) continue;
                 if (b.Held) pad.Held |= 1u << b.action;
                 if (b.Down) pad.Presses[b.action]++;
             }
+            if(NativeBackHeld)pad.Held|=1u<<(int)CupheadButton.Cancel;
+            if(NativeBackDown && !Input.GetKeyDown(bindings.Find(b=>b.action==(int)CupheadButton.Cancel).first.Value) &&
+                !Input.GetKeyDown(bindings.Find(b=>b.action==(int)CupheadButton.Cancel).second.Value))pad.Presses[(int)CupheadButton.Cancel]++;
             // Shift is native Equip/Unequip in cards, and Dash in levels.
             if(NativeMenus.Equipment) {
                 if(unequip.Held)pad.Held|=1u<<15;
@@ -178,6 +195,7 @@ namespace CupheadOnline.UI
             if (next == Page.Display)
             {
                 width = Screen.width.ToString(); height = Screen.height.ToString(); fullscreen = Screen.fullScreen;
+                teammatePercent=Percent(TeammateOpacity.Value);shotPercent=Percent(TeammateShotOpacity.Value);
                 vsync = QualitySettings.vSyncCount > 0; graphicsError = null;
             }
             if (before == Open) return;
@@ -192,6 +210,10 @@ namespace CupheadOnline.UI
         {
             if (suppressUntilRelease && !Input.anyKey) suppressUntilRelease = false;
             if (Capturing || !Application.isFocused) return;
+            if(EscapeDown) {
+                if(Open){SetPage(Page.Closed);return;}
+                if(Overlay.Visible){Overlay.Visible=false;suppressUntilRelease=true;return;}
+            }
             if (controls.Down) { SetPage(page == Page.Controls ? Page.Closed : Page.Controls); return; }
             if (display.Down) { SetPage(page == Page.Display ? Page.Closed : Page.Display); return; }
             if(!Blocked && Session.Role!=Role.Client) {
@@ -199,7 +221,7 @@ namespace CupheadOnline.UI
                 if(zoomIn.Down)Cuphead8Mod.ChangeCameraScale(-.1f);
                 if(zoomReset.Down)Cuphead8Mod.ResetCameraScale();
             }
-            if (!Open && (Session.Role == Role.None || Overlay.Visible || NativeMenus.BackContext || SceneLoader.CurrentlyLoading || ClientMirror.Loading)) return;
+            if (!Open && (Session.Role == Role.None || Overlay.Visible || NativeOnlineMenu.IsOpen || NativeMenus.BackContext || SceneLoader.CurrentlyLoading || ClientMirror.Loading)) return;
             bool pressed = pause.Down;
             if (!custom.Value && Rewired.ReInput.isReady)
             {
@@ -221,16 +243,18 @@ namespace CupheadOnline.UI
                 }
                 return;
             }
-            float w=Mathf.Min(490,Screen.width-16), h=Mathf.Min(page == Page.Controls ? 590 : 310,Screen.height-16);
+            float w=Mathf.Min(490,Screen.width-16), h=Mathf.Min(page == Page.Controls ? 590 : page == Page.Display ? 590 : 250,Screen.height-16);
             window=new Rect((Screen.width-w)/2,(Screen.height-h)/2,w,h);
             GUI.depth=-100;
             Color previous=GUI.color; GUI.color=new Color(.08f,.075f,.075f,.96f);
             GUI.DrawTexture(window,Texture2D.whiteTexture); GUI.color=previous;
-            GUI.ModalWindow(0x143CA9,window,DrawWindow,"Your pause menu");
+            GUISkin previousSkin=GUI.skin;GUI.skin=MenuTheme.Skin;
+            GUI.ModalWindow(0x143CA9,window,DrawWindow,"YOUR SETTINGS");
+            GUI.skin=previousSkin;
         }
         private static void DrawWindow(int id)
         {
-            GUILayout.BeginArea(new Rect(12,25,window.width-24,window.height-34));
+            GUILayout.BeginArea(new Rect(12,52,window.width-24,window.height-61));
             if (capture != null)
             {
                 GUILayout.Label("Press a keyboard key or mouse button.");
@@ -267,9 +291,15 @@ namespace CupheadOnline.UI
                 }
                 else if (page==Page.Display)
                 {
+                    displayScroll=GUILayout.BeginScrollView(displayScroll);
                     GUILayout.BeginHorizontal(); GUILayout.Label("Resolution"); width=GUILayout.TextField(width,5); GUILayout.Label("×"); height=GUILayout.TextField(height,5); GUILayout.EndHorizontal();
-                    GUILayout.Label("Teammate opacity: "+Mathf.RoundToInt(TeammateOpacity.Value*100)+"%");
-                    TeammateOpacity.Value=GUILayout.HorizontalSlider(TeammateOpacity.Value,0f,1f);
+                    GUILayout.Label("Other players - only on your screen");
+                    HideTeammates.Value=GUILayout.Toggle(HideTeammates.Value,"Hide teammates");
+                    OpacityField("Teammate opacity",TeammateOpacity,ref teammatePercent);
+                    ShowRevive.Value=GUILayout.Toggle(ShowRevive.Value,"Always show teammates needing revival");
+                    HideTeammateShots.Value=GUILayout.Toggle(HideTeammateShots.Value,"Hide friends' bullets and weapon effects");
+                    OpacityField("Friends' bullet opacity",TeammateShotOpacity,ref shotPercent);
+                    GUILayout.Label("Your own character, shots and enemy attacks stay visible.");
                     LocalArrow.Value=GUILayout.Toggle(LocalArrow.Value,"Arrow below my character");
                     fullscreen=GUILayout.Toggle(fullscreen,"Fullscreen"); vsync=GUILayout.Toggle(vsync,"VSync");
                     if (GUILayout.Button("Apply display settings"))
@@ -280,10 +310,24 @@ namespace CupheadOnline.UI
                         else graphicsError="Enter a resolution from 640 × 360 through 16384 × 16384.";
                     }
                     if (graphicsError!=null) GUILayout.Label(graphicsError);
+                    GUILayout.EndScrollView();
                 }
                 else if (page==Page.Pause) GUILayout.Label("Gameplay resumes when everyone closes their menu.");
             }
             GUILayout.EndArea();
+        }
+        private static string Percent(float value) {return (Mathf.Clamp01(value)*100f).ToString("0.####",CultureInfo.InvariantCulture);}
+        private static void OpacityField(string label,ConfigEntry<float> setting,ref string text)
+        {
+            GUILayout.BeginHorizontal();GUILayout.Label(label);
+            string previous=text;
+            text=GUILayout.TextField(text ?? Percent(setting.Value),12,GUILayout.Width(76));
+            GUILayout.Label("%",GUILayout.Width(24));GUILayout.EndHorizontal();
+            float number;
+            if(float.TryParse((text??"").Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out number) && !float.IsNaN(number) && !float.IsInfinity(number) && number>=0 && number<=100) {if(text!=previous)setting.Value=number/100f;}
+            else GUILayout.Label("Enter a percentage from 0 to 100.");
+            float value=GUILayout.HorizontalSlider(Mathf.Clamp01(setting.Value),0f,1f);
+            if(!Mathf.Approximately(value,setting.Value)){setting.Value=value;text=Percent(value);}
         }
         private static void BindButton(ConfigEntry<KeyCode> key)
         { if (GUILayout.Button(key.Value.ToString(),GUILayout.MinWidth(75))) { capture=key; captureFrame=Time.frameCount; } }

@@ -1,20 +1,42 @@
 # Cuphead three-player online
 
-Version 0.7.4 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.7.8 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
-Version 0.7.4 adds Ready states, automatic map joining, three-seat limits, Esc/Back routing, clearer guest text and icons, local-player arrows, teammate fading, and improved cursor aiming.
+The cumulative update adds native online menus and original health sprites, packet-loss recovery and network controls, local teammate/bullet visibility options, and corrected Esc/Back routing. [Every feature and change since v0.7.4](CHANGELOG.md).
 
 ![Three-player gameplay with local-player marker and faded teammates](docs/images/three-player-0.7.4.png)
 
+## 0.7.8 update
+
+Esc now backs out of native ONLINE CO-OP/Join-P2/P3 pages and save selection, including guest input. It opens the native pause menu on the root world map and acts as Back in equipment, shop and map dialogs. An open F8 lobby or private settings page closes first and consumes the key until release. F10/F11 remain private settings shortcuts; private level pause is retained. Equipment ownership now checks its independent active state, and guests distinguish a root map from an open native page. All PCs should update together; protocol remains 7.
+
+## Retained from 0.7.7
+
+F11 / F8 > My display adds local hide/fade settings for teammates and friends' bullets, each with a 0-100% numeric field and slider. Own character/shots and enemies remain visible. The default revive exception shows teammates' ghosts at native opacity; living characters return to the selected visibility after reviving. Each PC saves its own preferences. Protocol 7 carries shot ownership/revive metadata, so all peers should install 0.7.8 together.
+
+![Local visibility options](docs/images/visibility-options-0.7.7.png)
+
+## Retained from 0.7.6
+
+Version 0.7.6 repairs missed UDP snapshot fields on continuously changing sprites/UI and material-property refresh scheduling at lower update rates. F8 adds host update-frequency controls (every 1/2/3 frames), latest ping, reliable backlog and separate P3 connection details. These help inspect lag and reduce upload use; real internet reliability is not asserted.
+
+## Retained from 0.7.5
+
+Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players, Join P2/P3, clipboard/IP entry and Back navigation. The F8 lobby and private settings use a paper-style theme. The original animated health sprites and full-size three-player HUD replace the inherited plain health boxes and eight-player spacing.
+
+![Native online menu](docs/images/native-online-menu-0.7.5.png)
+
+![Original animated health display at normal scale](docs/images/original-health-0.7.5.png)
+
 ## Download and install
 
-Download the complete copy-paste package from the v0.7.4 release. [Open the release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.7.4)
+Download the complete copy-paste package from the v0.7.8 release. [Open the release and cumulative notes](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.7.8)
 
-- [Copy-paste RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.4/Cuphead-3P-0.7.4-Copy-Paste.rar)
-- [Copy-paste ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.4/Cuphead-3P-0.7.4-Copy-Paste.zip)
-- [SHA-256 checksums](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.4/SHA256SUMS-0.7.4.txt)
+- [Copy-paste RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.8/Cuphead-3P-0.7.8-Copy-Paste.rar)
+- [Copy-paste ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.8/Cuphead-3P-0.7.8-Copy-Paste.zip)
+- [SHA-256 checksums](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.8/SHA256SUMS-0.7.8.txt)
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
@@ -27,16 +49,19 @@ The archive includes the mod plugins, loader files, custom sprite textures, GOG 
 
 - Three-player limit, automatic guest joining on the map, and F8 character selection with unique picks and Ready states.
 - F8 host-address copying and address pasting.
+- Native ONLINE CO-OP title menu, Host 2/3 Players and Join P2/P3 with editable/pasted addresses.
+- Original animated health sprites and full-size three-player HUD positioning.
 - F10 keyboard and mouse bindings, cursor aiming and alternate keys.
-- F11 local display settings, teammate opacity (40% by default), and a local-player arrow.
-- Private pause menus with shared gameplay pause.
+- F11 local display settings, independent teammate/friend-shot opacity (typed 0-100% and sliders), hide toggles, a revival-visibility exception, and a local-player arrow. Your own shots and enemy attacks remain visible.
+- Private settings and level pause with shared gameplay pause; native world-map pause/Back routing.
+- Periodic sprite/UI/material refresh after packet loss; F8 host update-frequency controls, latest/smoothed RTT and P3/backlog statistics.
 - Reconnection with character and Ready-state retention when the character is available.
 - Esc/Back routing for shop and equipment, configurable Unequip, readable host shop descriptions and guest text/icons.
 - World-space text replication and friendly-projectile collision filtering.
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,181 alternate sprite bindings.
 
-Read USER-GUIDE.txt for installation, ports, controls, character trading and troubleshooting.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4-v0.7.8 history. All PCs should install v0.7.8; the network protocol is 7.
 
 ## Build on Windows
 
@@ -50,7 +75,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.7.4-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.7.8-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 
@@ -68,12 +93,14 @@ dotnet build .\CupheadOnline.csproj -c Release -p:GameManaged='D:\Games\Cuphead-
 
 ## Verification
 
-Version 0.7.4 compiled and passed checks using three separate local game instances. Checks covered Ready states, reconnect retention, automatic map joining (including P3 before P2), shop/equipment Esc behavior, readable host/guest text and icons, local-player arrows and teammate fading, P2 projectile travel and aiming, plane aiming, and the DLC Chalice tutorial. The RAR and ZIP were independently extracted and compared.
+All v0.7.5-v0.7.8 plugins compiled. Local three-instance checks covered native menus/original HUD, protocol-6 simulated loss/reconnect recovery, independent visibility with death/revival/plane/DLC rendering, and scripted Esc routing. Real Escape was observed in the v0.7.8 host Join P2 lobby; physical guest/map/equipment coverage remains unverified. Full RAR/ZIP payloads were independently tested, extracted and compared; SHA-256 checksums are attached to the release.
 
-Real internet play, a full boss/weapon/DLC playthrough, dedicated death/game-over retries, and a manual cursor/focus interaction test were not run. The inherited update checker currently queries the upstream project's releases.
+Real internet play, a long soak, a complete boss/weapon/DLC playthrough and physical gamepad testing remain unverified. Earlier protocol-6 network tests are historical, not fresh protocol-7 results. See [verification details and limits](CHANGELOG.md#verification-and-remaining-limits) and the [friend-test checklist](docs/testing/Friend-Test-Checklist.md). The inherited update checker currently queries the upstream project's releases; use this repository's releases for these packages.
 
 ## Credits and licensing
 
 Based on nikrabaev's Online Co-op for Cuphead. The original MIT license and third-party notices are retained. [Upstream project](https://github.com/nikrabaev/cuphead-online-coop)
 
 The custom artwork uses the character reference supplied for this project and AI-assisted sprite drawings. Cuphead, Sonic and Dragon Ball characters and trademarks belong to their respective owners.
+
+Native menu Text cloning and virtual-entry navigation adapted from [Xillo23/CupheadOnlineCoop](https://github.com/Xillo23/CupheadOnlineCoop), MIT. The license is retained under licenses/Xillo23-CupheadOnlineCoop-MIT.txt. This project keeps its existing three-player networking.

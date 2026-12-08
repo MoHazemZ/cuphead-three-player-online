@@ -28,4 +28,8 @@ assets are part of this source repository. The screenshots in `docs/images` show
 
 ## Copy-paste release contents
 
-The v0.7.4 copy-paste archives include the mod loader, both plugins, custom textures and modified compatibility files under Cuphead_Data. The archives require an existing Cuphead installation. The original source licenses and bundled loader license notices are retained.
+The copy-paste archives include the mod loader, both plugins, custom textures and modified compatibility files under Cuphead_Data. The archives require an existing Cuphead installation. The original source licenses and bundled loader license notices are retained.
+
+## Xillo23 / CupheadOnlineCoop
+
+Native menu adaptation: https://github.com/Xillo23/CupheadOnlineCoop, MIT. Copyright (c) 2026 Cuphead Online Co-op contributors. Full license in licenses/Xillo23-CupheadOnlineCoop-MIT.txt. The adaptation covers Text cloning and insertion/navigation of a virtual native menu entry; networking remains this project's implementation.

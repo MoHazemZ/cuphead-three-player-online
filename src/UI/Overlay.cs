@@ -14,6 +14,7 @@ namespace CupheadOnline.UI
     {
         public static bool Visible;
         private static Rect window = new Rect(40, 40, 460, 10);
+        private static Vector2 lobbyScroll;
         private static string address;
         private static string steamId;
         private static string portText;
@@ -37,14 +38,14 @@ namespace CupheadOnline.UI
         /// </summary>
         public static void SetGameCursorVisible(bool visible)
         {
-            Cursor.visible = visible || Visible || LocalSettings.ShowCursor;
+            Cursor.visible = visible || Visible || LocalSettings.ShowCursor || NativeOnlineMenu.IsOpen;
         }
 
         /// <summary>Fallback for game builds the patch does not match: re-show the cursor after the game hid it.</summary>
         public static void UpdateCursor()
         {
             if(LocalSettings.AimCursor) {Cursor.visible=false;Cursor.lockState=CursorLockMode.None;}
-            else if ((Visible || LocalSettings.ShowCursor) && !Cursor.visible) Cursor.visible = true;
+            else if ((Visible || LocalSettings.ShowCursor || NativeOnlineMenu.IsOpen) && !Cursor.visible) Cursor.visible = true;
         }
 
         public static void Draw()
@@ -56,10 +57,19 @@ namespace CupheadOnline.UI
                 portText = Plugin.Port.Value.ToString();
             }
             SampleRates();
-            DrawBadge();
+            if (!NativeOnlineMenu.Available) DrawBadge();
             DrawSaveScreenSelector();
             if (!Visible) return;
-            window = GUILayout.Window(0x0C0FFEE, window, DrawWindow, Plugin.DisplayName + " " + Plugin.Version + "   (" + Plugin.MenuKey.Value + " to close)");
+            GUISkin previous=GUI.skin;
+            Matrix4x4 matrix=GUI.matrix;
+            float scale=Mathf.Min(1f,Screen.width/760f,Screen.height/660f);
+            GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,Vector3.one*scale);
+            GUI.skin=MenuTheme.Skin;
+            float width=Mathf.Min(730,Screen.width/scale-24),height=Mathf.Min(620,Screen.height/scale-24);
+            window=new Rect((Screen.width/scale-width)/2,(Screen.height/scale-height)/2,width,height);
+            GUI.depth=-90;
+            GUI.Window(0x0C0FFEE,window,DrawCard,"ONLINE CO-OP  /  "+Plugin.Version);
+            GUI.skin=previous;GUI.matrix=matrix;
         }
 
         private static void SampleRates()
@@ -112,7 +122,7 @@ namespace CupheadOnline.UI
         // The save screen's two original portraits choose P1's save identity. This panel chooses an online slot.
         private static void DrawSaveScreenSelector()
         {
-            if (Session.Role != Role.None || SceneManager.GetActiveScene().name != "scene_slot_select") return;
+            if (NativeOnlineMenu.Available || Session.Role != Role.None || SceneManager.GetActiveScene().name != "scene_slot_select") return;
             float width = Mathf.Clamp(Screen.width * 0.25f, 260f, 460f);
             float height = Mathf.Clamp(Screen.height * 0.40f, 220f, 480f);
             float x = Mathf.Max(8f, Screen.width - width - 20f);
@@ -162,6 +172,26 @@ namespace CupheadOnline.UI
             }
         }
 
+        private static void DrawCard(int id)
+        {
+            var closeStyle=new GUIStyle(GUI.skin.button) {fontSize=14,wordWrap=false,padding=new RectOffset(5,5,2,2)};
+            if(GUI.Button(new Rect(window.width-104,5,92,30),"CLOSE",closeStyle))Visible=false;
+            GUILayout.BeginArea(new Rect(16,44,window.width-32,window.height-60));
+            lobbyScroll=GUILayout.BeginScrollView(lobbyScroll);
+            DrawWindow(id);
+            GUILayout.EndScrollView();GUILayout.EndArea();
+        }
+
+        internal static string HostEndpoint { get { EnsureHostAddresses();return hostAddresses==null?"unavailable":hostAddresses.PrimaryEndpoint; } }
+        internal static void CopyHostEndpoint() {EnsureHostAddresses();if(hostAddresses!=null)hostAddresses.CopyPrimary();}
+        private static void EnsureHostAddresses()
+        {
+            UdpTransport listener=Session.Connection==null?null:Session.Connection.Transport as UdpTransport;
+            if(listener!=null && listener!=lastListener){lastListener=listener;hostAddresses=new HostAddressMenu(listener.LocalPort);}
+        }
+        internal static void ValidateEndpoint(string input) {string host;int port;ParseAddress(input,out host,out port);}
+        internal static void JoinEndpoint(string input,int slot) {address=input;ConnectByIp(slot);}
+
         private static void DrawWindow(int id)
         {
             if (Session.Role == Role.None && selectedOnlineSlot != 0)
@@ -200,6 +230,11 @@ namespace CupheadOnline.UI
                 {
                     GUILayout.Label(string.Format("Peer: {0}   RTT: {1:0} ms   Up: {2:0} kbit/s   Down: {3:0} kbit/s",
                         c.Transport.PeerDescription, c.RttSeconds * 1000, upKbps, downKbps));
+                    GUILayout.Label(string.Format("Latest ping: {0:0} ms   Waiting for acknowledgement: {1} messages",c.LatestRttSeconds*1000,c.PendingReliableCount));
+                    if(Session.Role==Role.Host && Session.SecondConnected && Session.ThirdConnected && Session.ThirdConnection!=null) {
+                        var p3=Session.ThirdConnection;
+                        GUILayout.Label(string.Format("P3 ping: {0:0} ms (latest {1:0})   Waiting: {2}",p3.RttSeconds*1000,p3.LatestRttSeconds*1000,p3.PendingReliableCount));
+                    }
                 }
                 if (Session.Role == Role.Host && SteamSupport.HasLobby && GUILayout.Button("Invite a Steam friend…"))
                 {
@@ -213,6 +248,14 @@ namespace CupheadOnline.UI
                 }
                 if (Session.Role == Role.Host)
                 {
+                    GUILayout.Label("World updates - use less bandwidth if your friend's view stutters");
+                    GUILayout.BeginHorizontal();
+                    for(int interval=1;interval<=3;interval++) {
+                        bool chosen=Plugin.SendInterval.Value==interval;
+                        if(GUILayout.Toggle(chosen,interval==1?"Every frame":interval==2?"Every 2 frames":"Every 3 frames",GUI.skin.button) && !chosen)Plugin.SendInterval.Value=interval;
+                    }
+                    GUILayout.EndHorizontal();
+                    GUILayout.Label("Fewer updates reduce upload use but can make motion less smooth.");
                     UdpTransport listener = Session.Connection == null ? null : Session.Connection.Transport as UdpTransport;
                     if (listener != null)
                     {
@@ -236,7 +279,7 @@ namespace CupheadOnline.UI
                     Session.Stop("you disconnected");
                     SteamSupport.EndHosting();
                 }
-                GUI.DragWindow();
+
                 return;
             }
 
@@ -349,7 +392,7 @@ namespace CupheadOnline.UI
             GUILayout.Label("Your name", GUILayout.Width(70));
             Plugin.PlayerName.Value = GUILayout.TextField(Plugin.PlayerName.Value, 24);
             GUILayout.EndHorizontal();
-            GUI.DragWindow();
+
         }
 
         private static void PasteAddress()

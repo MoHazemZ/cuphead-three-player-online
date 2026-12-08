@@ -63,6 +63,9 @@ namespace CupheadOnline.UI
             local.Add(new KeyValuePair<string, IPAddress>(name, ip));
         }
 
+        internal string PrimaryEndpoint {get {return (publicIp!=null?publicIp.ToString():local.Count>0?local[selected].Value.ToString():"127.0.0.1")+":"+port;}}
+        internal void CopyPrimary() {CopyEndpoint(PrimaryEndpoint);}
+
         internal void Draw()
         {
             if (local.Count > 0)

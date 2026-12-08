@@ -55,6 +55,7 @@ Copy-Item -LiteralPath (Join-Path $project_root 'assets\CupheadOnline3P') -Desti
 foreach ($name in @('USER-GUIDE.txt', 'LICENSE', 'THIRD_PARTY_NOTICES.md')) {
     Copy-Item -LiteralPath (Join-Path $project_root $name) -Destination $build_path
 }
+Copy-Item -LiteralPath (Join-Path $project_root 'licenses') -Destination $build_path -Recurse
 $version_text = Get-Content -LiteralPath (Join-Path $project_root 'src\Plugin.cs') -Raw
 $version_match = [regex]::Match($version_text, 'public const string Version = "([^"]+)"')
 if (!$version_match.Success) { throw 'Plugin version was not found.' }

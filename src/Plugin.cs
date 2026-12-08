@@ -16,7 +16,7 @@ namespace CupheadOnline
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "dev.cupheadonline.mod";
-        public const string Version = "0.7.4";
+        public const string Version = "0.7.8";
         /// <summary>Unofficial mod: the name must not suggest it is made or endorsed by Studio MDHR.</summary>
         public const string DisplayName = "Cuphead three-player online (experimental)";
 
@@ -121,7 +121,7 @@ namespace CupheadOnline
             TestDriver.Update();
             ClientMirror.Update();
             UI.LocalSettings.Tick();
-            if (!UI.LocalSettings.Capturing && !UI.LocalSettings.Open && Input.GetKeyDown(MenuKey.Value)) Overlay.Visible = !Overlay.Visible;
+            if (!UI.LocalSettings.Capturing && !UI.LocalSettings.Open && Input.GetKeyDown(MenuKey.Value)) { if (Overlay.Visible) Overlay.Visible=false; else if (!UI.NativeOnlineMenu.Shortcut()) Overlay.Visible=true; }
             if (DebugDump.Enabled && Input.GetKeyDown(KeyCode.F9)) DebugDump.Dump("F9");
             if (shotDir != null && Time.realtimeSinceStartup > nextShot)
             {
@@ -229,8 +229,10 @@ namespace CupheadOnline
 
         private void LateUpdate()
         {
+            UI.NativeOnlineMenu.Tick();
             Overlay.UpdateCursor();
             RemoteJoin.Tick();
+            NativeMenus.RememberBackPage();
             ThirdPlayerSkin.LateUpdate();
         }
 

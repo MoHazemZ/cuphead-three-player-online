@@ -1,5 +1,6 @@
 // C# 7.3; Cuphead GOG 1.3.4 x64; BepInEx 5 / Unity 2017.4.9.
 using System.Collections.Generic;
+using HarmonyLib;
 using UnityEngine;
 using CupheadOnline.Net;
 using CupheadOnline.UI;
@@ -8,10 +9,15 @@ namespace CupheadOnline.Sync
 {
     internal static class PlayerPresentation
     {
+        internal const byte Projectile=1, Revive=2;
+        private static readonly HashSet<SpriteRenderer> applied=new HashSet<SpriteRenderer>();
+        private static readonly List<SpriteRenderer> spriteBuffer=new List<SpriteRenderer>();
+        private static readonly Dictionary<SpriteRenderer,byte> guest_kinds=new Dictionary<SpriteRenderer,byte>();
         private struct Original {public SpriteRenderer sprite; public Color color;}
         private struct PlayerRoot {public Component root;public byte owner;}
         private static readonly List<Original> originals=new List<Original>();
         private static readonly List<PlayerRoot> roots=new List<PlayerRoot>();
+        private static readonly List<PlayerRoot> shotRoots=new List<PlayerRoot>();
         private static readonly Dictionary<SpriteRenderer,byte> guests=new Dictionary<SpriteRenderer,byte>();
         private static readonly Dictionary<SpriteRenderer,Vector3> guest_anchors=new Dictionary<SpriteRenderer,Vector3>();
         private static Texture2D cursor,arrow;
@@ -22,18 +28,38 @@ namespace CupheadOnline.Sync
         {
             if(root!=null && (int)id>=0 && (int)id<3)roots.Add(new PlayerRoot {root=root,owner=(byte)((int)id+1)});
         }
-        internal static byte Owner(Renderer renderer)
+        internal static byte Owner(Renderer renderer) {byte owner,kind;Describe(renderer,out owner,out kind);return owner;}
+        internal static void Describe(Renderer renderer,out byte owner,out byte kind)
         {
-            if(renderer.GetComponentInParent<AbstractProjectile>()!=null)return 0;
-            for(int i=roots.Count-1;i>=0;i--) {
-                if(roots[i].root==null){roots.RemoveAt(i);continue;}
-                Transform root=roots[i].root.transform;
-                if(renderer.transform==root || renderer.transform.IsChildOf(root))return roots[i].owner;
+            owner=0;kind=0;if(renderer==null)return;
+            var projectile=renderer.GetComponentInParent<AbstractProjectile>();
+            if(projectile!=null) {
+                if(!projectile.CompareTag("PlayerProjectile"))return;
+                owner=ShotOwnership.Player(projectile);kind=Projectile;
+                if(owner!=0)ShotOwnership.Roots[projectile.transform]=owner;
+                return;
             }
-            return 0;
+            byte attack=ShotOwnership.Find(renderer.transform);
+            if(attack!=0){owner=attack;kind=Projectile;return;}
+            var explosion=renderer.GetComponentInParent<WeaponExploderProjectileExplosion>();
+            if(explosion!=null) {
+                var weapon=AccessTools.Field(typeof(WeaponExploderProjectileExplosion),"weapon").GetValue(explosion);
+                owner=ShotOwnership.Player(weapon);kind=Projectile;if(owner!=0)ShotOwnership.Roots[explosion.transform]=owner;return;
+            }
+            for(int i=roots.Count-1;i>=0;i--) {
+                if(roots[i].root==null)continue;
+                Transform root=roots[i].root.transform;
+                if(renderer.transform==root || renderer.transform.IsChildOf(root)) {
+                    owner=roots[i].owner;
+                    if(roots[i].root is PlayerDeathEffect || roots[i].root is PlayerJoinEffect)kind=Revive;
+                    else if(roots[i].root is AbstractPlayerSuper || roots[i].root is AbstractPlaneSuper)kind=Projectile;
+                    return;
+                }
+            }
         }
         internal static Vector3 Anchor(Renderer renderer,byte owner)
         {
+            if(renderer.GetComponentInParent<PlayerDeathEffect>()!=null) return new Vector3(renderer.bounds.center.x,renderer.bounds.min.y,renderer.bounds.center.z);
             for(int i=roots.Count-1;i>=0;i--) {
                 var item=roots[i];
                 if(item.owner!=owner || item.root==null)continue;
@@ -44,9 +70,9 @@ namespace CupheadOnline.Sync
             }
             return renderer.transform.position;
         }
-        internal static void Guest(SpriteRenderer renderer,byte owner,Vector3 anchor)
+        internal static void Guest(SpriteRenderer renderer,byte owner,Vector3 anchor,byte kind)
         {
-            if(renderer!=null){guests[renderer]=owner;guest_anchors[renderer]=anchor;}
+            if(renderer!=null){guests[renderer]=owner;guest_anchors[renderer]=anchor;guest_kinds[renderer]=kind;}
         }
         internal static void Install()
         {
@@ -55,43 +81,54 @@ namespace CupheadOnline.Sync
         }
         internal static void Uninstall()
         {
-            Restore();Camera.onPreCull-=BeforeCamera;Camera.onPostRender-=AfterCamera;guests.Clear();guest_anchors.Clear();
+            Restore();Camera.onPreCull-=BeforeCamera;Camera.onPostRender-=AfterCamera;guests.Clear();guest_anchors.Clear();guest_kinds.Clear();ShotOwnership.Roots.Clear();
         }
         private static void Restore()
         {
             foreach(var item in originals)if(item.sprite!=null)item.sprite.color=item.color;
             originals.Clear();
         }
-        private static void Apply(SpriteRenderer sprite,byte owner,Camera camera)
+        internal static float Multiplier(byte owner,byte kind)
+        {
+            int local=Session.Role==Role.Client?Session.ClientSlot:1;
+            if(owner==0 || owner==local)return 1f;
+            if((kind & Projectile)!=0)return LocalSettings.HideTeammateShots.Value?0f:Mathf.Clamp01(LocalSettings.TeammateShotOpacity.Value);
+            if((kind & Revive)!=0 && LocalSettings.ShowRevive.Value)return 1f;
+            return LocalSettings.HideTeammates.Value?0f:Mathf.Clamp01(LocalSettings.TeammateOpacity.Value);
+        }
+        private static void Apply(SpriteRenderer sprite,byte owner,byte kind,Camera camera)
         {
             if(owner==0 || sprite==null || !sprite.enabled || !sprite.gameObject.activeInHierarchy ||
-                (camera.cullingMask & (1<<sprite.gameObject.layer))==0)return;
-            int local=Session.Role==Role.Client?Session.ClientSlot:1;
-            if(owner==local) {
-                Bounds bounds=sprite.bounds;
-                Vector3 bottom=camera.WorldToScreenPoint(new Vector3(bounds.center.x,bounds.min.y,bounds.center.z));
-                if(bottom.z>0 && (!has_local || bottom.y<local_bottom.y)){local_bottom=bottom;has_local=true;}
-                return;
-            }
+                (camera.cullingMask & (1<<sprite.gameObject.layer))==0 || !applied.Add(sprite))return;
+            float factor=Multiplier(owner,kind);if(factor>=1)return;
             originals.Add(new Original {sprite=sprite,color=sprite.color});
-            Color color=sprite.color;color.a*=Mathf.Clamp01(LocalSettings.TeammateOpacity.Value);sprite.color=color;
+            Color color=sprite.color;
+            color=factor<=0?Color.clear:new Color(color.r,color.g,color.b,color.a*factor);
+            sprite.color=color;
         }
         private static void BeforeCamera(Camera camera)
         {
-            Restore();
+            Restore();applied.Clear();
             if(Session.Role==Role.None || camera.targetTexture!=null)return;
             if(last_camera_frame!=Time.frameCount){has_local=false;last_camera_frame=Time.frameCount;}
             if(Session.Role==Role.Client) {
                 var dead=new List<SpriteRenderer>();
                 foreach(var item in guests) {
-                    if(item.Key==null)dead.Add(item.Key);else Apply(item.Key,item.Value,camera);
+                    if(item.Key==null)dead.Add(item.Key);else {byte kind;guest_kinds.TryGetValue(item.Key,out kind);Apply(item.Key,item.Value,kind,camera);}
                 }
-                foreach(var item in dead){guests.Remove(item);guest_anchors.Remove(item);}
+                foreach(var item in dead){guests.Remove(item);guest_anchors.Remove(item);guest_kinds.Remove(item);}
             } else {
                 for(int i=roots.Count-1;i>=0;i--) {
                     if(roots[i].root==null){roots.RemoveAt(i);continue;}
-                    foreach(var sprite in roots[i].root.GetComponentsInChildren<SpriteRenderer>(false))
-                        if(sprite.GetComponentInParent<AbstractProjectile>()==null)Apply(sprite,roots[i].owner,camera);
+                    roots[i].root.GetComponentsInChildren<SpriteRenderer>(false,spriteBuffer);
+                    foreach(var sprite in spriteBuffer){byte owner,kind;Describe(sprite,out owner,out kind);Apply(sprite,owner,kind,camera);}
+                }
+                ShotOwnership.Prune();
+                shotRoots.Clear();foreach(var shot in ShotOwnership.Roots)shotRoots.Add(new PlayerRoot {root=shot.Key,owner=shot.Value});
+                foreach(var shot in shotRoots) {
+                    if(shot.root==null)continue;
+                    shot.root.GetComponentsInChildren<SpriteRenderer>(false,spriteBuffer);
+                    foreach(var sprite in spriteBuffer){byte owner,kind;Describe(sprite,out owner,out kind);Apply(sprite,owner,kind,camera);}
                 }
             }
         }
@@ -100,6 +137,10 @@ namespace CupheadOnline.Sync
         {
             int local=Session.Role==Role.Client?Session.ClientSlot:1;
             if(owner!=local || sprite==null || sprite.sprite==null || !sprite.enabled || !sprite.gameObject.activeInHierarchy)return;
+            byte kind=0;
+            if(Session.Role==Role.Client)guest_kinds.TryGetValue(sprite,out kind);
+            else {byte ignored;Describe(sprite,out ignored,out kind);}
+            if((kind & Projectile)!=0)return;
             Camera camera=Session.Role==Role.Client?ClientMirror.ProjectionCamera(sprite):
                 CupheadLevelCamera.Current!=null?CupheadLevelCamera.Current.camera:
                 CupheadMapCamera.Current!=null?CupheadMapCamera.Current.camera:null;
@@ -110,7 +151,12 @@ namespace CupheadOnline.Sync
             if(float.IsNaN(point.x)||float.IsNaN(point.y)||point.x<0||point.x>Screen.width)return;
             if(!has_local || point.y<local_bottom.y){local_bottom=point;has_local=true;}
         }
-        internal static void BeginFrame() {}
+        internal static void BeginFrame()
+        {
+            for(int i=roots.Count-1;i>=0;i--)if(roots[i].root==null)roots.RemoveAt(i);
+            if(Session.Role!=Role.None)return;
+            Restore();ShotOwnership.Roots.Clear();ShotOwnership.PendingExplosions.Clear();guests.Clear();guest_anchors.Clear();guest_kinds.Clear();
+        }
         private static Texture2D Shape(bool is_cursor)
         {
             int size=is_cursor?24:18;var pixels=new Color32[size*size];

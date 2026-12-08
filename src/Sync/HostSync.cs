@@ -257,9 +257,10 @@ namespace CupheadOnline.Sync
             else
             {
                 mask = st.Diff(ref t.Last);
-                if (mask == 0 && refreshBudget > 0 && (t.Id % 30) == (refreshCursor % 30)) { mask = SpriteState.All; refreshBudget--; }
+                if (refreshBudget > 0 && (t.Id % 30) == (refreshCursor % 30)) { mask = SpriteState.All; refreshBudget--; }
             }
-            // Compare future frames against what the client actually has, so slow drifts still get sent.
+            // Periodic full refreshes repair fields lost over UDP even while other fields keep changing.
+            // Keep the transmitted baseline so small cumulative movements still cross the diff threshold.
             t.Last.Merge(ref st, mask);
             if (mask == 0) return;
             int before = chunk.Length;
@@ -453,7 +454,7 @@ namespace CupheadOnline.Sync
             else
             {
                 mask = st.Diff(ref t.Last);
-                if (mask == 0 && refreshBudget > 0 && (t.Id % 30) == (uiRefreshCursor % 30)) { mask = UiState.All; refreshBudget--; }
+                if (refreshBudget > 0 && (t.Id % 30) == (uiRefreshCursor % 30)) { mask = UiState.All; refreshBudget--; }
             }
             t.Last.Merge(ref st, mask);
             if (mask == 0) return;

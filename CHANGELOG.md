@@ -1,0 +1,83 @@
+# Changes from v0.7.4 to v0.7.8
+
+v0.7.8 is the complete cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+
+## v0.7.8 — Escape / Back routing
+
+- Esc backs through ONLINE CO-OP, Join Game, Player 2/Player 3 and address pages to the native title menu. While editing an address, the first Back finishes editing.
+- Save and player selection retain native Back behavior, including a connected guest's Back input.
+- On the root world map, Esc opens the original map pause menu. In an open native map menu, equipment card, shop or map dialog, it performs Back instead of opening YOUR SETTINGS.
+- Equipment detection now checks its independent active state. Back follows the existing three-player equipment sequence through each connected player's turn.
+- Esc closes an already-open F8 lobby or private settings page first. That key press is consumed until release, preventing a second menu from opening underneath.
+- Guests use the displayed host scene and native-menu state to distinguish root-map pause from submenu Back. Native map Pause input can be relayed by P1, P2 and P3.
+- Private pause during levels remains available. F10 and F11 remain private settings shortcuts on maps and in levels. Native map menus are shared; private controls/display pages stay local.
+- Protocol remains 7. Three-seat limits, custom character, DLC compatibility, native health HUD, visibility controls and previous network fixes are retained.
+
+## v0.7.7 — Local player and projectile visibility
+
+Open F11, or F8 > My display, and scroll to the visibility controls.
+
+- **Hide teammates:** hide other living players only on your screen, including map avatars. Your own character remains visible.
+- **Teammate opacity:** independently set a slider or type any valid percentage from 0 to 100, including decimals.
+- **Always show teammates needing revival:** enabled by default. Other players' death ghosts and revive/join visuals remain at native opacity even when living teammates are hidden or set to 0%. Disable it to apply normal teammate hiding/fading to those visuals too. Your own ghost remains visible. After revival, the living teammate returns to your selected setting.
+- **Hide friends' bullets and weapon effects:** hide owned shots/effects from other seats while keeping your own shots visible.
+- **Friends' bullet opacity:** separate slider and typed 0–100% percentage. It does not change your own shots or enemy attacks.
+- Hide toggles override the corresponding opacity value. Every PC saves its own preferences; your friend's settings do not change your screen.
+- Defaults preserve 40% teammate opacity and 100% friend-shot opacity, with hide toggles off and revival visibility on. Native damage flashes/fades are preserved.
+- Rendering filters do not disable damage, collision, parrying or revival and do not hide enemy attacks or world sprites. Per-camera changes are restored after rendering, so one viewer's preference does not alter the visuals streamed to others.
+- Explicit shot ownership covers weapon/projectile factories, including iterator factories and Lobber's separate explosion effect. Enemy-tagged projectiles are excluded; stale shot metadata is pruned.
+- Protocol changed from 6 to **7** to carry shot-owner and revive metadata. Older-protocol clients cannot join; update all PCs together.
+- Added a 207-case friend-test checklist and results template covering multiplayer combinations. These are manual test aids, not a claim that every case passed.
+
+## v0.7.6 — Packet-loss recovery and network controls
+
+- Continuously changing sprites and UI receive periodic full refreshes. A lost one-time appearance/UI field can recover while position or other fields continue changing, without reconnecting.
+- Material-property refresh scheduling now counts transmitted updates. The previous rendered-frame schedule skipped some material IDs at lower send rates; recovery now runs at every supported rate.
+- Hosts can choose **World updates: Every frame / Every 2 frames / Every 3 frames** in F8. The selection saves and can change during a session.
+- Lower update rates can reduce upload traffic at the cost of motion smoothness. They do not eliminate network latency or guarantee a fix for lag spikes.
+- F8 shows the **latest measured ping** alongside smoothed RTT, the reliable-message backlog, and separate P3 ping/backlog information for a three-player host.
+- Existing automatic reconnect and character reservations remain. Protocol stayed at 6 for this update; v0.7.7 later advanced it to 7.
+
+## v0.7.5 — Native online menus and original health HUD
+
+- Added **ONLINE CO-OP** directly below START on the title screen, using the game's native fonts, selection colors and sounds.
+- **HOST GAME:** choose two or three players, then use the original save and P1 character selector.
+- **JOIN GAME:** choose Player 2 or Player 3, edit or paste the host's base IP/hostname and port, then Connect. P3 automatically uses the next UDP port; both guests enter the same base address.
+- Added connection feedback, editable IP entry, Paste IP and Back navigation. Gamepads navigate the actions; keyboard or clipboard supplies the address. Invalid pasted addresses display feedback.
+- Save selection displays connection/waiting status and the host's LAN/VPN address. C copies the base address. F8 offers adapter selection and optional public-IP lookup.
+- F8 opens/closes the native online submenu on the title screen. On save screens, maps and levels, it opens the lobby with host/join controls, unique character picks, Ready states, IP copying/pasting and Steam options where available.
+- Restyled the F8 lobby and F10/F11 private settings with the paper-style theme. The old grey save-screen sidebar is hidden when the native menu is available.
+- Restored the game's **original animated health sprites**, normal HUD scale and three-player positioning. Removed the plain Arial health boxes/color bars and inherited eight-player spacing. HP changes use native health animation/sprites.
+- Retained only P1/P2/P3 as playable seats. Extra joining, debug overlay, difficulty/keyboard-player entries and unused coin counters remain disabled.
+- Native menu adaptation credits [Xillo23/CupheadOnlineCoop](https://github.com/Xillo23/CupheadOnlineCoop); its MIT license is included. This project retains its own three-player networking.
+
+## v0.7.4 baseline retained in v0.7.8
+
+These features already existed in v0.7.4; they were not newly introduced by v0.7.5–v0.7.8.
+
+- **Three-player online co-op by IP:** the host runs gameplay and saves progress. Guests join an already-running map automatically, including P3 connecting before P2. Two-player sessions remain supported.
+- **Any seat can select Cuphead, Mugman or Rose:** the host validates unique character reservations, including simultaneous requests. F8 shows each seat's selection and Ready state. Changing/releasing a pick clears Ready; all connected seats must be Ready before entering a level from the map. Characters can be traded on the map by releasing and repicking. Reconnecting within the existing window keeps a pick when still available; otherwise a free pick is assigned and Ready must be set again. Session-owned selection is retained through retries and DLC transitions.
+- **P1 custom-character selection:** Left/Right on the original orange player-selector row cycles all three characters; selection saves per slot and works solo or while hosting.
+- **Custom Rose artwork:** 1,273 drawings across 115 action sheets, 1,181 alternate sprite bindings, and 353 revised drawings. Ground, map, plane, DLC character-event and solo-result artwork use the game's animation timing. The Whetstone axe-parry artwork becomes a rose energy scythe. Plane shrinking remains an intentional control. No new animation pack was added after v0.7.4.
+- **DLC compatibility:** retained GOG initialization/compatibility files and custom DLC-event artwork.
+- **F10 input customization:** primary/alternate keyboard and mouse bindings, gameplay/menu actions, function-key shortcuts, camera shortcuts and equipment-only Unequip. Custom keyboard mode is optional; native mappings remain available. Shift unequips in equipment without changing its gameplay Dash/shrink function.
+- **Mouse aiming:** uses the gameplay viewport, corrects the ground muzzle ray and per-shot plane peashot offset, and displays a small rose crosshair. Plane peashot, peashot EX and basic laser follow the cursor; weapon-specific arcs, homing, spread and specials retain their behavior. Each guest aims independently.
+- **Friendly-projectile filtering:** prevents friendly characters/firing hitboxes from incorrectly blocking player shots. Normal walls and enemies still stop applicable projectiles.
+- **Per-player private settings:** shared gameplay pause with local controls/display pages; other players see who paused and can open their own pages. Resolution, fullscreen/windowed mode and VSync save locally. Gameplay resumes when all private pauses are released.
+- **Player readability:** local-player arrow/number and per-viewer teammate fading. v0.7.7 expanded the visibility controls described above.
+- **Text/icon fixes:** readable host shop item names/descriptions in the native board area, matching TrueType guest fonts, world-space/tutorial text replication, atlas-aware icon lookup, preserved UI draw order and removal of white missing-icon blocks. Scene transitions wait for pending asset loads before unloading bundles.
+- **Connection tools:** F8 Copy/Paste IP, adapter selection, optional public IPv4 lookup through ipify, status/traffic information and automatic reconnect attempts for up to 60 seconds. Default base UDP ports are 27960 for P2 and 27961 for P3. Direct internet play requires a reachable host route; no automatic LAN discovery or router port forwarding was added.
+- **Save handling:** host-owned progress and configurable changed-save backups, retaining up to ten snapshots by default when starting online sessions.
+- **Camera controls:** host F6/F7 zoom on maps and Run & Gun stages; Home resets. F8/F10 open their menus without changing camera size.
+- **Distribution:** full copy-paste RAR/ZIP with README, loader, both plugins, custom artwork and compatibility files; source build script and attribution/license notices.
+
+## Verification and remaining limits
+
+- Each version compiled against the supported game assemblies. The repository build script also compiled the online/GOG compatibility plugins.
+- v0.7.5: three local processes exercised map/ground/plane/DLC tutorial loads and original HP animation/scale; native menu and private-settings screenshots were inspected.
+- v0.7.6: three local processes exchanged real mod traffic through simulated delay/jitter/loss. Checks included 2% and 5% loss profiles, a 15-second P2 blackout/reconnect while P3 remained connected, moving-sprite field recovery, and material recovery at all send rates. These are historical protocol-6 checks, not fresh protocol-7 reliability results.
+- v0.7.7: three local views checked independent opacity/hiding, own-shot visibility, enemy exclusions, Lobber effects, real death/parry/revival, plane rendering and a DLC Glumstone load. The full weapon/EX/super/effect matrix was not exhaustively played.
+- v0.7.8: real Escape was observed backing out of the host Join P2 lobby. Three-instance scripted checks passed guest save Back, native map pause/Back for each seat, equipment turns and local overlay/settings closure. Physical guest/map/equipment and full keyboard-profile checks remain unverified.
+- Full RAR and ZIP payloads were independently extracted/compared, ZIP CRC and RAR integrity passed, and no QA probe is shipped. v0.7.8 changes only the online plugin and README relative to the v0.7.7 full package; character/DLC payloads are retained.
+- Real internet/ISP/Wi-Fi/NAT behavior, a long multiplayer soak, every boss/weapon/DLC combination and physical gamepad coverage remain unverified. This is an experimental pre-1.0 release.
+- Client rendering remains sprite/UI-based; this update does not add replication of every non-sprite effect. The inherited update checker still queries the original upstream repository, so use this repository's release page for these 3P packages.

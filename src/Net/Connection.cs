@@ -53,6 +53,7 @@ namespace CupheadOnline.Net
 
         public double Now { get { return clock.Elapsed.TotalSeconds; } }
         public double RttSeconds { get; private set; }
+        public double LatestRttSeconds { get; private set; }
         public bool TimedOut { get { return transport.HasPeer && lastReceive > 0 && Now - lastReceive > TimeoutSeconds; } }
         public bool HasReceived { get { return lastReceive > 0; } }
         /// <summary>Test hook: drop all traffic in both directions until this time (DateTime.UtcNow ticks).</summary>
@@ -204,7 +205,7 @@ namespace CupheadOnline.Net
                 dispatchReader.Reset(data, start, len);
                 double sent = BitConverter.ToDouble(data, start);
                 double sample = Now - sent;
-                if (sample >= 0 && sample < 5) RttSeconds = RttSeconds * 0.85 + sample * 0.15;
+                if (sample >= 0 && sample < 5) { LatestRttSeconds=sample; RttSeconds = RttSeconds * 0.85 + sample * 0.15; }
                 return;
             }
             if (type == MsgType.Ping && len >= 8)
