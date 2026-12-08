@@ -10,7 +10,7 @@ namespace CupheadOnline.Net
     /// <summary>
     /// Message layer over an unreliable datagram transport.
     /// Datagram: magic(2) version(1) ack(u16 = next reliable seq expected) sack(u32: bit i = seq ack+1+i already
-    /// buffered out of order) then messages:
+    /// buffered out of order) generation(u32: accepted Hello nonce), then messages:
     ///   flags(u8: bit0 reliable) [seq u16 if reliable] type(u8) length(u16) payload
     /// Reliable messages are delivered in order exactly once; unreliable ones best-effort.
     /// </summary>
@@ -37,7 +37,11 @@ namespace CupheadOnline.Net
         }
 
         private readonly IDatagramTransport transport;
-        private readonly Stopwatch clock = Stopwatch.StartNew();
+        private readonly Stopwatch clock;
+        private bool dispatchingHello,awaitingWelcome,dispatchingHandshake;
+        private uint generation,receivingHelloGeneration;
+        internal uint ReceivingHelloGeneration {get {return receivingHelloGeneration;}}
+        internal bool ReceivingHello {get {return dispatchingHello;}}
         private readonly LinkedList<Pending> unacked = new LinkedList<Pending>();
         private readonly List<Queued> unreliable = new List<Queued>();
         // Each connection owns these bytes until its Flush finishes. Reliable retransmit storage is separate.
@@ -67,10 +71,46 @@ namespace CupheadOnline.Net
         public long BytesSent { get; private set; }
         public long BytesReceived { get; private set; }
 
-        public Connection(IDatagramTransport transport)
+        public Connection(IDatagramTransport transport) : this(transport,Stopwatch.StartNew()) { }
+
+        private Connection(IDatagramTransport transport,Stopwatch clock)
         {
-            this.transport = transport;
-            RttSeconds = 0.1;
+            this.transport=transport;this.clock=clock;
+            RttSeconds=0.1;
+        }
+
+        /// <summary>Keep stale ACK/data from a previous generation from cancelling the new opener.</summary>
+        public void BeginHandshake(uint nonce) {if(disposed)throw new ObjectDisposedException("Connection");if(nonce==0)throw new ArgumentOutOfRangeException("nonce");generation=nonce;awaitingWelcome=true;}
+
+        public void CompleteHandshake()
+        {
+            if(disposed || !awaitingWelcome || !dispatchingHandshake)throw new InvalidOperationException("A matching Welcome is required");
+            awaitingWelcome=false;nextRecvSeq=1;outOfOrder.Clear();lastReceive=Math.Max(double.Epsilon,Now);
+            for(var node=unacked.First;node!=null;) {
+                var next=node.Next;if(node.Value.Seq==0 && node.Value.Type==MsgType.Hello)unacked.Remove(node);node=next;
+            }
+        }
+
+        /// <summary>Consume a validated opener and transfer transport ownership without losing its first Hello.</summary>
+        public Connection RestartAfterHello()
+        {
+            if(disposed || !dispatchingHello)throw new InvalidOperationException("A live reliable Hello is required");
+            // Keep the peer clock while resetting reliable sequence space. The old receiver must stop immediately.
+            var replacement=new Connection(transport,clock);
+            replacement.generation=receivingHelloGeneration;
+            replacement.nextRecvSeq=1;
+            replacement.lastReceive=Math.Max(double.Epsilon,replacement.Now);
+            disposed=true;MirrorWorldTo=null;OnMessage=null;
+            unacked.Clear();unreliable.Clear();queuedPayload.Reset();outOfOrder.Clear();
+            return replacement;
+        }
+
+        /// <summary>Reply only to an unestablished opener, using its generation so the joining client can read Reject.</summary>
+        public void RejectHello(NetWriter payload)
+        {
+            if(disposed || !dispatchingHello)throw new InvalidOperationException("A live reliable Hello is required");
+            generation=receivingHelloGeneration;nextRecvSeq=1;
+            SendReliable(MsgType.Reject,payload);
         }
 
         public void SendReliable(MsgType type, NetWriter payload)
@@ -111,8 +151,34 @@ namespace CupheadOnline.Net
                 reader.Reset(data, 3, length - 3);
                 try
                 {
-                    ushort ack = reader.U16();
-                    uint sack = reader.U32();
+                    ushort ack=reader.U16();uint sack=reader.U32();uint incomingGeneration=reader.U32();
+                    bool opener=Protocol.IsConnectRequest(data,length);
+                    // Generation correlation precedes every ACK, reliable buffer or input update.
+                    if((!opener || awaitingWelcome) && incomingGeneration!=generation)continue;
+                    if(awaitingWelcome) {
+                        int first=Protocol.HeaderSize,start=first+6;
+                        if(length<start || data[first]!=1 || data[first+1]!=0 || data[first+2]!=0)continue;
+                        MsgType kind=(MsgType)data[first+3];
+                        if(kind!=MsgType.Welcome && kind!=MsgType.Reject)continue;
+                        int size=data[first+4] | data[first+5]<<8;
+                        if(size>length-start)throw new FormatException("truncated handshake response");
+                        dispatchingHandshake=true;
+                        try {Dispatch(kind,data,start,size);}finally {dispatchingHandshake=false;}
+                        continue;
+                    }
+                    // A new peer generation starts at seq0, independent of this generation's ACK/wrap position.
+                    // Isolate the opener: trailing input/old messages must not cross the handover boundary.
+                    if(opener) {
+                        if(incomingGeneration==0)continue;
+                        int start=Protocol.HeaderSize+6;
+                        if(length<start)throw new FormatException("truncated Hello header");
+                        int size=data[Protocol.HeaderSize+4] | data[Protocol.HeaderSize+5]<<8;
+                        if(size>length-start)throw new FormatException("truncated Hello payload");
+                        dispatchingHello=true;receivingHelloGeneration=incomingGeneration;
+                        try {Dispatch(MsgType.Hello,data,start,size);}
+                        finally {dispatchingHello=false;receivingHelloGeneration=0;}
+                        continue;
+                    }
                     // Acks for messages never sent come from a previous connection to the same peer; ignore those.
                     if ((short)(ack - nextSendSeq) > 0) continue;
                     lastReceive = Now;
@@ -237,7 +303,7 @@ namespace CupheadOnline.Net
         /// <summary>Sends queued messages, resends unacked reliables, and keeps the link alive.</summary>
         public void Flush()
         {
-            if (!transport.HasPeer) return;
+            if (disposed || !transport.HasPeer) return;
             double now = Now;
             if (now - lastPing > 1.0)
             {
@@ -294,6 +360,7 @@ namespace CupheadOnline.Net
             datagram.U8(Protocol.Version);
             datagram.U16(nextRecvSeq);
             datagram.U32(SelectiveAck());
+            datagram.U32(generation);
         }
 
         private void EmitDatagram()

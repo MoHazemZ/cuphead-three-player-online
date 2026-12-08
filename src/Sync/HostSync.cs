@@ -107,7 +107,7 @@ namespace CupheadOnline.Sync
         public static void OnClientJoined(Connection connection)
         {
             active = true;
-            RemoteInput.ResetHost();
+            RemoteInput.ResetSecond();
             RemoteInput.DriveHostPlayerTwo = true;
             Sprites.ResetSent();
             Materials.ResetSent();
@@ -138,7 +138,7 @@ namespace CupheadOnline.Sync
         {
             RemoteJoin.ResetSlot(2);
             RemoteInput.DriveHostPlayerTwo = false;
-            RemoteInput.Remote.Reset();
+            RemoteInput.ResetSecond();
             try { if (PlayerManager.IsPlayerJoined(PlayerId.PlayerTwo)) PlayerManager.PlayerLeave(PlayerId.PlayerTwo); }
             catch (Exception ex) { Plugin.Log.LogWarning("Could not remove player 2: " + ex.Message); }
         }

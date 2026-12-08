@@ -1,6 +1,6 @@
 # Cuphead three-player online
 
-Version 0.8.0 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.8.1 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
@@ -8,7 +8,17 @@ The cumulative update adds native online menus and original health sprites, pack
 
 ![Three-player gameplay with local-player marker and faded teammates](docs/images/three-player-0.7.4.png)
 
-## 0.8.0
+## 0.8.1 reliability update
+
+Uses **protocol 8**: every participating PC must update. A connection-generation marker keeps old ACKs/input out of fresh connections; Hello/Welcome nonce correlation and same-peer handover preserve the first valid reconnect request. Returning P2/P3 state resets independently and stale-input release uses each peer's clock.
+
+F8 shows per-peer bandwidth and offers separate P2/P3 address copying. P3 invites use `p3://host:actual-port`; plain/base-port joining remains supported. F9 or the F8 Export button saves a bounded local diagnostics report under `BepInEx/CupheadOnline/Diagnostics`. Address/path/credential patterns are redacted; player names and other log content can remain. Nothing uploads automatically. Update checks now target this repository.
+
+`Build.ps1` runs HookCheck before packaging. Portable protocol and actual-session source tests run without game binaries; the CI workflow runs both suites. Real internet play remains unverified.
+
+See [v0.8.1 verification results](docs/RELEASE-0.8.1-CHECKS.md) for exact-artifact checks, runtime coverage, and remaining test limits.
+
+## Retained from 0.8.0
 
 The host can navigate difficulty and Esc/Back on cards opened by any seat. Ready validation runs before the native card enters Loading, preserving its start callback when blocked. F8 adds the host-only **Require everyone Ready before starting** setting, off by default. With it off, the host starts directly once all connected seats have a character; guests retain navigation/Back. With it on, every connected player must Ready.
 
@@ -44,13 +54,7 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ## Download and install
 
-Download the complete [v0.8.0 release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.0).
-
-- [Copy-paste RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.0/Cuphead-3P-0.8.0-Copy-Paste.rar)
-- [Copy-paste ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.0/Cuphead-3P-0.8.0-Copy-Paste.zip)
-- [SHA-256 checksums](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.0/SHA256SUMS-0.8.0.txt)
-
-Use one complete archive on every participating PC.
+The local v0.8.1 copy-paste RAR/ZIP are alongside this project in `outputs`. The last published release is [v0.8.0](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.0); it cannot connect to this protocol-8 build.
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
@@ -75,7 +79,7 @@ The archive includes the mod plugins, loader files, custom sprite textures, GOG 
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,181 alternate sprite bindings.
 
-Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4-v0.8.0 history. All PCs should install v0.8.0; the network protocol is 7.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4-v0.8.1 history. All PCs should install v0.8.1; the network protocol is 8.
 
 ## Build on Windows
 
@@ -89,7 +93,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.0-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.1-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 
@@ -102,7 +106,9 @@ dotnet build .\CupheadOnline.csproj -c Release -p:GameManaged='D:\Games\Cuphead-
 - src contains the online plugin, character selector, input routing and rendering synchronization.
 - compat contains the GOG compatibility plugin source.
 - assets/CupheadOnline3P contains the custom portrait, texture pages and frame registration tables.
-- scripts/Build.ps1 compiles both plugins and packages an update.
+- scripts/Build.ps1 compiles both plugins, validates hooks and packages an update.
+- tests/Protocol and tests/Session link production network sources for game-free correctness checks.
+- .github/workflows/protocol-checks.yml runs both suites in CI.
 - tools/HookCheck checks named game hooks for the SDK-style build.
 
 ## Verification
@@ -119,7 +125,7 @@ v0.7.9 compiled and passed exact-source codec/queue tests, actual-game Mono oper
 
 All v0.7.5-v0.7.8 plugins compiled. Local three-instance checks covered native menus/original HUD, protocol-6 simulated loss/reconnect recovery, independent visibility with death/revival/plane/DLC rendering, and scripted Esc routing. Real Escape was observed in the v0.7.8 host Join P2 lobby; physical guest/map/equipment coverage remains unverified. Full RAR/ZIP payloads were independently tested, extracted and compared; SHA-256 checksums are attached to the release.
 
-Real internet play, a long soak, a complete boss/weapon/DLC playthrough and physical gamepad testing remain unverified. Earlier protocol-6 network tests are historical, not fresh protocol-7 results. See [verification details and limits](CHANGELOG.md#verification-and-remaining-limits) and the [friend-test checklist](docs/testing/Friend-Test-Checklist.md). The inherited update checker currently queries the upstream project's releases; use this repository's releases for these packages.
+Real internet play, a long soak, a complete boss/weapon/DLC playthrough and physical gamepad testing remain unverified. Earlier protocol-6 network tests are historical, not fresh protocol-7 results. See [verification details and limits](CHANGELOG.md#verification-and-remaining-limits) and the [friend-test checklist](docs/testing/Friend-Test-Checklist.md). The update checker uses this repository's latest release.
 
 ## Credits and licensing
 

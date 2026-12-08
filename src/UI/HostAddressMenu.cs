@@ -89,17 +89,34 @@ namespace CupheadOnline.UI
             else if (lookingUp) GUILayout.Label("Looking up public IP…");
             else if (GUILayout.Button("Show public IP for internet play"))
                 Plugin.Instance.StartCoroutine(LookUpPublicIp());
+            if(Net.Session.ThirdMode)GUILayout.Label("Paste the P3 invite and choose Join as P3. It already includes P3's port.");
             if (!string.IsNullOrEmpty(message)) GUILayout.Label(message);
         }
 
         private void DrawAddress(IPAddress ip)
         {
-            string endpoint = ip + ":" + port;
+            DrawEndpointRow("P2",ip+":"+port,ip+":"+port);
+            if(Net.Session.ThirdMode && port<65535)
+            {
+                string invite=ThirdInvite(ip.ToString(),port);
+                DrawEndpointRow("P3",invite,invite);
+            }
+        }
+
+        internal static string ThirdInvite(string host,int basePort)
+        {
+            if(basePort<1 || basePort>=65535)throw new ArgumentOutOfRangeException("basePort");
+            // Existing plain addresses use a base port. Mark exact P3 ports to avoid adding one twice.
+            return "p3://"+host+":"+(basePort+1);
+        }
+
+        private void DrawEndpointRow(string seat,string endpoint,string invite)
+        {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(endpoint);
-            bool copied = lastCopied == endpoint && Time.realtimeSinceStartup < copiedUntil;
-            if (GUILayout.Button(copied ? "Copied!" : "Copy IP", GUILayout.Width(85)))
-                CopyEndpoint(endpoint);
+            GUILayout.Label(seat+": "+endpoint);
+            bool copied = lastCopied == invite && Time.realtimeSinceStartup < copiedUntil;
+            if (GUILayout.Button(copied ? "Copied!" : "Copy "+seat, GUILayout.Width(85)))
+                CopyEndpoint(invite);
             GUILayout.EndHorizontal();
         }
 

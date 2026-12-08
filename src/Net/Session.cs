@@ -1,5 +1,6 @@
 // C# 7.3; Cuphead 1.3.4 GOG x64 with multiplayer assembly; BepInEx 5 on Unity 2017.4.9.
 using System;
+using System.Collections.Generic;
 using CupheadOnline.Sync;
 using UnityEngine;
 
@@ -41,6 +42,14 @@ namespace CupheadOnline.Net
         private static uint helloNonce;
         private static uint acceptedNonce;
         private static uint acceptedThirdNonce;
+        private static uint nextNonce=(uint)new System.Random().Next(1,int.MaxValue);
+        private static readonly Queue<uint> secondNonceOrder=new Queue<uint>(),thirdNonceOrder=new Queue<uint>();
+        private static readonly HashSet<uint> secondNonces=new HashSet<uint>(),thirdNonces=new HashSet<uint>();
+        private static void RememberNonce(uint nonce,Queue<uint> order,HashSet<uint> seen)
+        {
+            if(!seen.Add(nonce))return;order.Enqueue(nonce);
+            if(order.Count>64)seen.Remove(order.Dequeue());
+        }
         private static bool pendingSecondReject;
         private static bool pendingThirdReject;
         private static bool? runInBackgroundBefore;
@@ -122,9 +131,10 @@ namespace CupheadOnline.Net
             State = LinkState.Connecting;
             Connection = new Connection(transport);
             Connection.OnMessage += ClientOnMessage;
+            helloNonce=++nextNonce;if(helloNonce==0)helloNonce=++nextNonce;
+            Connection.BeginHandshake(helloNonce);
             connectStarted = Connection.Now;
             lastHelloSent = -10;
-            helloNonce = (uint)new System.Random().Next(1, int.MaxValue);
             Plugin.Log.LogInfo("Connecting: " + transport.PeerDescription);
         }
 
@@ -272,12 +282,11 @@ namespace CupheadOnline.Net
             ThirdName = null;
             ThirdMode = false;
             SecondConnected = false;
-            CharacterSelection.Broadcast();
             ThirdConnected = false;
-            CharacterSelection.Broadcast();
             ThirdReconnecting = false;
             openThirdTransport = null;
             acceptedThirdNonce = 0;
+            secondNonces.Clear();thirdNonces.Clear();secondNonceOrder.Clear();thirdNonceOrder.Clear();
             pendingSecondReject = pendingThirdReject = false;
             ClientSlot = 0;
             Reconnecting = false;
@@ -330,7 +339,7 @@ namespace CupheadOnline.Net
                 }
             }
             if (ThirdReconnecting && Time.realtimeSinceStartup > thirdReconnectDeadline) ThirdReconnecting = false;
-            if (IsHost && BroadcastConnection != null) RemoteInput.ReleaseIfStale(BroadcastConnection.Now);
+            if (IsHost) RemoteInput.ReleaseIfStale(Connection==null?0:Connection.Now,ThirdConnection==null?0:ThirdConnection.Now);
             if (Role == Role.Client && State == LinkState.Connecting)
             {
                 double now = Connection.Now;
@@ -393,38 +402,36 @@ namespace CupheadOnline.Net
             {
                 case MsgType.Hello:
                 {
-                    byte version = r.U8();
-                    string name = r.Str();
-                    string gameVersion = r.Str();
-                    uint nonce = r.Remaining >= 4 ? r.U32() : 0;
-                    int slot = r.Remaining > 0 ? r.U8() : 0;
-                    if (SecondConnected)
-                    {
-                        // A retransmit carries the same nonce. A new one means the player lost us and redialled
-                        // before we noticed (Steam P2P keeps delivering from the same SteamID): take them back.
-                        if (nonce != 0 && nonce != acceptedNonce) LoseConnection(RemoteName + " redialled");
+                    if(Connection==null || !Connection.ReceivingHello)return;
+                    byte version=r.U8();string name=r.Str();string gameVersion=r.Str();
+                    bool shape=r.Remaining==5;
+                    uint nonce=shape?r.U32():0;int slot=shape?r.U8():0;
+                    bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==2 && nonce==Connection.ReceivingHelloGeneration;
+                    if(valid && nonce!=acceptedNonce && secondNonces.Contains(nonce))return;
+                    if(SecondConnected) {
+                        // Invalid/same-generation openers cannot tear down or pollute a live peer's reliable stream.
+                        if(!valid || nonce==acceptedNonce)return;
+                    } else if(!valid) {
+                        NetWriter reject=new NetWriter(64);
+                        reject.Str("Expected P2 and mod v"+Protocol.Version+", game "+Application.version);reject.U32(Connection.ReceivingHelloGeneration);
+                        Connection.RejectHello(reject);
+                        if(ThirdMode)pendingSecondReject=true;else pendingStop="rejected a player with a different mod/game version";
                         return;
                     }
-                    if (version != Protocol.Version || gameVersion != Application.version || slot != 2)
-                    {
-                        NetWriter reject = new NetWriter(64);
-                        reject.Str("Expected P2 and mod v" + Protocol.Version + ", game " + Application.version);
-                        Connection.SendReliable(MsgType.Reject, reject);
-                        if (ThirdMode) pendingSecondReject = true;
-                        else pendingStop = "rejected a player with a different mod/game version";
-                        return;
-                    }
-                    bool rejoined = Reconnecting;
+                    bool rejoined=SecondConnected || Reconnecting;
+                    Connection=Connection.RestartAfterHello();
+                    Connection.OnMessage+=HostOnMessage;
                     RemoteName = string.IsNullOrEmpty(name) ? "Player 2" : name;
                     State = LinkState.Connected;
                     SecondConnected = true;
                     Reconnecting = false;
-                    acceptedNonce = nonce;
+                    acceptedNonce = nonce;RememberNonce(nonce,secondNonceOrder,secondNonces);
                     Status = rejoined ? RemoteName + " reconnected" : RemoteName + " joined - joining the map automatically";
                     NetWriter welcome = new NetWriter(64);
                     welcome.Str(localName);
-                    welcome.U8(2);
+                    welcome.U8(2);welcome.U32(nonce);
                     Connection.SendReliable(MsgType.Welcome, welcome);
+                    if(rejoined)UI.LocalSettings.SetSlotPaused(2,false);
                     UI.LocalSettings.SendMask(Connection);
                     CharacterSelection.Join(2,rejoined);
                     RefreshBroadcast();
@@ -463,35 +470,33 @@ namespace CupheadOnline.Net
             {
                 case MsgType.Hello:
                 {
-                    byte version = r.U8();
-                    string name = r.Str();
-                    string gameVersion = r.Str();
-                    uint nonce = r.Remaining >= 4 ? r.U32() : 0;
-                    int slot = r.Remaining > 0 ? r.U8() : 0;
-                    if (ThirdConnected)
-                    {
-                        if (nonce != 0 && nonce != acceptedThirdNonce) DropThird("redialled", true);
-                        return;
+                    if(ThirdConnection==null || !ThirdConnection.ReceivingHello)return;
+                    byte version=r.U8();string name=r.Str();string gameVersion=r.Str();
+                    bool shape=r.Remaining==5;
+                    uint nonce=shape?r.U32():0;int slot=shape?r.U8():0;
+                    bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==3 && nonce==ThirdConnection.ReceivingHelloGeneration;
+                    if(valid && nonce!=acceptedThirdNonce && thirdNonces.Contains(nonce))return;
+                    if(ThirdConnected) {
+                        if(!valid || nonce==acceptedThirdNonce)return;
+                    } else if(!valid) {
+                        NetWriter reject=new NetWriter(64);
+                        reject.Str("Expected P3 and mod v"+Protocol.Version+", game "+Application.version);reject.U32(ThirdConnection.ReceivingHelloGeneration);
+                        ThirdConnection.RejectHello(reject);pendingThirdReject=true;return;
                     }
-                    if (version != Protocol.Version || gameVersion != Application.version || slot != 3)
-                    {
-                        NetWriter reject = new NetWriter(64);
-                        reject.Str("Expected P3 and mod v" + Protocol.Version + ", game " + Application.version);
-                        ThirdConnection.SendReliable(MsgType.Reject, reject);
-                        pendingThirdReject = true;
-                        return;
-                    }
-                    bool rejoined = ThirdReconnecting;
+                    bool rejoined=ThirdConnected || ThirdReconnecting;
+                    ThirdConnection=ThirdConnection.RestartAfterHello();
+                    ThirdConnection.OnMessage+=HostThirdOnMessage;
                     ThirdName = string.IsNullOrEmpty(name) ? "Player 3" : name;
                     ThirdConnected = true;
                     ThirdReconnecting = false;
-                    acceptedThirdNonce = nonce;
+                    acceptedThirdNonce = nonce;RememberNonce(nonce,thirdNonceOrder,thirdNonces);
                     RefreshBroadcast();
                     Status = "P2 " + (SecondConnected ? "connected" : "open") + "; P3 " + ThirdName + " connected";
                     NetWriter welcome = new NetWriter(64);
                     welcome.Str(localName);
-                    welcome.U8(3);
+                    welcome.U8(3);welcome.U32(nonce);
                     ThirdConnection.SendReliable(MsgType.Welcome, welcome);
+                    if(rejoined)UI.LocalSettings.SetSlotPaused(3,false);
                     UI.LocalSettings.SendMask(ThirdConnection);
                     CharacterSelection.Join(3,rejoined);
                     HostSync.OnThirdClientJoined();
@@ -537,14 +542,19 @@ namespace CupheadOnline.Net
                 {
                     if (State == LinkState.Connected) return;
                     bool rejoined = Reconnecting && ClientMirror.Mirroring;
-                    RemoteName = r.Str();
-                    int assignedSlot = r.U8();
+                    string hostName=r.Str();int assignedSlot=r.U8();
+                    if(r.Remaining==0) {
+                        Stop("Host needs v0.8.1 or newer; install the same mod release on every PC.");State=LinkState.Failed;return;
+                    }
+                    if(r.Remaining!=4 || r.U32()!=helloNonce)return;
+                    RemoteName=hostName;
                     if (assignedSlot != ClientSlot)
                     {
                         Stop("host assigned unexpected player slot " + assignedSlot);
                         State = LinkState.Failed;
                         return;
                     }
+                    Connection.CompleteHandshake();
                     State = LinkState.Connected;
                     Reconnecting = false;
                     Status = (rejoined ? "Reconnected to " : "Connected to ") + RemoteName + " as P" + ClientSlot;
@@ -557,7 +567,9 @@ namespace CupheadOnline.Net
                     break;
                 }
                 case MsgType.Reject:
-                    string reason = r.Str();
+                    string reason=r.Str();
+                    if(r.Remaining==4) {if(r.U32()!=helloNonce)return;}
+                    else if(r.Remaining!=0)return;
                     Stop(reason);
                     State = LinkState.Failed;
                     break;

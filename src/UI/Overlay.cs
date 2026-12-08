@@ -25,9 +25,37 @@ namespace CupheadOnline.UI
         private static float lastFriendScan = -10f;
         private static SteamSupport.PartnerInfo partner;
         private static float hintUntil = 12f;
-        private static long lastBytesSent, lastBytesReceived;
-        private static float lastRateSample;
-        private static float upKbps, downKbps;
+        internal sealed class PeerRates
+        {
+            private Connection connection;
+            private long sent, received;
+            private float sampledAt;
+            internal float UpKbps, DownKbps;
+            internal bool Measured;
+
+            internal void Sample(Connection current, bool connected, float now)
+            {
+                if (!connected || current == null)
+                {
+                    connection = null; sent = received = 0; sampledAt = now;
+                    UpKbps = DownKbps = 0; Measured = false;
+                    return;
+                }
+                // A reconnect has new counters. Never subtract a previous connection's totals.
+                if (!ReferenceEquals(connection, current) || now < sampledAt || current.BytesSent < sent || current.BytesReceived < received)
+                {
+                    connection = current; sent = current.BytesSent; received = current.BytesReceived; sampledAt = now;
+                    UpKbps = DownKbps = 0; Measured = false;
+                    return;
+                }
+                float elapsed = now - sampledAt;
+                if (elapsed < 1f) return;
+                UpKbps = (current.BytesSent - sent) * 8f / 1000f / elapsed;
+                DownKbps = (current.BytesReceived - received) * 8f / 1000f / elapsed;
+                sent = current.BytesSent; received = current.BytesReceived; sampledAt = now; Measured = true;
+            }
+        }
+        private static readonly PeerRates primaryRates = new PeerRates(), thirdRates = new PeerRates();
         private static int selectedOnlineSlot;
         private static GUIStyle slotTitleStyle;
         private static GUIStyle slotButtonStyle;
@@ -72,21 +100,22 @@ namespace CupheadOnline.UI
             GUI.skin=previous;GUI.matrix=matrix;
         }
 
-        private static void SampleRates()
+        internal static void SampleRates()
         {
-            Connection c = Session.Connection;
-            if (c == null) { upKbps = downKbps = 0; return; }
             float now = Time.unscaledTime;
-            if (now - lastRateSample < 1f) return;
-            float dt = now - lastRateSample;
-            if (lastRateSample > 0 && dt > 0)
-            {
-                upKbps = (c.BytesSent - lastBytesSent) * 8f / 1000f / dt;
-                downKbps = (c.BytesReceived - lastBytesReceived) * 8f / 1000f / dt;
-            }
-            lastBytesSent = c.BytesSent;
-            lastBytesReceived = c.BytesReceived;
-            lastRateSample = now;
+            primaryRates.Sample(Session.Connection, Session.Role == Role.Host ? Session.SecondConnected :
+                Session.Role == Role.Client && Session.State == LinkState.Connected, now);
+            thirdRates.Sample(Session.ThirdConnection, Session.Role == Role.Host && Session.ThirdMode && Session.ThirdConnected, now);
+        }
+
+        internal static PeerRates RatesForSeat(int slot) { return Session.Role == Role.Host && slot == 3 ? thirdRates : primaryRates; }
+
+        private static void DrawPeerRates(string seat, Connection connection, bool connected, PeerRates rates)
+        {
+            if (!connected || connection == null) { GUILayout.Label(seat + ": waiting for connection"); return; }
+            GUILayout.Label(string.Format("{0}: {1}   RTT: {2:0} ms (latest {3:0})   Waiting: {4}", seat,
+                connection.Transport.PeerDescription, connection.RttSeconds * 1000, connection.LatestRttSeconds * 1000, connection.PendingReliableCount));
+            GUILayout.Label(rates.Measured ? string.Format("Up: {0:0.0} kbit/s   Down: {1:0.0} kbit/s", rates.UpKbps, rates.DownKbps) : "Bandwidth: measuring…");
         }
 
         private static void DrawBadge()
@@ -158,7 +187,7 @@ namespace CupheadOnline.UI
                 selectedOnlineSlot = 2;
                 Visible = true;
             }
-            if (GUI.Button(new Rect(bx, by + 2f * (bh + gap), bw, bh), "P3 · Join Custom", slotButtonStyle))
+            if (GUI.Button(new Rect(bx, by + 2f * (bh + gap), bw, bh), "P3 · Join", slotButtonStyle))
             {
                 selectedOnlineSlot = 3;
                 Visible = true;
@@ -186,8 +215,9 @@ namespace CupheadOnline.UI
         internal static void CopyHostEndpoint() {EnsureHostAddresses();if(hostAddresses!=null)hostAddresses.CopyPrimary();}
         private static void EnsureHostAddresses()
         {
-            UdpTransport listener=Session.Connection==null?null:Session.Connection.Transport as UdpTransport;
-            if(listener!=null && listener!=lastListener){lastListener=listener;hostAddresses=new HostAddressMenu(listener.LocalPort);}
+            UdpTransport listener=Session.Role==Role.Host && Session.Connection!=null ? Session.Connection.Transport as UdpTransport : null;
+            if(listener==null) {lastListener=null;hostAddresses=null;return;}
+            if(listener!=lastListener){lastListener=listener;hostAddresses=new HostAddressMenu(listener.LocalPort);}
         }
         internal static void ValidateEndpoint(string input) {string host;int port;ParseAddress(input,out host,out port);}
         internal static void JoinEndpoint(string input,int slot) {address=input;ConnectByIp(slot);}
@@ -204,6 +234,7 @@ namespace CupheadOnline.UI
             if (GUILayout.Button("My controls")) LocalSettings.OpenControls();
             if (GUILayout.Button("My display")) LocalSettings.OpenDisplay();
             GUILayout.EndHorizontal();
+            DiagnosticsExport.DrawControls();
             if (Session.Reconnecting)
             {
                 GUILayout.Label("Reconnecting automatically. The session ends if the link isn't back within " + (int)Session.ReconnectWindow + " s.");
@@ -217,7 +248,7 @@ namespace CupheadOnline.UI
             if (UpdateCheck.NewerVersion != null)
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("Version " + UpdateCheck.NewerVersion + " of the mod is out (you have " + Plugin.Version + "). Run the installer again to update.");
+                GUILayout.Label("Version " + UpdateCheck.NewerVersion + " of the mod is out (you have " + Plugin.Version + "). Download the new release and replace the mod files with Cuphead closed.");
                 if (GUILayout.Button("Get v" + UpdateCheck.NewerVersion, GUILayout.Width(100))) Application.OpenURL(UpdateCheck.ReleaseUrl);
                 GUILayout.EndHorizontal();
             }
@@ -225,17 +256,16 @@ namespace CupheadOnline.UI
 
             if (Session.Role != Role.None)
             {
-                Connection c = Session.BroadcastConnection;
-                if (c != null)
+                if (Session.Role == Role.Host)
                 {
-                    GUILayout.Label(string.Format("Peer: {0}   RTT: {1:0} ms   Up: {2:0} kbit/s   Down: {3:0} kbit/s",
-                        c.Transport.PeerDescription, c.RttSeconds * 1000, upKbps, downKbps));
-                    GUILayout.Label(string.Format("Latest ping: {0:0} ms   Waiting for acknowledgement: {1} messages",c.LatestRttSeconds*1000,c.PendingReliableCount));
-                    if(Session.Role==Role.Host && Session.SecondConnected && Session.ThirdConnected && Session.ThirdConnection!=null) {
-                        var p3=Session.ThirdConnection;
-                        GUILayout.Label(string.Format("P3 ping: {0:0} ms (latest {1:0})   Waiting: {2}",p3.RttSeconds*1000,p3.LatestRttSeconds*1000,p3.PendingReliableCount));
-                    }
+                    DrawPeerRates("P2",Session.Connection,Session.SecondConnected,primaryRates);
+                    if(Session.ThirdMode)DrawPeerRates("P3",Session.ThirdConnection,Session.ThirdConnected,thirdRates);
+                    GUILayout.Label(string.Format("Total sampled traffic — Up: {0:0.0} kbit/s   Down: {1:0.0} kbit/s{2}",
+                        primaryRates.UpKbps+thirdRates.UpKbps,primaryRates.DownKbps+thirdRates.DownKbps,
+                        (Session.SecondConnected&&!primaryRates.Measured)||(Session.ThirdMode&&Session.ThirdConnected&&!thirdRates.Measured)?" (new link measuring)":""));
                 }
+                else DrawPeerRates("Host link (you are P"+Session.ClientSlot+")",Session.Connection,
+                    Session.State==LinkState.Connected,primaryRates);
                 if (Session.Role == Role.Host && SteamSupport.HasLobby && GUILayout.Button("Invite a Steam friend…"))
                 {
                     SteamSupport.InviteFriend();
@@ -256,19 +286,11 @@ namespace CupheadOnline.UI
                     }
                     GUILayout.EndHorizontal();
                     GUILayout.Label("Fewer updates reduce upload use but can make motion less smooth.");
-                    UdpTransport listener = Session.Connection == null ? null : Session.Connection.Transport as UdpTransport;
-                    if (listener != null)
-                    {
-                        if (lastListener != listener)
-                        {
-                            lastListener = listener;
-                            hostAddresses = new HostAddressMenu(listener.LocalPort);
-                        }
-                        hostAddresses.Draw();
-                    }
+                    EnsureHostAddresses();
+                    if(hostAddresses!=null)hostAddresses.Draw();
                     GUILayout.Label(Session.ThirdMode ?
                         "You are P1. P2 uses the first UDP port; P3 uses the next port.\nGuests join the map automatically after connecting." :
-                        "You play Cuphead (player 1). Your friend controls Mugman (player 2):\nThey join the map automatically once connected.");
+                        "You are P1. Your friend joins as P2; each player chooses a character.\nThey join the map automatically once connected.");
                 }
                 else
                 {
@@ -301,7 +323,7 @@ namespace CupheadOnline.UI
             }
 
             GUILayout.Space(4);
-            GUILayout.Label("<b>Host</b> — you keep your save; your friend joins as Mugman.", Rich());
+            GUILayout.Label("<b>Host</b> — you keep your save; each player chooses their character.", Rich());
             GUILayout.BeginHorizontal();
             if (SteamSupport.Available && GUILayout.Button("Host via Steam (no port forwarding)", GUILayout.Height(28)))
             {
@@ -406,7 +428,9 @@ namespace CupheadOnline.UI
 
         private static void ParseAddress(string input, out string host, out int port)
         {
-            host = input.Trim();
+            host = (input ?? "").Trim();
+            bool exactThird = host.StartsWith("p3://",StringComparison.OrdinalIgnoreCase);
+            if(exactThird)host=host.Substring(5);
             port = Protocol.DefaultPort;
             int colon = host.LastIndexOf(':');
             if (colon > 0)
@@ -415,6 +439,7 @@ namespace CupheadOnline.UI
                     throw new ArgumentException("Enter a UDP port from 1 to 65535.");
                 host = host.Substring(0, colon);
             }
+            if(exactThird && colon<=0)throw new ArgumentException("A P3 invite must include its exact UDP port.");
             UriHostNameType kind = Uri.CheckHostName(host);
             if (kind != UriHostNameType.IPv4 && kind != UriHostNameType.Dns)
                 throw new ArgumentException("Enter an IPv4 address or hostname, optionally followed by a port.");
@@ -425,10 +450,19 @@ namespace CupheadOnline.UI
             string host;
             int port;
             ParseAddress(address, out host, out port);
-            if (slot == 3 && port == 65535) throw new ArgumentException("P3 needs a base port below 65535.");
+            int chosenPort=JoinPort(address,slot,port);
             Plugin.LastAddress.Value = address.Trim();
-            int chosenPort = port + (slot == 3 ? 1 : 0);
             Session.StartClient(() => UdpTransport.Connect(host, chosenPort), Plugin.PlayerName.Value, slot);
+        }
+
+        internal static int JoinPort(string input,int slot,int port)
+        {
+            if(slot!=2 && slot!=3)throw new ArgumentException("Choose P2 or P3.");
+            if(port<1 || port>65535)throw new ArgumentException("Enter a UDP port from 1 to 65535.");
+            bool exactThird=(input ?? "").Trim().StartsWith("p3://",StringComparison.OrdinalIgnoreCase);
+            if(exactThird && slot!=3)throw new ArgumentException("This invite is for P3. Choose Join as P3.");
+            if(slot==3 && !exactThird && port==65535)throw new ArgumentException("P3 needs a base port below 65535.");
+            return port+(slot==3 && !exactThird?1:0);
         }
 
         private static void RefreshFriends()

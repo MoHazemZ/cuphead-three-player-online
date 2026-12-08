@@ -1,0 +1,222 @@
+// C#; Cuphead 1.3.4 x64 production protocol correctness checks on .NET 10, without Unity/game binaries.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using CupheadOnline.Net;
+
+internal sealed class MemoryTransport : IDatagramTransport
+{
+    public bool Peer=true,Capture=true;
+    public readonly List<byte[]> Outgoing=new List<byte[]>();
+    public readonly Queue<byte[]> Incoming=new Queue<byte[]>();
+    public int Disposals;
+    public long Bytes;
+    public bool HasPeer {get{return Peer;}}
+    public string PeerDescription {get{return "independent-test";}}
+    public int MaxDatagramSize {get{return 1200;}}
+    public void Send(byte[] data,int length) {Bytes+=length;if(Capture)Outgoing.Add(data.AsSpan(0,length).ToArray());}
+    public bool TryReceive(out byte[] data,out int length) {if(Incoming.Count==0){data=null;length=0;return false;}data=Incoming.Dequeue();length=data.Length;return true;}
+    public void Dispose() {Disposals++;}
+}
+internal sealed record Message(bool Reliable,ushort Sequence,byte Type,byte[] Payload);
+internal static class TestSuite
+{
+    static readonly List<string> passed=new List<string>();
+    static readonly List<byte> codecBytes=new List<byte>(),packetBytes=new List<byte>();
+    static int floatCases,stringCases,packetCases;
+    static void Require(bool condition,string text) {if(!condition)throw new Exception(text);}
+    static void Equal(byte[] a,byte[] b,string text) {Require(a.AsSpan().SequenceEqual(b),text+" ("+Convert.ToHexString(a.AsSpan(0,Math.Min(24,a.Length)))+" vs "+Convert.ToHexString(b.AsSpan(0,Math.Min(24,b.Length)))+")");}
+    static void Pass(string name) {passed.Add(name);}
+    static byte[] Payload(int length,int seed) {byte[] p=new byte[length];for(int i=0;i<p.Length;i++)p[i]=(byte)(seed+i*17);return p;}
+    static NetWriter Writer(byte[] bytes) {var w=new NetWriter(Math.Max(1,bytes.Length));w.Bytes(bytes,0,bytes.Length);return w;}
+    static byte[] Ack(ushort next,uint sack=0,uint generation=0) {return new byte[]{Protocol.Magic0,Protocol.Magic1,Protocol.Version,(byte)next,(byte)(next>>8),(byte)sack,(byte)(sack>>8),(byte)(sack>>16),(byte)(sack>>24),(byte)generation,(byte)(generation>>8),(byte)(generation>>16),(byte)(generation>>24)};}
+    static uint Generation(byte[] packet) {return (uint)(packet[9]|packet[10]<<8|packet[11]<<16|packet[12]<<24);}
+    static byte[] ReliablePacket(ushort seq,byte type,byte[] body,uint generation=0)
+    {
+        var p=new List<byte>(Ack(0,0,generation));p.Add(1);p.Add((byte)seq);p.Add((byte)(seq>>8));p.Add(type);p.Add((byte)body.Length);p.Add((byte)(body.Length>>8));p.AddRange(body);return p.ToArray();
+    }
+    static List<Message> Decode(MemoryTransport transport,bool record=true)
+    {
+        var result=new List<Message>();
+        foreach(byte[] packet in transport.Outgoing) {
+            Require(packet.Length<=transport.MaxDatagramSize,"datagram exceeded MTU");
+            Require(packet.Length>=Protocol.HeaderSize && packet[0]==0xC0 && packet[1]==0x9E && packet[2]==Protocol.Version,"wire header changed");
+            int p=Protocol.HeaderSize;
+            while(p<packet.Length) {
+                byte flags=packet[p++];bool reliable=(flags&1)!=0;ushort seq=0;
+                if(reliable){seq=(ushort)(packet[p]|packet[p+1]<<8);p+=2;}
+                byte type=packet[p++];int length=packet[p]|packet[p+1]<<8;p+=2;
+                Require(p+length<=packet.Length,"bad message length");byte[] body=packet.AsSpan(p,length).ToArray();p+=length;
+                if(type==5 || type==6)continue;
+                var message=new Message(reliable,seq,type,body);result.Add(message);
+                if(record){packetBytes.Add(reliable?(byte)1:(byte)0);packetBytes.Add((byte)seq);packetBytes.Add((byte)(seq>>8));packetBytes.Add(type);packetBytes.Add((byte)length);packetBytes.Add((byte)(length>>8));packetBytes.AddRange(body);packetCases++;}
+            }
+            Require(p==packet.Length,"trailing bytes");
+        }
+        return result;
+    }
+    static void Codecs()
+    {
+        uint[] edges={0,0x80000000,1,0x80000001,0x007FFFFF,0x00800000,0x7F7FFFFF,0xFF7FFFFF,0x7F800000,0xFF800000,0x7FC00000,0x7FA00001,0xFFC01234,0xFFA00001,0xBF800000,0xC2F60000};
+        var w=new NetWriter(1);uint bits=0x29ABC731;
+        for(int i=0;i<100000+edges.Length;i++) {
+            uint current=i<edges.Length?edges[i]:(bits=unchecked(bits*1664525u+1013904223u));
+            float value=BitConverter.Int32BitsToSingle(unchecked((int)current));w.Reset();w.F32(value);
+            byte[] expected=BitConverter.GetBytes(value);if(!BitConverter.IsLittleEndian)Array.Reverse(expected);
+            Equal(w.ToArray(),expected,"F32 bit mismatch at "+current.ToString("X8"));
+            Require(w.Length==4,"F32 length");codecBytes.AddRange(w.ToArray());
+            var reader=new NetReader(w.Buffer,0,w.Length);Require(BitConverter.SingleToInt32Bits(reader.F32())==BitConverter.SingleToInt32Bits(value),"F32 roundtrip bits");floatCases++;
+        }
+        string[] texts={null,"","ASCII","العربية مرحباً","🙂🌹", "line\nnext\0end", "\uD800", "\uDC00", "a\uD800b\uDC00c", "\uD800\uD800\uDC00",new string('x',127),new string('x',128),new string('ش',8193)};
+        foreach(string text in texts) {
+            w.Reset();w.U8(0xA7);w.Str(text);w.U8(0x5C);
+            byte[] utf=Encoding.UTF8.GetBytes(text??"");var expected=new List<byte>{0xA7};uint n=(uint)utf.Length;
+            while(n>=128){expected.Add((byte)(n|128));n>>=7;}expected.Add((byte)n);expected.AddRange(utf);expected.Add(0x5C);
+            Equal(w.ToArray(),expected.ToArray(),"UTF8 string wire mismatch");codecBytes.AddRange(w.ToArray());
+            var reader=new NetReader(w.Buffer,1,w.Length-2);Require(reader.Str()==Encoding.UTF8.GetString(utf),"UTF8 roundtrip");Require(reader.Remaining==0,"UTF8 prefix length");stringCases++;
+        }
+        w.Reset();w.U16(0xABCD);w.I16(-900);w.I32(-12345678);w.U32(uint.MaxValue);w.Bool(true);w.Bool(false);w.I8(-101);w.VarU(uint.MaxValue);
+        var r=new NetReader(w.Buffer,0,w.Length);Require(r.U16()==0xABCD && r.I16()==-900 && r.I32()==-12345678 && r.U32()==uint.MaxValue && r.Bool() && !r.Bool() && r.I8()==-101 && r.VarU()==uint.MaxValue && r.Remaining==0,"mixed reset/growth roundtrip");
+        byte[] copy=w.ToArray();w.Buffer[0]^=0xFF;Require(copy[0]!=w.Buffer[0],"ToArray lost copy semantics");
+        Pass("100016 float bit patterns including signed zero/infinity/NaNs");Pass("UTF8 null/ASCII/Arabic/emoji/malformed surrogates/varint boundaries");Pass("writer growth/reset and primitive roundtrips");
+    }
+    static void HeaderGolden()
+    {
+        Require(Protocol.Version==8 && Protocol.HeaderSize==13,"update golden packet tests when intentionally changing the protocol");
+        byte[] header=Ack(0x1234,0x89ABCDEF,0x13579BDF);
+        Equal(header,new byte[]{0xC0,0x9E,8,0x34,0x12,0xEF,0xCD,0xAB,0x89,0xDF,0x9B,0x57,0x13},"v8 header endian/layout");
+        Require(Protocol.IsHello(header,header.Length) && !Protocol.IsHello(header,header.Length-1),"v8 minimum header length");
+        byte[] older=(byte[])header.Clone();older[2]=7;Require(!Protocol.IsHello(older,older.Length),"older protocol accepted");
+        byte[] opener=ReliablePacket(0,(byte)MsgType.Hello,new byte[]{42,0,0,0},42);
+        Require(Protocol.IsConnectRequest(opener,opener.Length),"valid reliable sequence-zero opener not classified");
+        byte[] nonzero=ReliablePacket(1,(byte)MsgType.Hello,new byte[]{42,0,0,0},42);Require(!Protocol.IsConnectRequest(nonzero,nonzero.Length),"nonzero sequence classified as opener");
+        opener[Protocol.HeaderSize]=0;Require(!Protocol.IsConnectRequest(opener,opener.Length),"unreliable Hello classified as opener");
+        Pass("protocol v8 13-byte header golden endian layout, generation field, older-version rejection and opener framing");
+    }
+    static void UnreliableLifetime()
+    {
+        var t=new MemoryTransport();using(var c=new Connection(t)) {
+            var payload=Writer(Payload(900,11));byte[] original=payload.ToArray();c.SendUnreliable(MsgType.Input,payload);
+            Array.Fill(payload.Buffer,(byte)0xEE);payload.Reset();c.Flush();
+            var messages=Decode(t);Require(messages.Count==1 && messages[0].Type==10,"lost/extra input");Equal(messages[0].Payload,original,"caller mutation changed queued input");t.Outgoing.Clear();
+            var expected=new List<byte[]>();
+            for(int i=0;i<180;i++){byte[] value=Payload(17+(i*83)%1100,i);expected.Add(value);payload.Reset();payload.Bytes(value,0,value.Length);c.SendUnreliable(MsgType.Snapshot,payload);}
+            c.SendUnreliable(MsgType.Input,Writer(Payload(1600,5)));byte[] tail=Payload(73,0x88);c.SendUnreliable(MsgType.Input,Writer(tail));expected.Add(tail);
+            Array.Fill(payload.Buffer,(byte)0xFA);c.Flush();messages=Decode(t);
+            Require(t.Outgoing.Count>5,"did not exercise multiple datagrams");Require(messages.Count==expected.Count,"growth/oversize dropped valid messages");
+            for(int i=0;i<expected.Count;i++)Equal(messages[i].Payload,expected[i],"arena growth/cross-message corruption "+i);
+            t.Outgoing.Clear();c.SendUnreliable(MsgType.Input,Writer(new byte[]{91,92}));c.Flush();messages=Decode(t);Require(messages.Count==1,"queue not reset after flush");Equal(messages[0].Payload,new byte[]{91,92},"queue reset payload");
+            t.Outgoing.Clear();int boundary=t.MaxDatagramSize-Protocol.HeaderSize-4;byte[] edge=Payload(boundary,0x22);
+            Require(c.MaxUnreliablePayload+Protocol.HeaderSize+6==t.MaxDatagramSize,"caller payload budget did not account for v8 header");
+            c.SendUnreliable(MsgType.Input,Writer(edge));c.SendUnreliable(MsgType.Input,Writer(Payload(boundary+1,0x44)));c.Flush();messages=Decode(t);
+            Require(messages.Count==1 && t.Outgoing.Count==1 && t.Outgoing[0].Length==t.MaxDatagramSize,"MTU boundary or one-byte oversize handling changed");Equal(messages[0].Payload,edge,"MTU boundary payload corrupted");
+        }
+        Require(t.Disposals==1,"transport disposal count");
+        var waiting=new MemoryTransport{Peer=false};using(var c=new Connection(waiting)){c.SendUnreliable(MsgType.Input,Writer(new byte[]{7,8,9}));c.Flush();Require(waiting.Outgoing.Count==0,"sent without peer");waiting.Peer=true;c.Flush();Equal(Decode(waiting)[0].Payload,new byte[]{7,8,9},"no-peer flush destroyed queue");}
+        Pass("unreliable caller mutation, growth, multiple datagrams, oversize drop, queue reset, no-peer preservation");
+    }
+    static void MirroredLifetime()
+    {
+        var t1=new MemoryTransport();var t2=new MemoryTransport();using(var p1=new Connection(t1))using(var p2=new Connection(t2)) {
+            p1.MirrorWorldTo=p2;var w=Writer(Payload(850,17));byte[] original=w.ToArray();p1.SendUnreliable(MsgType.Snapshot,w);
+            w.Reset();w.Bytes(Payload(600,99),0,600);p1.SendUnreliable(MsgType.Input,w);p1.Flush();Array.Fill(w.Buffer,(byte)0xFF);
+            for(int i=0;i<30;i++)p1.SendUnreliable(MsgType.Input,Writer(Payload(650,i)));p1.Flush();
+            p2.Flush();var remote=Decode(t2);Require(remote.Count==1,"non-world input mirrored or old data replayed");Equal(remote[0].Payload,original,"P1 Flush/reuse corrupted P3 queued world data");
+            var first=Decode(t1);Equal(first[0].Payload,original,"P2 world data corrupted");Require(first.Count==32,"P2 independent queue count");
+            t1.Outgoing.Clear();t2.Outgoing.Clear();w.Reset();w.Bytes(Payload(90,27),0,90);original=w.ToArray();p1.SendUnreliable(MsgType.Snapshot,w);p2.Flush();Array.Fill(w.Buffer,(byte)0xA0);p1.Flush();
+            Equal(Decode(t1)[0].Payload,original,"opposite flush order P2");Equal(Decode(t2)[0].Payload,original,"opposite flush order P3");
+        }
+        Pass("independent P2/P3 world queues and both flush orders");
+    }
+    static void ReliableLifetime()
+    {
+        var t1=new MemoryTransport();var t2=new MemoryTransport();var p1=new Connection(t1);var p2=new Connection(t2);
+        try {
+            p1.MirrorWorldTo=p2;var w=Writer(Payload(1000,77));byte[] original=w.ToArray();p1.SendReliable(MsgType.Characters,w);Array.Fill(w.Buffer,(byte)0x88);w.Reset();p1.Flush();p2.Flush();
+            var a=Decode(t1);var b=Decode(t2);Require(a.Count==1 && b.Count==1 && a[0].Reliable && b[0].Sequence==0,"initial reliable sequence/type");Equal(a[0].Payload,original,"reliable caller lifetime P2");Equal(b[0].Payload,original,"reliable caller lifetime P3");
+            t1.Incoming.Enqueue(Ack(1));p1.Receive();Require(p1.PendingReliableCount==0 && p2.PendingReliableCount==1,"P2 ACK affected P3 lifetime");t1.Outgoing.Clear();t2.Outgoing.Clear();
+            Thread.Sleep(190);p1.Flush();p2.Flush();Require(Decode(t1).Count==0,"acked reliable replayed");b=Decode(t2);Require(b.Count==1 && b[0].Sequence==0,"unacked P3 reliable not retransmitted");Equal(b[0].Payload,original,"P3 retransmit bytes corrupted after P2 ACK");
+            t2.Incoming.Enqueue(Ack(1));p2.Receive();Require(p2.PendingReliableCount==0,"P3 ACK not cleared");
+        } finally {p1.Dispose();p1.Dispose();p2.Dispose();}
+        Require(t1.Disposals==1 && t2.Disposals==1,"Dispose not idempotent");
+        var t=new MemoryTransport();using(var receiver=new Connection(t)) {
+            var delivered=new List<int>();receiver.OnMessage+=(type,r)=>delivered.Add(r.U8());
+            t.Incoming.Enqueue(ReliablePacket(1,35,new byte[]{22}));t.Incoming.Enqueue(ReliablePacket(0,35,new byte[]{11}));t.Incoming.Enqueue(ReliablePacket(1,35,new byte[]{22}));receiver.Receive();
+            Require(delivered.SequenceEqual(new[]{11,22}),"reliable reorder/duplicate delivery");
+        }
+        Pass("reliable caller mutation, independent ACK/retransmit, reorder/duplicate delivery, disposal");
+    }
+    static void RestartOwnership()
+    {
+        var transport=new MemoryTransport();var third_transport=new MemoryTransport();var old=new Connection(transport);var third=new Connection(third_transport);Connection replacement=null;
+        try {
+            bool rejected=false;try{old.RestartAfterHello();}catch(InvalidOperationException){rejected=true;}
+            Require(rejected,"restart accepted outside reliable Hello dispatch");
+            old.SendReliable(MsgType.Characters,Writer(new byte[]{0xA1}));old.SendUnreliable(MsgType.Snapshot,Writer(new byte[]{0xB1}));old.MirrorWorldTo=third;
+            typeof(Connection).GetField("nextRecvSeq",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(old,(ushort)40000);
+            int old_calls=0,new_calls=0;old.OnMessage+=(type,r)=> {
+                old_calls++;Require(type==MsgType.Hello && old.ReceivingHello,"restart opener dispatch context");Require(r.U8()==42 && r.Remaining==0,"opener payload changed");
+                replacement=old.RestartAfterHello();replacement.OnMessage+=(next,reader)=>{Require(next==MsgType.Characters && reader.U8()==81,"new stream delivered unexpected message");new_calls++;};
+            };
+            byte[] opener=ReliablePacket(0,(byte)MsgType.Hello,new byte[]{42},42);Array.Copy(Ack(500,0,42),opener,Protocol.HeaderSize);
+            var trailing=new List<byte>(opener);trailing.AddRange(new byte[]{0,(byte)MsgType.Input,1,0,99});transport.Incoming.Enqueue(trailing.ToArray());
+            old.Receive();Require(replacement!=null && old_calls==1 && new_calls==0,"opener was lost or trailing message crossed handover");
+            Require(old.PendingReliableCount==0 && old.MirrorWorldTo==null,"old queued work/mirror retained after restart");
+            Require(transport.Disposals==0,"restart closed live transport");old.Dispose();old.Flush();Require(transport.Disposals==0 && transport.Outgoing.Count==0,"old owner affected transferred transport");
+            replacement.SendReliable(MsgType.Welcome,Writer(new byte[]{71}));replacement.Flush();var messages=Decode(transport);Require(messages.Count==1 && messages[0].Reliable && messages[0].Sequence==0 && messages[0].Type==(byte)MsgType.Welcome,"replacement did not restart send sequence at zero");
+            Require(transport.Outgoing[0][3]==1 && transport.Outgoing[0][4]==0 && Generation(transport.Outgoing[0])==42,"replacement did not consume opener/bind generation");Require(third_transport.Outgoing.Count==0,"retired mirror received replacement traffic");
+            transport.Incoming.Enqueue(Ack(1,0,41));transport.Incoming.Enqueue(ReliablePacket(200,(byte)MsgType.Characters,new byte[]{99},41));replacement.Receive();
+            Require(replacement.PendingReliableCount==1 && new_calls==0,"old-generation ACK/high-sequence data affected restarted owner");
+            byte[] next_packet=ReliablePacket(1,(byte)MsgType.Characters,new byte[]{81},42);Array.Copy(Ack(1,0,42),next_packet,Protocol.HeaderSize);transport.Incoming.Enqueue(next_packet);replacement.Receive();
+            Require(new_calls==1 && old_calls==1 && replacement.PendingReliableCount==0,"fresh sequence one/ACK did not reach replacement");
+            transport.Outgoing.Clear();old.SendReliable(MsgType.Characters,Writer(new byte[]{0xE1}));old.SendUnreliable(MsgType.Input,Writer(new byte[]{0xE2}));old.Flush();old.Dispose();
+            Require(transport.Outgoing.Count==0 && transport.Disposals==0,"retired owner sent or disposed after handover");
+        } finally {old.Dispose();if(replacement!=null)replacement.Dispose();third.Dispose();}
+        Require(transport.Disposals==1 && third_transport.Disposals==1,"transport ownership disposal count after restart");
+        Pass("validated-Hello restart transfers transport, isolates old sequence/queues/trailing input, and restarts send/receive sequence ownership");
+    }
+    static void ClientHandshakeIsolation()
+    {
+        var transport=new MemoryTransport();using(var connection=new Connection(transport)) {
+            bool rejected=false;try{connection.CompleteHandshake();}catch(InvalidOperationException){rejected=true;}Require(rejected,"handshake completed outside response dispatch");
+            connection.BeginHandshake(42);connection.SendReliable(MsgType.Hello,Writer(new byte[]{42,0,0,0}));connection.Flush();transport.Outgoing.Clear();
+            connection.SendReliable(MsgType.Characters,Writer(new byte[]{77}));int welcomes=0,data_calls=0;
+            connection.OnMessage+=(type,r)=> {
+                if(type==MsgType.Welcome){welcomes++;if(r.U32()==42)connection.CompleteHandshake();}
+                else {Require(type==MsgType.Characters && r.U8()==81,"stale handshake data reached normal callback");data_calls++;}
+            };
+            transport.Incoming.Enqueue(Ack(2,0,42));var stale=new List<byte>(Ack(2,0,42));stale.AddRange(new byte[]{0,(byte)MsgType.Input,1,0,99});transport.Incoming.Enqueue(stale.ToArray());
+            byte[] wrong=ReliablePacket(0,(byte)MsgType.Welcome,new byte[]{41,0,0,0},42);Array.Copy(Ack(2,0,42),wrong,Protocol.HeaderSize);transport.Incoming.Enqueue(wrong);connection.Receive();
+            Require(connection.PendingReliableCount==2 && welcomes==1 && data_calls==0 && !connection.HasReceived,"stale ACK/data or unmatched Welcome altered new opener");
+            transport.Incoming.Enqueue(ReliablePacket(0,(byte)MsgType.Welcome,new byte[]{42,0,0,0},41));connection.Receive();Require(welcomes==1 && connection.PendingReliableCount==2,"wrong-generation Welcome reached handshake callback");
+            byte[] correct=ReliablePacket(0,(byte)MsgType.Welcome,new byte[]{42,0,0,0},42);Array.Copy(Ack(2,0,42),correct,Protocol.HeaderSize);var appended=new List<byte>(correct);appended.AddRange(new byte[]{0,(byte)MsgType.Input,1,0,98});transport.Incoming.Enqueue(appended.ToArray());connection.Receive();
+            Require(connection.PendingReliableCount==1 && welcomes==2 && data_calls==0 && connection.HasReceived,"accepted Welcome did not clear only pending Hello or leaked trailing data");
+            connection.Flush();var sent=Decode(transport);Require(sent.Count==1 && sent[0].Reliable && sent[0].Sequence==1 && sent[0].Type==(byte)MsgType.Characters,"handshake dropped unrelated reliable request");Require(transport.Outgoing[0][3]==1 && transport.Outgoing[0][4]==0 && Generation(transport.Outgoing[0])==42,"accepted Welcome receive sequence/generation not retained");
+            transport.Incoming.Enqueue(Ack(2,0,41));transport.Incoming.Enqueue(ReliablePacket(201,(byte)MsgType.Characters,new byte[]{99},41));connection.Receive();Require(data_calls==0 && connection.PendingReliableCount==1,"old-generation ACK/high-sequence data affected accepted client");
+            byte[] next=ReliablePacket(1,(byte)MsgType.Characters,new byte[]{81},42);Array.Copy(Ack(2,0,42),next,Protocol.HeaderSize);transport.Incoming.Enqueue(next);connection.Receive();Require(data_calls==1 && connection.PendingReliableCount==0,"post-handshake sequence/ACK processing failed");
+        }
+        var reject_transport=new MemoryTransport();using(var connection=new Connection(reject_transport)) {
+            connection.BeginHandshake(42);connection.SendReliable(MsgType.Hello,Writer(new byte[]{42}));int rejects=0;
+            connection.OnMessage+=(type,r)=>{Require(type==MsgType.Reject && r.U8()==55,"unexpected handshake rejection callback");rejects++;};
+            reject_transport.Incoming.Enqueue(ReliablePacket(0,(byte)MsgType.Reject,new byte[]{55},42));connection.Receive();Require(rejects==1 && connection.PendingReliableCount==1,"rejection was lost or implicitly accepted");
+        }
+        var disposed=new Connection(new MemoryTransport());disposed.Dispose();bool disposed_rejected=false;try{disposed.BeginHandshake(42);}catch(ObjectDisposedException){disposed_rejected=true;}Require(disposed_rejected,"disposed connection accepted handshake");
+        Pass("client handshake rejects stale ACK/data until callback accepts Welcome, preserves other requests, isolates trailing data, and delivers Reject");
+    }
+    public static int Main(string[] args)
+    {
+        string output=args.Length>0?args[0]:null;
+        try {
+            Codecs();HeaderGolden();UnreliableLifetime();MirroredLifetime();ReliableLifetime();RestartOwnership();ClientHandshakeIsolation();Require(CupheadOnline.Plugin.Log.Errors.Count==0,"unexpected production protocol logs: "+string.Join(";",CupheadOnline.Plugin.Log.Errors));
+            var result=new{status="PASS",runtime=System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),assembly=Assembly.GetExecutingAssembly().GetName().Name,scope="Links actual src/Net/Protocol.cs and Connection.cs; stubs only for Plugin.Log and IDatagramTransport. No Unity/game binaries or session simulation.",protocol_version=Protocol.Version,gates=passed,float_cases=floatCases,string_cases=stringCases,packet_messages_checked=packetCases,codec_sha256=Convert.ToHexString(SHA256.HashData(codecBytes.ToArray())).ToLowerInvariant(),packet_sha256=Convert.ToHexString(SHA256.HashData(packetBytes.ToArray())).ToLowerInvariant()};
+            string json=JsonSerializer.Serialize(result,new JsonSerializerOptions{WriteIndented=true});if(output!=null){Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));File.WriteAllText(output,json);}Console.WriteLine(json);return 0;
+        } catch(Exception error) {string json=JsonSerializer.Serialize(new{status="FAIL",error=error.ToString(),gates_passed=passed},new JsonSerializerOptions{WriteIndented=true});if(output!=null){Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));File.WriteAllText(output,json);}Console.Error.WriteLine(json);return 1;}
+    }
+}

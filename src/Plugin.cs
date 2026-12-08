@@ -16,7 +16,7 @@ namespace CupheadOnline
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "dev.cupheadonline.mod";
-        public const string Version = "0.8.0";
+        public const string Version = "0.8.1";
         /// <summary>Unofficial mod: the name must not suggest it is made or endorsed by Studio MDHR.</summary>
         public const string DisplayName = "Cuphead three-player online (experimental)";
 
@@ -36,7 +36,8 @@ namespace CupheadOnline
         public static ConfigEntry<bool> CheckForUpdates;
         public static ConfigEntry<bool> RequireReady;
 
-        public const string RepoUrl = "https://github.com/nikrabaev/cuphead-online-coop";
+        public const string Repository = "MoHazemZ/cuphead-three-player-online";
+        public const string RepoUrl = "https://github.com/" + Repository;
 
         /// <summary>Patch classes that failed to apply (the game changed under the mod); shown in the menu.</summary>
         public static readonly System.Collections.Generic.List<string> HookFailures = new System.Collections.Generic.List<string>();
@@ -71,6 +72,7 @@ namespace CupheadOnline
             CheckForUpdates = Config.Bind("Updates", "CheckForUpdates", true, "Once per launch, ask GitHub whether a newer release of the mod is out.");
             RequireReady = Config.Bind("Lobby", "RequireReady", false, "Host: require every connected player to press Ready before entering a level. Off lets the host start directly after everyone has a character.");
 
+            DiagnosticsExport.Init();
             if (DebugDump.Enabled)
             {
                 // Two instances on one machine share LogOutput.log; give each its own file too.
@@ -98,7 +100,7 @@ namespace CupheadOnline
         /// <summary>
         /// Harmony's PatchAll stops at the first patch class whose target is missing, leaving every later one
         /// unapplied. Patch class by class instead, so one hook broken by a game update disables only its feature,
-        /// and the menu can say so. (scripts/check-hooks.sh catches the same problem at build time.)
+        /// and the menu can say so. (tools/HookCheck validates named targets during supported builds.)
         /// </summary>
         private void PatchAll()
         {
@@ -125,7 +127,10 @@ namespace CupheadOnline
             ClientMirror.Update();
             UI.LocalSettings.Tick();
             if (!UI.LocalSettings.Capturing && !UI.LocalSettings.Open && Input.GetKeyDown(MenuKey.Value)) { if (Overlay.Visible) Overlay.Visible=false; else if (!UI.NativeOnlineMenu.Shortcut()) Overlay.Visible=true; }
-            if (DebugDump.Enabled && Input.GetKeyDown(KeyCode.F9)) DebugDump.Dump("F9");
+            bool diagnosticsHandled=DiagnosticsExport.Tick();
+            if(!diagnosticsHandled && DebugDump.Enabled && Application.isFocused && Input.GetKeyDown(KeyCode.F9) &&
+                (Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl)) &&
+                (Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)))DebugDump.Dump("CtrlShiftF9");
             if (shotDir != null && Time.realtimeSinceStartup > nextShot)
             {
                 nextShot = Time.realtimeSinceStartup + 5f;
@@ -247,8 +252,11 @@ namespace CupheadOnline
             PlayerPresentation.Draw();
         }
 
+        private void OnDestroy() {DiagnosticsExport.Shutdown();}
+
         private void OnApplicationQuit()
         {
+            DiagnosticsExport.Shutdown();
             PlayerPresentation.Uninstall();
             Session.Stop("quit");
         }

@@ -1,0 +1,12 @@
+<!-- C# 7.3; Cuphead GOG 1.3.4 x64 / Unity 2017.4.9f1 session source tested on .NET 10. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <LangVersion>7.3</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Net/Protocol.cs" Link="Production/Protocol.cs" />
+    <Compile Include="../../src/Net/Connection.cs" Link="Production/Connection.cs" />
+    <Compile Include="../../src/Net/Session.cs" Link="Production/Session.cs" />
+  </ItemGroup>
+</Project>

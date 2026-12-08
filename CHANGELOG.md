@@ -1,6 +1,18 @@
-# Changes from v0.7.4 to v0.8.0
+# Changes from v0.7.4 to v0.8.1
 
-v0.8.0 is the cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+v0.8.1 is the cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+
+## v0.8.1 — Connection generations, diagnostics and build checks
+
+- Protocol 8 adds a per-datagram connection generation, validated before ACK/data handling. Every PC must update; protocol 7 builds cannot join.
+- New nonce-correlated joins/Welcome, immediate same-peer handover and bounded recent-generation replay rejection; returning player input/pause resets independently and stale input uses each peer's own clock.
+- Per-player F8 traffic rates reset on link replacement/disconnect; P3 remains correctly measured without P2.
+- P2/P3 copy controls with exact-port tagged P3 invites; preserved plain/base address support and corrected character/update wording.
+- Focused F9/F8 local diagnostics export with bounded plugin logs and pattern redaction; configurable key and preserved native/private shortcuts.
+- Update checker and repository links target this project.
+- Primary build runs HookCheck before packaging; explicit portable game/loader references, linked-source protocol/session tests and CI workflow.
+- Plum Rose artwork, game assemblies, animation sheets, DLC files and gameplay balance retained.
+- The exact update-package DLL passed a three-copy gameplay regression and local UDP loss/jitter/reconnect simulation. See [v0.8.1 verification results](docs/RELEASE-0.8.1-CHECKS.md); real internet and a friend's PC remain unverified.
 
 ## v0.8.0 — Boss-card controls, optional Ready, performance and Rose card
 

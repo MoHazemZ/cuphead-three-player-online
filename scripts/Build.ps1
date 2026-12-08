@@ -51,6 +51,20 @@ function Build-Plugin {
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $project_root 'src') -Recurse -Filter '*.cs' -File | ForEach-Object FullName)
 Build-Plugin -AssemblyName 'CupheadOnline3P' -Sources $sources -References $reference_paths
 Build-Plugin -AssemblyName 'CupheadGogCompat' -Sources @((Join-Path $project_root 'compat\CupheadGogCompat.cs')) -References $compat_reference_paths
+
+# Check the actual compiled plugin before copying assets or opening the release archive.
+$hookcheck_project = Join-Path $project_root 'tools\HookCheck\HookCheck.csproj'
+if (!(Test-Path -LiteralPath $hookcheck_project -PathType Leaf)) { throw "Hook checker project was not found at $hookcheck_project" }
+$online_plugin_path = Join-Path $plugins_path 'CupheadOnline3P.dll'
+$sdk_major = [int]($sdk_match.Groups[1].Value.Split('.')[0])
+if ($sdk_major -lt 8) { throw 'Install .NET SDK 8 or newer to run the game hook checker.' }
+$hookcheck_framework = "net$sdk_major.0"
+Write-Output 'Checking compiled Harmony targets and reflected game members...'
+& dotnet restore $hookcheck_project ("-p:TargetFramework=" + $hookcheck_framework) --source https://api.nuget.org/v3/index.json
+if ($LASTEXITCODE -ne 0) { throw 'Could not restore the hook checker dependency; the plugin-update archive was not created.' }
+& dotnet run --project $hookcheck_project --configuration Release --no-restore --framework $hookcheck_framework ("-p:TargetFramework=" + $hookcheck_framework) -- $online_plugin_path $managed_path
+if ($LASTEXITCODE -ne 0) { throw 'Game hook validation failed; the plugin-update archive was not created. Check the missing members above and use the compatible game build.' }
+
 Copy-Item -LiteralPath (Join-Path $project_root 'assets\CupheadOnline3P') -Destination $plugins_path -Recurse
 foreach ($name in @('USER-GUIDE.txt', 'LICENSE', 'THIRD_PARTY_NOTICES.md')) {
     Copy-Item -LiteralPath (Join-Path $project_root $name) -Destination $build_path

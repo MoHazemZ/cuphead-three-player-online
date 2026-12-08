@@ -271,12 +271,12 @@ namespace CupheadOnline.Sync
         private static double lastInputTimeThree;
         private static bool releasedThree;
 
-        public static void ResetHost()
+        public static void ResetHost() {ResetSecond();ResetThird();}
+
+        public static void ResetSecond()
         {
-            latestSeq = 0;
-            hasRemote = false;
+            latestSeq=0;hasRemote=false;released=false;lastInputTime=0;
             Remote.Reset();
-            ResetThird();
         }
 
         public static void ResetThird()
@@ -291,16 +291,18 @@ namespace CupheadOnline.Sync
         private static bool released;
 
         /// <summary>Link hiccup: don't leave Mugman running/shooting on the last packet for the whole timeout.</summary>
-        public static void ReleaseIfStale(double now)
+        public static void ReleaseIfStale(double now) {ReleaseIfStale(now,now);}
+
+        public static void ReleaseIfStale(double secondNow,double thirdNow)
         {
-            if (hasRemote && !released && now - lastInputTime >= 0.25)
+            if (hasRemote && !released && secondNow - lastInputTime >= 0.25)
             {
                 released = true;
                 Remote.Latest.Held = 0;
                 Remote.Latest.MouseAim = false;
                 Array.Clear(Remote.Latest.Axes, 0, Remote.Latest.Axes.Length);
             }
-            if (hasRemoteThree && !releasedThree && now - lastInputTimeThree >= 0.25)
+            if (hasRemoteThree && !releasedThree && thirdNow - lastInputTimeThree >= 0.25)
             {
                 releasedThree = true;
                 RemoteThree.Latest.Held = 0;

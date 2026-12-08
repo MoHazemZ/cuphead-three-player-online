@@ -1,6 +1,19 @@
-Cuphead 3P 0.8.0 • Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.8.1 • Windows GOG 1.3.4 + The Delicious Last Course
 
-NEW IN 0.8.0 - BOSS CARD BACK / DIFFICULTY, OPTIONAL READY, PERFORMANCE
+NEW IN 0.8.1 - CONNECTION RELIABILITY AND DIAGNOSTICS
+
+Install 0.8.1 on EVERY participating PC. This release uses NETWORK PROTOCOL 8. Builds using protocol 7 cannot join. Historical notes below describe earlier releases; the current protocol is 8.
+
+- Update notifications and download links now use MoHazemZ/cuphead-three-player-online.
+- F8 shows separate P2/P3 traffic rates, RTT and reliable backlog, plus total sampled traffic. Replaced/disconnected links reset their measurement; P3 rates remain available when P2 leaves.
+- P2/P3 address rows have separate copy buttons. Copy P3 produces a p3://host:actual-port invite; paste it and choose Join as P3. The marked invite already contains the final P3 port. Plain IP/base-port entry still adds 1 when Join as P3 is chosen.
+- F9 saves local diagnostics to BepInEx/CupheadOnline/Diagnostics. F8 also has an Export local diagnostics button. Change Diagnostics / Export key in BepInEx/config/dev.cupheadonline.mod.cfg, or set it to None to disable the shortcut. The report contains version/protocol, hook status, scene, per-peer traffic/RTT/backlog and up to 128 recent plugin log entries. Address/user-path/password patterns are redacted; reports may still contain player names and other message content. Nothing is uploaded automatically. F10/F11 and Esc keep their normal menu functions. The optional developer debug dump uses Ctrl+Shift+F9 when developer tracing is enabled.
+- A fresh connection generation isolates new joins from delayed packets from old connections. Valid same-peer redials can use their first Hello. Returning-player input and pause state reset separately, while the other player remains connected. Each player's stale-input timeout uses that player's own connection clock.
+- Build.ps1 now checks named game hooks before packaging. Source includes portable protocol/session tests and a CI workflow; no game DLLs are needed for those tests.
+
+The full plum Rose card, character animation pack, native menus/HUD, mouse aiming, local visibility controls, optional Ready, three-seat limit and DLC files are included.
+
+RETAINED FROM 0.8.0 - BOSS CARD BACK / DIFFICULTY, OPTIONAL READY, PERFORMANCE
 
 The host can change difficulty and press Esc/Back on a boss-selection card even when P2 or P3 opened it. A blocked start now stays on the active card instead of getting stuck in Loading.
 
@@ -14,7 +27,7 @@ ROSE EQUIPMENT CARD: When Rose's equipment turn opens, the front becomes a full 
 
 Host capture now uses reusable lists scoped to the current scene, refreshing every capture so new/pooled bullets and effects appear immediately. CanvasGroup alpha and camera classification reuse per-capture results. Client UI skips unchanged layout and clipping writes and groups dirty-canvas sorting in one pass. UDP receive reuses its endpoint placeholder while keeping each peer address independent. These changes reduce avoidable work; they do not guarantee a particular FPS or remove Wi-Fi/internet lag.
 
-Close Cuphead and copy every archive item into the game folder, allowing folders to merge and files to be replaced. Install 0.8.0 on every participating PC. The full package retains the custom character, original HUD, three-player limit, local visibility settings, GOG DLC compatibility and earlier network fixes. Protocol remains 7; existing local controls/display preferences remain in the local configuration file.
+Close Cuphead and copy every archive item into the game folder, allowing folders to merge and files to be replaced. Install 0.8.1 on every participating PC. The full package retains the custom character, original HUD, three-player limit, local visibility settings, GOG DLC compatibility and earlier network fixes. Protocol remains 7; existing local controls/display preferences remain in the local configuration file.
 
 RETAINED FROM 0.7.9 - PERFORMANCE CLEANUP
 
@@ -23,7 +36,7 @@ This update reduces temporary managed-memory allocations during network serializ
 
 Controls, player count, gameplay, animation timing, send frequency, protocol 7, dynamic bullet/effect discovery and periodic packet-loss recovery remain as before. The original health HUD, custom Rose art, GOG DLC compatibility, all local visibility options and the 0.7.8 Escape fixes are included. No new setting needs to be enabled for these changes.
 
-Close Cuphead and copy the complete archive into the game folder. Install the current release on every participating PC. Existing per-PC preferences remain in the local configuration file. This cleanup does not guarantee a particular FPS or remove internet/Wi-Fi latency; the same F8 world-update controls remain available if upload bandwidth is limited.
+Close Cuphead and copy the complete archive into the game folder. Install the same release on every participating PC. Existing per-PC preferences remain in the local configuration file. This cleanup does not guarantee a particular FPS or remove internet/Wi-Fi latency; the same F8 world-update controls remain available if upload bandwidth is limited.
 
 RETAINED FROM 0.7.8 - ESC / BACK MENU FIX
 
@@ -50,7 +63,7 @@ Hide toggles override the matching percentage while enabled. The revive option o
 
 Each computer saves its own preferences. Your friend can choose entirely different values. Visibility changes affect camera rendering only, preserving collisions, damage, parrying/revival, and the state streamed to other players. Defaults retain the prior behavior: 40% teammate opacity, 100% friend-shot opacity, hide toggles off, revive visibility on.
 
-IMPORTANT: Everyone should install 0.8.0 together. The network protocol remains 7 so guest screens receive explicit shot ownership and revive flags. Builds using older network protocols cannot join this version. Install the complete archive with Cuphead closed; the custom character, original health HUD, native online menu and DLC compatibility files remain included.
+IMPORTANT: Everyone should install 0.8.1 together. It uses NETWORK PROTOCOL 8; protocol 7 and older builds cannot join. Protocol 7 originally added explicit shot ownership and revive flags, which are retained. Install the complete archive with Cuphead closed; the custom character, original health HUD, native online menu and DLC compatibility files remain included.
 
 RETAINED FROM 0.7.6 - PACKET-LOSS RECOVERY AND BANDWIDTH CONTROL
 
@@ -112,7 +125,7 @@ Use ONLINE CO-OP on the title menu, or F8 in the save screen/map/level to open t
 • Three people total. P1 chooses Host three players by IP. Each friend chooses a different slot, Join as P2 or Join as P3.
 • While hosting, use Copy IP next to the address you want to share. Copy includes the base UDP port. Use Next network if the PC has several adapters.
 • On the same Wi-Fi or a shared gaming VPN, copy the address for that network. Over the internet, use Show public IP for internet play, then Copy IP. This button looks up the host's public IPv4 through ipify. Public IP lookup can be retried.
-• Guests open F8, click Paste IP, check the address and choose their slot. Typing an IPv4 address or hostname also works. Both guests paste the SAME address. P3 adds one to the port automatically.
+• Guests open F8, click Paste IP, check the address and choose their slot. Typing an IPv4 address or hostname also works. Both guests can use the same plain/base address: P3 adds one to that port automatically. A copied p3:// invite already contains the exact P3 port, so do not increment it again.
 • The default base UDP port is 27960. For direct internet play, forward UDP 27960 to the host PC for P2, and UDP 27961 for P3. Allow Cuphead through the host's firewall. If you set a different base port, forward that port and the next one. A shared gaming VPN is another option when the router cannot accept inbound connections.
 • The host picks the save and enters the map or a level. Guests can use their own keyboard or controller. Guests join the map automatically once its normal loading transition is complete.
 • The host's game runs the action and saves progress. The F8 panel shows connection status, latency and traffic. Use Stop hosting or Disconnect to leave. The mod attempts reconnection for up to 60 seconds after a dropped link.

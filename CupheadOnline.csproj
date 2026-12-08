@@ -12,20 +12,26 @@
     <DebugType>none</DebugType>
     <Optimize>true</Optimize>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
-    <!-- Folder containing Cuphead's managed assemblies (referenced from your own install, never committed).
-         Override with: dotnet build -p:GameManaged=/path/to/Cuphead_Data/Managed -->
-    <GameManaged Condition="'$(GameManaged)' == ''">$(MSBuildThisFileDirectory)../Cuphead.app/Contents/Resources/Data/Managed</GameManaged>
-    <!-- tools/ holds separate projects (the hook checker); keep their sources out of the mod. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;compat/**</DefaultItemExcludes>
+    <RestoreSources Condition="'$(RestoreSources)' == ''">https://api.nuget.org/v3/index.json</RestoreSources>
+    <!-- Supply your own compatible game files: -p:GameDirectory=path/to/Cuphead,
+         -p:GameManaged=path/to/Cuphead_Data/Managed, or the CUPHEAD_GAME_DIR environment variable.
+         Game dependencies are never downloaded or committed by this project. -->
+    <GameDirectory Condition="'$(GameDirectory)' == '' and '$(CUPHEAD_GAME_DIR)' != ''">$(CUPHEAD_GAME_DIR)</GameDirectory>
+    <GameManaged Condition="'$(GameManaged)' == '' and '$(GameDirectory)' != ''">$(GameDirectory)/Cuphead_Data/Managed</GameManaged>
+    <BepInExCore Condition="'$(BepInExCore)' == '' and '$(GameDirectory)' != ''">$(GameDirectory)/BepInEx/core</BepInExCore>
+    <BepInExCore Condition="'$(BepInExCore)' == '' and '$(GameManaged)' != ''">$(GameManaged)/../../BepInEx/core</BepInExCore>
+    <!-- Tools, compatibility plugin and standalone checks are separate projects. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tools/**;compat/**;tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net35" Version="1.0.3" PrivateAssets="all" />
-    <!-- Compile-time only: BepInEx and HarmonyX come from the player's BepInEx install at runtime. -->
-    <PackageReference Include="BepInEx.Core" Version="5.4.21" PrivateAssets="all" ExcludeAssets="runtime" />
+    <!-- Loader references below come from the selected compatible local installation. -->
   </ItemGroup>
 
   <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(BepInExCore)/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCore)/0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Assembly-CSharp"><HintPath>$(GameManaged)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(GameManaged)/Assembly-CSharp-firstpass.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Rewired_Core"><HintPath>$(GameManaged)/Rewired_Core.dll</HintPath><Private>false</Private></Reference>
@@ -46,6 +52,12 @@
     <Reference Include="UnityEngine.AssetBundleModule"><HintPath>$(GameManaged)/UnityEngine.AssetBundleModule.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
+  <Target Name="ValidateGameDependencies" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(GameManaged)' == ''" Text="Supply a compatible Cuphead installation with -p:GameDirectory=path/to/Cuphead, -p:GameManaged=path/to/Cuphead_Data/Managed, or CUPHEAD_GAME_DIR. Game assemblies are not included in the repository." />
+    <Error Condition="'$(GameManaged)' != '' and !Exists('$(GameManaged)/Assembly-CSharp.dll')" Text="Assembly-CSharp.dll was not found under GameManaged=$(GameManaged). Point GameDirectory or GameManaged at the compatible local game installation." />
+    <Error Condition="!Exists('$(BepInExCore)/BepInEx.dll') or !Exists('$(BepInExCore)/0Harmony.dll')" Text="BepInEx.dll and 0Harmony.dll are required under BepInExCore=$(BepInExCore). Use the compatible mod installation, or set -p:BepInExCore=path/to/BepInEx/core." />
+  </Target>
+
   <!-- After every build, check that each game method the mod hooks, and each game member it looks up by name, still
        exists in the referenced game assemblies (tools/HookCheck). A game update that breaks a hook fails the build.
        Skip with -p:CheckHooks=false. -->
@@ -53,8 +65,10 @@
     <PropertyGroup>
       <HookCheckDotnet>$(DOTNET_HOST_PATH)</HookCheckDotnet>
       <HookCheckDotnet Condition="'$(HookCheckDotnet)' == ''">dotnet</HookCheckDotnet>
+      <HookCheckFramework Condition="'$(HookCheckFramework)' == ''">net$([System.Text.RegularExpressions.Regex]::Match('$(NETCoreSdkVersion)', '^[0-9]+').Value).0</HookCheckFramework>
     </PropertyGroup>
-    <Exec Command="&quot;$(HookCheckDotnet)&quot; run --project &quot;$(MSBuildThisFileDirectory)tools/HookCheck/HookCheck.csproj&quot; -c Release -- &quot;$(TargetPath)&quot; &quot;$(GameManaged)&quot;" />
+    <Exec Command="&quot;$(HookCheckDotnet)&quot; restore &quot;$(MSBuildThisFileDirectory)tools/HookCheck/HookCheck.csproj&quot; -p:TargetFramework=$(HookCheckFramework) --source https://api.nuget.org/v3/index.json" />
+    <Exec Command="&quot;$(HookCheckDotnet)&quot; run --project &quot;$(MSBuildThisFileDirectory)tools/HookCheck/HookCheck.csproj&quot; -c Release --no-restore --framework $(HookCheckFramework) -p:TargetFramework=$(HookCheckFramework) -- &quot;$(TargetPath)&quot; &quot;$(GameManaged)&quot;" />
   </Target>
 
 </Project>
