@@ -1,0 +1,1247 @@
+{
+  "version": "0.7.10",
+  "target": {
+    "game": "Windows x64 GOG Cuphead 1.3.4 + DLC",
+    "unity": "2017.4.9f1",
+    "loader": "BepInEx 5",
+    "csharp": "7.3 / game .NET 3.5 Mono"
+  },
+  "final_package": {
+    "version": "0.7.10",
+    "plugin_sha256": "033424c396c5b62598356f1445b8930a0ea26532338e733f32c3ffedfad9f124",
+    "payload_files": 44,
+    "changed_from_0.7.9": [
+      "BepInEx/plugins/CupheadOnline3P.dll",
+      "BepInEx/plugins/CupheadOnline3P/rose-equipment-front.png",
+      "README-Cuphead-3P.txt"
+    ],
+    "source_files_matched": 36,
+    "test_copies_match": 3,
+    "test_probes_removed": true,
+    "archives": {
+      "Cuphead-3P-0.7.10-Copy-Paste.rar": "a7d09dafeb383f3780766d2157312547cc91851b98218779b1143264601578b6",
+      "Cuphead-3P-0.7.10-Copy-Paste.zip": "4bb9e4a631566c4171e234463d68cdb999eb366c9f45acc27bc25c081775e632"
+    }
+  },
+  "full_gameplay_build_sha256": "916636519d62bbfd663548c9866c51bbe30dc742109383b3227f70220b7de171",
+  "scope_of_later_changes": "Cookie-specific alias, exact-first atlas lookup, and full Rose front-card art load/swap received focused all-seat runtime checks after the full gameplay suite. Network code is unchanged since the completed simulated WAN test.",
+  "cards": [
+    {
+      "gate": "Host difficulty Left/Right and Escape Back for cards opened by P1/P2/P3",
+      "result": "pass",
+      "data": null
+    },
+    {
+      "gate": "Unready confirmation keeps card Active, preserves difficulty and Back instead of Loading",
+      "result": "pass",
+      "data": null
+    },
+    {
+      "gate": "Host direct-start bypasses Ready, guest cannot start, Simple Beppi loads",
+      "result": "pass",
+      "data": null
+    },
+    {
+      "gate": "Optional Ready-on mode starts normally after all three Ready; original opener can confirm",
+      "result": "pass",
+      "data": null
+    },
+    {
+      "gate": "Missing character still blocks safely without wedging the card",
+      "result": "pass",
+      "data": null
+    },
+    {
+      "gate": "Rose card and native power/EX labels work for P1/P2/P3, Cookie super aliases, native locked inventory and Back",
+      "result": "pass",
+      "data": null
+    },
+    {
+      "gate": "Complete actual boss-card/host-start suite",
+      "result": "pass",
+      "data": null
+    }
+  ],
+  "rose_equipment": [
+    {
+      "status": "PASS",
+      "entries": 90,
+      "themed_unlocked": 9,
+      "native_unlocked": 12,
+      "locked": 69,
+      "cookie_supers_checked": 1,
+      "browsing_preserves_loadouts": true
+    },
+    {
+      "status": "PASS",
+      "entries": 90,
+      "themed_unlocked": 9,
+      "native_unlocked": 12,
+      "locked": 69,
+      "cookie_supers_checked": 1,
+      "browsing_preserves_loadouts": true
+    },
+    {
+      "status": "PASS",
+      "entries": 90,
+      "themed_unlocked": 3,
+      "native_unlocked": 18,
+      "locked": 69,
+      "cookie_supers_checked": 1,
+      "browsing_preserves_loadouts": true
+    }
+  ],
+  "regressions": [
+    {
+      "gate": "Scene discovery parity/order, dynamic lifecycle and CanvasGroup alpha",
+      "result": "pass",
+      "evidence": "PASS"
+    },
+    {
+      "gate": "Client unchanged layout, clipping, reparent/resize and sorting",
+      "result": "pass",
+      "evidence": "PASS"
+    },
+    {
+      "gate": "Late map joining and three-seat cap; Mono packet compatibility",
+      "result": "pass",
+      "evidence": null
+    },
+    {
+      "gate": "Unique character picks, Ready gate and Rose inventory",
+      "result": "pass",
+      "evidence": "2454 valid sprite bindings, 353 corrected drawings"
+    },
+    {
+      "gate": "Map Escape native pause/Back for all seats with custom mode on/off",
+      "result": "pass",
+      "evidence": null
+    },
+    {
+      "gate": "Rose theme ownership, native locked items and unchanged browsing loadouts",
+      "result": "pass",
+      "evidence": {
+        "status": "PASS",
+        "entries": 90,
+        "themed_unlocked": 3,
+        "native_unlocked": 18,
+        "locked": 69,
+        "browsing_preserves_loadouts": true
+      }
+    },
+    {
+      "gate": "Equipment Escape passes all three turns",
+      "result": "pass",
+      "evidence": null
+    },
+    {
+      "gate": "Rose power names and zero-rect equipment EX text visible to both guests; Back returns and closes",
+      "result": "pass",
+      "evidence": null
+    },
+    {
+      "gate": "Shop descriptions and Escape across all shopper turns",
+      "result": "pass",
+      "evidence": null
+    },
+    {
+      "gate": "Ground cursor aim and friendly-projectile travel",
+      "result": "pass",
+      "evidence": "shot 0 alive=True distance=412.5001\nshot 1 alive=True distance=412.5001\nshot 2 alive=True distance=412.5001\nshot 3 alive=True distance=412.5001\n"
+    },
+    {
+      "viewer": 1,
+      "body": 0.4,
+      "shots": 1,
+      "alpha": {
+        "shot3": {
+          "count": 4,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "shot2": {
+          "count": 4,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "shot1": {
+          "count": 4,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 0.4,
+          "max": 0.4
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.4,
+          "max": 0.4
+        },
+        "body1": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "viewer": 2,
+      "body": 0.4,
+      "shots": 1,
+      "alpha": {
+        "shot1": {
+          "count": 5,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "shot2": {
+          "count": 4,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "shot3": {
+          "count": 4,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 0.4,
+          "max": 0.4
+        },
+        "body2": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 0.4,
+          "max": 0.4
+        }
+      }
+    },
+    {
+      "viewer": 3,
+      "body": 0.4,
+      "shots": 1,
+      "alpha": {
+        "shot1": {
+          "count": 5,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "shot2": {
+          "count": 5,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "shot3": {
+          "count": 5,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 0.4,
+          "max": 0.4
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.4,
+          "max": 0.4
+        },
+        "body3": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "viewer": 1,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "shot3": {
+          "count": 5,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot2": {
+          "count": 5,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot1": {
+          "count": 5,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "viewer": 2,
+      "body": 0.1725,
+      "shots": 0.08375,
+      "alpha": {
+        "shot1": {
+          "count": 6,
+          "min": 0.0838,
+          "max": 0.0838
+        },
+        "shot2": {
+          "count": 6,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "shot3": {
+          "count": 6,
+          "min": 0.0838,
+          "max": 0.0838
+        },
+        "body1": {
+          "count": 1,
+          "min": 0.1725,
+          "max": 0.1725
+        },
+        "body2": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 0.1725,
+          "max": 0.1725
+        }
+      }
+    },
+    {
+      "viewer": 3,
+      "body": 0.6,
+      "shots": 0,
+      "alpha": {
+        "shot1": {
+          "count": 5,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot2": {
+          "count": 4,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot3": {
+          "count": 4,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 0.6,
+          "max": 0.6
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.6,
+          "max": 0.6
+        },
+        "body3": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "viewer": 1,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "shot3": {
+          "count": 4,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot2": {
+          "count": 4,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot1": {
+          "count": 4,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "viewer": 2,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "shot1": {
+          "count": 5,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot2": {
+          "count": 5,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "shot3": {
+          "count": 5,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    {
+      "viewer": 3,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "shot1": {
+          "count": 4,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot2": {
+          "count": 4,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot3": {
+          "count": 4,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "gate": "Independent teammate/shot percentages, hiding, native own shots",
+      "result": "pass",
+      "evidence": null
+    },
+    {
+      "gate": "Enemy projectile remains unfiltered",
+      "result": "pass",
+      "evidence": "Enemy-tagged projectile remains unowned and unfiltered"
+    },
+    {
+      "gate": "Lobber ownership, real death/revival and ghost visibility exception",
+      "result": "pass",
+      "evidence": null
+    },
+    {
+      "gate": "F8/private controls/display Escape without opening a second menu",
+      "result": "pass",
+      "evidence": null
+    },
+    {
+      "gate": "Plane cursor aiming",
+      "result": "pass",
+      "evidence": "P2 plane projectile direction passed"
+    },
+    {
+      "viewer": 1,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "shot3": {
+          "count": 4,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot2": {
+          "count": 7,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot1": {
+          "count": 5,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "viewer": 2,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "shot1": {
+          "count": 5,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot2": {
+          "count": 6,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "shot3": {
+          "count": 4,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    {
+      "viewer": 3,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "shot1": {
+          "count": 5,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot2": {
+          "count": 6,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "shot3": {
+          "count": 4,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    {
+      "viewer": 1,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "body3": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body1": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "viewer": 2,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "body1": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    {
+      "viewer": 3,
+      "body": 0,
+      "shots": 0,
+      "alpha": {
+        "body1": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body2": {
+          "count": 1,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "body3": {
+          "count": 1,
+          "min": 1.0,
+          "max": 1.0
+        }
+      }
+    },
+    {
+      "gate": "Plane visibility and DLC Glumstone/Chalice loads retain choices",
+      "result": "pass",
+      "evidence": null
+    },
+    {
+      "gate": "Complete focused regression suite",
+      "result": "pass",
+      "evidence": null
+    }
+  ],
+  "host_capture": [
+    {
+      "status": "PASS",
+      "scene": "scene_level_old_man",
+      "scope": "Actual host Mono discovery and CanvasGroup checks; benchmark is discovery-only, not FPS. Scratch objects destroyed immediately before returning.",
+      "same_frame": true,
+      "enumeration_order_checked": true,
+      "counts": {
+        "sprites": 253,
+        "masks": 1,
+        "canvases": 3,
+        "world_tmp": 0
+      },
+      "alpha_cases": 6,
+      "iterations_per_sample": 4,
+      "benchmark_total_ms": 125.3944,
+      "gates": [
+        "unmodified current scene: membership and enumeration order match all four old filtered scans",
+        "active/inactive roots and children; disabled components: membership and enumeration order match all four old filtered scans",
+        "dynamic spawn immediately visible: membership and enumeration order match all four old filtered scans",
+        "same-frame child activation and component enable: membership and enumeration order match all four old filtered scans",
+        "same-frame reparent between active/inactive roots: membership and enumeration order match all four old filtered scans",
+        "same-frame inactive root activation: membership and enumeration order match all four old filtered scans",
+        "same-frame component destruction: membership and enumeration order match all four old filtered scans",
+        "same-frame dynamic object destruction: membership and enumeration order match all four old filtered scans",
+        "multiple CanvasGroups across hierarchy: old parent traversal and cached alpha match",
+        "middle ignoreParentGroups: old parent traversal and cached alpha match",
+        "leaf ignoreParentGroups: old parent traversal and cached alpha match",
+        "reparent then explicit capture-cache clear: old parent traversal and cached alpha match",
+        "alpha changed in same frame then cache clear: old parent traversal and cached alpha match",
+        "second capture in same frame invalidates alpha: old parent traversal and cached alpha match",
+        "after scratch cleanup: membership and enumeration order match all four old filtered scans"
+      ],
+      "samples": [
+        {
+          "variant": "old-global-scans",
+          "repeat": 1,
+          "order": 1,
+          "milliseconds": 42.2869
+        },
+        {
+          "variant": "new-scene-discovery",
+          "repeat": 1,
+          "order": 2,
+          "milliseconds": 3.1042
+        },
+        {
+          "variant": "new-scene-discovery",
+          "repeat": 2,
+          "order": 1,
+          "milliseconds": 2.7872
+        },
+        {
+          "variant": "old-global-scans",
+          "repeat": 2,
+          "order": 2,
+          "milliseconds": 38.0953
+        },
+        {
+          "variant": "old-global-scans",
+          "repeat": 3,
+          "order": 1,
+          "milliseconds": 36.3755
+        },
+        {
+          "variant": "new-scene-discovery",
+          "repeat": 3,
+          "order": 2,
+          "milliseconds": 2.7298
+        }
+      ],
+      "sink": 12428
+    },
+    {
+      "status": "PASS",
+      "scene": "scene_level_tutorial",
+      "scope": "Actual host Mono discovery and CanvasGroup checks; benchmark is discovery-only, not FPS. Scratch objects destroyed immediately before returning.",
+      "same_frame": true,
+      "enumeration_order_checked": true,
+      "counts": {
+        "sprites": 42,
+        "masks": 0,
+        "canvases": 3,
+        "world_tmp": 22
+      },
+      "alpha_cases": 6,
+      "iterations_per_sample": 4,
+      "benchmark_total_ms": 45.4329,
+      "gates": [
+        "unmodified current scene: membership and enumeration order match all four old filtered scans",
+        "active/inactive roots and children; disabled components: membership and enumeration order match all four old filtered scans",
+        "dynamic spawn immediately visible: membership and enumeration order match all four old filtered scans",
+        "same-frame child activation and component enable: membership and enumeration order match all four old filtered scans",
+        "same-frame reparent between active/inactive roots: membership and enumeration order match all four old filtered scans",
+        "same-frame inactive root activation: membership and enumeration order match all four old filtered scans",
+        "same-frame component destruction: membership and enumeration order match all four old filtered scans",
+        "same-frame dynamic object destruction: membership and enumeration order match all four old filtered scans",
+        "multiple CanvasGroups across hierarchy: old parent traversal and cached alpha match",
+        "middle ignoreParentGroups: old parent traversal and cached alpha match",
+        "leaf ignoreParentGroups: old parent traversal and cached alpha match",
+        "reparent then explicit capture-cache clear: old parent traversal and cached alpha match",
+        "alpha changed in same frame then cache clear: old parent traversal and cached alpha match",
+        "second capture in same frame invalidates alpha: old parent traversal and cached alpha match",
+        "after scratch cleanup: membership and enumeration order match all four old filtered scans"
+      ],
+      "samples": [
+        {
+          "variant": "old-global-scans",
+          "repeat": 1,
+          "order": 1,
+          "milliseconds": 15.8675
+        },
+        {
+          "variant": "new-scene-discovery",
+          "repeat": 1,
+          "order": 2,
+          "milliseconds": 0.5404
+        },
+        {
+          "variant": "new-scene-discovery",
+          "repeat": 2,
+          "order": 1,
+          "milliseconds": 0.1405
+        },
+        {
+          "variant": "old-global-scans",
+          "repeat": 2,
+          "order": 2,
+          "milliseconds": 14.1405
+        },
+        {
+          "variant": "old-global-scans",
+          "repeat": 3,
+          "order": 1,
+          "milliseconds": 14.1397
+        },
+        {
+          "variant": "new-scene-discovery",
+          "repeat": 3,
+          "order": 2,
+          "milliseconds": 0.5888
+        }
+      ],
+      "sink": 5746
+    },
+    {
+      "status": "PASS",
+      "scene": "scene_map_world_2",
+      "scope": "Actual host Mono discovery and CanvasGroup checks; benchmark is discovery-only, not FPS. Scratch objects destroyed immediately before returning.",
+      "same_frame": true,
+      "enumeration_order_checked": true,
+      "counts": {
+        "sprites": 150,
+        "masks": 0,
+        "canvases": 4,
+        "world_tmp": 0
+      },
+      "alpha_cases": 6,
+      "iterations_per_sample": 4,
+      "benchmark_total_ms": 74.3234,
+      "gates": [
+        "unmodified current scene: membership and enumeration order match all four old filtered scans",
+        "active/inactive roots and children; disabled components: membership and enumeration order match all four old filtered scans",
+        "dynamic spawn immediately visible: membership and enumeration order match all four old filtered scans",
+        "same-frame child activation and component enable: membership and enumeration order match all four old filtered scans",
+        "same-frame reparent between active/inactive roots: membership and enumeration order match all four old filtered scans",
+        "same-frame inactive root activation: membership and enumeration order match all four old filtered scans",
+        "same-frame component destruction: membership and enumeration order match all four old filtered scans",
+        "same-frame dynamic object destruction: membership and enumeration order match all four old filtered scans",
+        "multiple CanvasGroups across hierarchy: old parent traversal and cached alpha match",
+        "middle ignoreParentGroups: old parent traversal and cached alpha match",
+        "leaf ignoreParentGroups: old parent traversal and cached alpha match",
+        "reparent then explicit capture-cache clear: old parent traversal and cached alpha match",
+        "alpha changed in same frame then cache clear: old parent traversal and cached alpha match",
+        "second capture in same frame invalidates alpha: old parent traversal and cached alpha match",
+        "after scratch cleanup: membership and enumeration order match all four old filtered scans"
+      ],
+      "samples": [
+        {
+          "variant": "old-global-scans",
+          "repeat": 1,
+          "order": 1,
+          "milliseconds": 23.5782
+        },
+        {
+          "variant": "new-scene-discovery",
+          "repeat": 1,
+          "order": 2,
+          "milliseconds": 1.7685
+        },
+        {
+          "variant": "new-scene-discovery",
+          "repeat": 2,
+          "order": 1,
+          "milliseconds": 0.7491
+        },
+        {
+          "variant": "old-global-scans",
+          "repeat": 2,
+          "order": 2,
+          "milliseconds": 22.5183
+        },
+        {
+          "variant": "old-global-scans",
+          "repeat": 3,
+          "order": 1,
+          "milliseconds": 22.6801
+        },
+        {
+          "variant": "new-scene-discovery",
+          "repeat": 3,
+          "order": 2,
+          "milliseconds": 1.5982
+        }
+      ],
+      "sink": 4004
+    }
+  ],
+  "discovery_summary": [
+    {
+      "scene": "scene_level_old_man",
+      "counts": {
+        "sprites": 253,
+        "masks": 1,
+        "canvases": 3,
+        "world_tmp": 0
+      },
+      "median_discovery_ms": {
+        "old-global-scans": 9.523825,
+        "new-scene-discovery": 0.6968
+      }
+    },
+    {
+      "scene": "scene_level_tutorial",
+      "counts": {
+        "sprites": 42,
+        "masks": 0,
+        "canvases": 3,
+        "world_tmp": 22
+      },
+      "median_discovery_ms": {
+        "old-global-scans": 3.535125,
+        "new-scene-discovery": 0.1351
+      }
+    },
+    {
+      "scene": "scene_map_world_2",
+      "counts": {
+        "sprites": 150,
+        "masks": 0,
+        "canvases": 4,
+        "world_tmp": 0
+      },
+      "median_discovery_ms": {
+        "old-global-scans": 5.670025,
+        "new-scene-discovery": 0.39955
+      }
+    }
+  ],
+  "client_ui": {
+    "status": "PASS",
+    "stable_ticks": 200,
+    "unchanged_layout_calls": 0,
+    "viewport_scope": "test-only Letterbox.Pixels override plus actual parent RectTransform resize, not a physical Screen resize",
+    "checks": [
+      "200 unchanged layout ticks skip layout work",
+      "rect snapshot applied before next Tick",
+      "clip add/remove immediate",
+      "parent resize and same-rect reparent invalidate layout/clipping",
+      "clipped despawn/re-show",
+      "sprite/fill/material updates retain native clipping",
+      "text/font rebuild retains native clipping",
+      "letterbox pixel viewport resize updates geometry, clipping and font size",
+      "kind rebuild forces initial placement/clipping",
+      "multiple dirty canvas grouping, depth order and canvas move"
+    ]
+  },
+  "udp_peer_isolation": {
+    "status": "PASS",
+    "scope": "Actual UDP implementation prefix + actual Protocol.cs, .NET 10 loopback sockets",
+    "host_peer_isolation_rounds": 64,
+    "guest_peer_isolation_rounds": 64,
+    "malformed_opener_rejected": true,
+    "independent_reply_routes": true,
+    "transport_source_sha256": "c5a1e8b15d20373393d4874c7bfbb836074d74e8862ff0ae55f4d324ced6b292"
+  },
+  "network_phases": {
+    "baseline": {
+      "1": {
+        "samples": 15,
+        "rtt_p95_ms": 16.0,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      },
+      "2": {
+        "samples": 15,
+        "rtt_p95_ms": 17.4,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      },
+      "3": {
+        "samples": 15,
+        "rtt_p95_ms": 30.9,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      }
+    },
+    "120ms-rtt-jitter-2pct-loss": {
+      "1": {
+        "samples": 34,
+        "rtt_p95_ms": 136.3,
+        "max_reliable_pending": 1,
+        "states": [
+          "Connected"
+        ]
+      },
+      "2": {
+        "samples": 34,
+        "rtt_p95_ms": 125.1,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      },
+      "3": {
+        "samples": 34,
+        "rtt_p95_ms": 124.3,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      }
+    },
+    "240ms-rtt-jitter-5pct-loss": {
+      "1": {
+        "samples": 34,
+        "rtt_p95_ms": 248.6,
+        "max_reliable_pending": 1,
+        "states": [
+          "Connected"
+        ]
+      },
+      "2": {
+        "samples": 34,
+        "rtt_p95_ms": 250.5,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      },
+      "3": {
+        "samples": 34,
+        "rtt_p95_ms": 264.0,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      }
+    },
+    "same-network-every-2-frames": {
+      "1": {
+        "samples": 31,
+        "rtt_p95_ms": 230.8,
+        "max_reliable_pending": 1,
+        "states": [
+          "Connected"
+        ]
+      },
+      "2": {
+        "samples": 31,
+        "rtt_p95_ms": 262.0,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      },
+      "3": {
+        "samples": 31,
+        "rtt_p95_ms": 285.7,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      }
+    },
+    "outage": {
+      "1": {
+        "samples": 23,
+        "rtt_p95_ms": 230.7,
+        "max_reliable_pending": 11,
+        "states": [
+          "Connected"
+        ]
+      },
+      "2": {
+        "samples": 23,
+        "rtt_p95_ms": 242.7,
+        "max_reliable_pending": 1,
+        "states": [
+          "Connected",
+          "Connecting"
+        ]
+      },
+      "3": {
+        "samples": 23,
+        "rtt_p95_ms": 202.2,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      }
+    },
+    "after-reconnect": {
+      "1": {
+        "samples": 28,
+        "rtt_p95_ms": 130.0,
+        "max_reliable_pending": 6,
+        "states": [
+          "Connected"
+        ]
+      },
+      "2": {
+        "samples": 28,
+        "rtt_p95_ms": 135.7,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      },
+      "3": {
+        "samples": 28,
+        "rtt_p95_ms": 143.7,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      }
+    },
+    "recovered-clean": {
+      "1": {
+        "samples": 19,
+        "rtt_p95_ms": 126.9,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      },
+      "2": {
+        "samples": 19,
+        "rtt_p95_ms": 113.2,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      },
+      "3": {
+        "samples": 19,
+        "rtt_p95_ms": 116.3,
+        "max_reliable_pending": 0,
+        "states": [
+          "Connected"
+        ]
+      }
+    }
+  },
+  "proxy_stats": {
+    "3/up": {
+      "received": 70004,
+      "dropped": 1579,
+      "bytes": 3713627,
+      "sent": 68747
+    },
+    "3/down": {
+      "received": 36072,
+      "dropped": 787,
+      "bytes": 9998723,
+      "sent": 35442
+    },
+    "2/up": {
+      "received": 67710,
+      "dropped": 8040,
+      "bytes": 3589949,
+      "sent": 59899
+    },
+    "2/down": {
+      "received": 35185,
+      "dropped": 4305,
+      "bytes": 9755543,
+      "sent": 30996
+    }
+  },
+  "sprite_field_loss_recovery": {
+    "1": "0,255,0,255",
+    "2": "0,255,0,255",
+    "3": "0,255,0,255"
+  },
+  "material_refresh": "interval 1 recovered; interval 2 recovered; interval 3 recovered; ",
+  "source_sha256": {
+    "Net/Connection.cs": "33f95e6709466a52645b6f2dd8030d3a5a40ebb3a2c47f6a6d15c58418024967",
+    "Net/Protocol.cs": "c54b372e9a20a1e548105a7cedf6dae8bac95e42200caa5e22d3bd89b91306ac",
+    "Net/Session.cs": "4f09bf150158cd707d41038484873a77885dffcedd761d6dd499f2137a7d7af5",
+    "Net/SteamLobby.cs": "7faffb0e143e19684dbda5348a737bad1a744ecebfbf8f9a6ec4cefbb501b332",
+    "Net/SteamSupport.cs": "f1d83f6496663bc203021075011f16d9028b91cdc9c6bfd5b859dc1860755645",
+    "Net/Transport.cs": "c5a1e8b15d20373393d4874c7bfbb836074d74e8862ff0ae55f4d324ced6b292",
+    "Net/UpdateCheck.cs": "35f3f9f2baf2ea65ec43624b4b575d550869e86835b9d3812755c6664a3d161c",
+    "Plugin.cs": "93e65420c99180e0e3031f8760712cbd16f849bc24b408408f474fae1959cf8e",
+    "Sync/Assets.cs": "90249cc84424b98915f15d07f4e9573b48bab1e264251448a80dfac944131b05",
+    "Sync/AudioSync.cs": "32a23b40ab0629a335a4ea92f454cc99ef6128d081f27021acd5d7a77042e903",
+    "Sync/CharacterSelection.cs": "9a78384fcce7d174a5d3fbaeffc4e1a41b9d776c9d789da9462cb028beaa11ce",
+    "Sync/ClientMirror.cs": "88d942b5ed3742b80db9cc01e2490099c0adbbaed1a95a47f75d7d2694a5ac92",
+    "Sync/CustomAnimationLibrary.cs": "29c8170819dff816fc2984cd0e4ef4645394716b898bdc22bb9387538fb7a056",
+    "Sync/CustomP1Selector.cs": "7437baf0a258e09bea962e98c980811d206a4aa75687e58471c5f2207dae9a55",
+    "Sync/DebugDump.cs": "ec1bf4a1030d1d6df6ffeaced3620f9c34f4b7e3cb88064f347ce460b56c9f9b",
+    "Sync/HostSync.cs": "1b42e77a52228f79040398635dd9195d308f5a7bcf35381e9888c2bbd0901f1a",
+    "Sync/MaterialSync.cs": "ba176f6cabce3557ca10ee431c4382e478a59d252b4efe5db0a88289d8100ed3",
+    "Sync/MouseAim.cs": "56709fc16c18e84f18fbf1ac0db1aeb7748c9426c9fdde09afb18720e00ea5b0",
+    "Sync/NativeHealth.cs": "797ef48dbc95663343caea01a632c2769277e48e4e816959786fcd46e4f00f12",
+    "Sync/NativeMenus.cs": "236abe0e5042c90a5373c5b85a43239f0e6a8e71aacb0e49607b0b5875b81e34",
+    "Sync/PlayerPresentation.cs": "3bafd1050ca6895d97870934ffc89d1adffd5c206c54b18ff10b43d9af3892a3",
+    "Sync/ProjectileSafety.cs": "c1567ff4d6f5950486a4c6c02f81499c36dca79526512b3d141c23c6f92564e6",
+    "Sync/RemoteInput.cs": "2f2ef28db0eee01cd16ba0870e3648568560fe0cef86e008f8b41e5f75b4a7b4",
+    "Sync/RemoteJoin.cs": "efa49efc64b051af25b0be7669fb8fbc2169ddca34a97dd7fb84286e5cc5653a",
+    "Sync/RoseEquipmentCard.cs": "3ca384a3af2699f2c7a3965434ac32df11b17e3a09a4860280c1e3bd9efc485e",
+    "Sync/SaveBackups.cs": "df806cd02657531f165a85db102e404ccfc42ef8de201627280dcd240e597248",
+    "Sync/ShotOwnership.cs": "36c12e8d452e16ea3d2f426d34d8b42f35d4d52703603349b09ff00765c10292",
+    "Sync/SteamFix.cs": "10b5913019cd81f03ef7bafc41bf495da41a5616797e87d6648d4f7b88a76bf4",
+    "Sync/TestDriver.cs": "ed53af45967aed636b7c4ef1ae50fd854bb3427aafb3130d5ee5fb85f56064cf",
+    "Sync/ThirdPlayerSkin.cs": "b9731818e6c5ff0608f445b6a7acb4d34d82ec1dbb2ce1b5e28ea3e8e3c3f4fb",
+    "Sync/Wire.cs": "d1759b1819ae8c1d4f08fdcd19a4b97b3b14b21629d7addfcca6fb3a605e15da",
+    "UI/HostAddressMenu.cs": "f23cdabb82f9b2348b9c4414f0ef3d2139889224e300e9a48f6e3f0ae3b3b578",
+    "UI/LocalSettings.cs": "5dfd30c7acd37df758d137181a9f109e67a6a4760577becd680a1fd336c9bd74",
+    "UI/MenuTheme.cs": "f1be0a7e699dda8d7207badbfc481b4d87a1109e2898c2642da3709e715217de",
+    "UI/NativeOnlineMenu.cs": "139c539588b0d851dbb5a907e09f9fcd1368593ff55ec9d749d7512ffa0f6f71",
+    "UI/Overlay.cs": "57c3d4028daa4e99e5633f8c9c36b01978a1f0a0e0e0bd3be9ab52d9bb4154a9"
+  },
+  "limits": [
+    "Three local game instances, not three physical PCs.",
+    "Real internet, friend hardware, Steam P2P and all-boss coverage were not tested.",
+    "Physical keyboard retest was inconclusive; input checks use scripted pad actions and the raw Escape getter in the actual game.",
+    "Discovery-only timing samples are warmed local operations, not whole-frame FPS claims.",
+    "Client viewport regression uses a QA letterbox override plus parent RectTransform resizing, not a physical screen resize."
+  ],
+  "evidence_note": "Runtime records from the tested 0.7.10 candidate. v0.8.0 changes the version constant; plum card dimensions are preserved. See docs/RELEASE-0.8.0-CHECKS.md."
+}

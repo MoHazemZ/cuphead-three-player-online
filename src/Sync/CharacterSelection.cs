@@ -16,6 +16,19 @@ namespace CupheadOnline.Sync
         public static bool InLevel { get { return SceneManager.GetActiveScene().name.StartsWith("scene_level_",StringComparison.Ordinal); } }
         public static bool CanChoose { get { return !InLevel && !SceneLoader.CurrentlyLoading && SceneManager.GetActiveScene().name!="scene_load_helper"; } }
         private static int activeMask=1, ready_mask;
+        private static bool remote_requires_ready=true;
+        public static bool RequiresReady {get {return Session.Role==Role.Client?remote_requires_ready:Plugin.RequireReady.Value;}}
+        public static void SetRequireReady(bool value)
+        {
+            if(Session.Role!=Role.Host)return;
+            Plugin.RequireReady.Value=value;Broadcast();
+        }
+        public static bool CanStart {get {return AllSelected() && (!RequiresReady || AllReady());}}
+        internal static bool PermitLevelEntry()
+        {
+            if(Session.Role!=Role.Host || InLevel || CanStart)return true;
+            UI.Overlay.Visible=true;return false;
+        }
         public static bool Ready(int seat) { return (ready_mask & (1 << (seat-1))) != 0; }
         public static bool SetReady(int seat, bool value)
         {
@@ -75,7 +88,8 @@ namespace CupheadOnline.Sync
             if(Session.Role!=Role.Host)return;
             var w=new NetWriter();for(int i=0;i<3;i++)w.U8((byte)choices[i]);
             w.U8((byte)(1|(Session.SecondConnected?2:0)|(Session.ThirdConnected?4:0)));
-            w.U8((byte)ready_mask);
+            // Reserved high bit carries the host's Ready policy without changing the five-byte message.
+            w.U8((byte)(ready_mask | (RequiresReady?0:128)));
             if(Session.SecondConnected)Session.Connection.SendReliable(MsgType.Characters,w);
             if(Session.ThirdConnected)Session.ThirdConnection.SendReliable(MsgType.Characters,w);
         }
@@ -85,13 +99,18 @@ namespace CupheadOnline.Sync
             int a=(sbyte)r.U8(),b=(sbyte)r.U8(),c=(sbyte)r.U8(),mask=r.U8(),ready=r.U8();
             if(a< -1||b< -1||c< -1||a>2||b>2||c>2)return;
             choices[0]=a;choices[1]=b;choices[2]=c;activeMask=mask & 7;ready_mask=ready & 7;
+            remote_requires_ready=(ready & 128)==0;
         }
         public static void Draw()
         {
             if(Session.Role==Role.None)return;
-            GUILayout.Label("CHARACTERS - choose, then Ready");
+            GUILayout.Label(RequiresReady?"CHARACTERS - choose, then Ready":"CHARACTERS - host starts directly");
+            if(Session.Role==Role.Host) {
+                bool required=GUILayout.Toggle(RequiresReady,"Require everyone Ready before starting");
+                if(required!=RequiresReady)SetRequireReady(required);
+            } else GUILayout.Label(RequiresReady?"Host requires everyone to be Ready.":"Host can start once everyone has a character.");
             for(int s=1;s<=3;s++) GUILayout.Label("P"+s+"  "+(Choice(s)<0?"Choose a character":names[Choice(s)])+
-                (Active(s)?(Ready(s)?"  - READY":"  - NOT READY"):"  - disconnected"));
+                (Active(s)?(Choice(s)<0?"  - NEEDS CHARACTER":RequiresReady?(Ready(s)?"  - READY":"  - NOT READY"):"  - SELECTED"):"  - disconnected"));
             int seat=Session.Role==Role.Host?1:Session.ClientSlot;
             GUILayout.BeginHorizontal();
             for(int c=0;c<3;c++) {
@@ -112,13 +131,14 @@ namespace CupheadOnline.Sync
                 else {var w=new NetWriter();w.U8(255);Session.Connection.SendReliable(MsgType.CharacterRequest,w);}
             }
             GUI.enabled=previous && CanChoose && Choice(seat)>=0 && (Session.Role==Role.Host || Session.State==LinkState.Connected);
-            if(GUILayout.Button(Ready(seat)?"Ready - click to unready":"I'm Ready")) {
+            if(RequiresReady && GUILayout.Button(Ready(seat)?"Ready - click to unready":"I'm Ready")) {
                 if(Session.Role==Role.Host)SetReady(seat,!Ready(seat));
                 else {var w=new NetWriter();w.Bool(!Ready(seat));Session.Connection.SendReliable(MsgType.ReadyRequest,w);}
             }
             GUI.enabled=previous;
             if(!CanChoose)GUILayout.Label("Choose characters on the map or before entering the game.");
-            else if(!AllReady())GUILayout.Label("Everyone must pick a character and press Ready before the next level.");
+            else if(!AllSelected())GUILayout.Label("Everyone must choose a character before the host starts.");
+            else if(RequiresReady && !AllReady())GUILayout.Label("Everyone must press Ready before the next level.");
         }
         private static bool AllSelected()
         {
@@ -135,8 +155,17 @@ namespace CupheadOnline.Sync
             }
             private static bool Prefix()
             {
-                if(Session.Role!=Role.Host||InLevel||AllReady())return true;
-                UI.Overlay.Visible=true;return false;
+                return PermitLevelEntry();
+            }
+        }
+        // Gate before the native card changes to Loading and consumes its level-entry callback.
+        [HarmonyPatch(typeof(AbstractMapSceneStartUI),"LoadLevel")]
+        private static class CardEntryGate
+        {
+            private static bool Prefix(AbstractMapSceneStartUI __instance)
+            {
+                if(Session.Role!=Role.Host)return true;
+                return __instance.CurrentState==AbstractMapSceneStartUI.State.Active && PermitLevelEntry();
             }
         }
         private static bool IntroIdentity(LevelPlayerAnimationController controller)

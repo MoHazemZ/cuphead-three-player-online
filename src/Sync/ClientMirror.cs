@@ -78,6 +78,9 @@ namespace CupheadOnline.Sync
                 }
                 atlases[tag] = atlas;
             }
+            Sprite exact=atlas.GetSprite(name);if(exact!=null)return exact;
+            // SpriteAtlas.GetSprite creates runtime clones; the atlas lookup accepts the original name.
+            while(name.EndsWith("(Clone)",StringComparison.Ordinal))name=name.Substring(0,name.Length-7).TrimEnd();
             return atlas.GetSprite(name);
         }
         public static readonly ClientAssetTable<Material> Materials = new ClientAssetTable<Material>(AssetKeys.Material, FallbackMaterial);
@@ -107,6 +110,13 @@ namespace CupheadOnline.Sync
             public uint DespawnFrame;
             public bool Shown;
             public bool ClipApplied;
+            public bool ClipDirty;
+            public bool LayoutDirty = true;
+            public bool LayoutValid;
+            public Rect LayoutBox, LayoutParentRect, LayoutClip;
+            public RectTransform LayoutParent;
+            public Vector2 LayoutPosition, LayoutSize;
+            public float LayoutAngle;
         }
 
         private sealed class MirrorCamera
@@ -220,6 +230,9 @@ namespace CupheadOnline.Sync
             cameras.Clear();
             canvases.Clear();
             dirtyCanvases.Clear();
+            sortBuckets.Clear();
+            layoutParentRects.Clear();
+            lastBox = default(Rect);
         }
 
         // ------------------------------------------------------------------ per frame
@@ -844,14 +857,20 @@ namespace CupheadOnline.Sync
                 }
                 g.BuiltKind = st.Kind;
                 g.Shown = true;
+                g.ClipApplied = false;
+                g.LayoutValid = false;
+                g.ClipDirty = true;
+                g.LayoutDirty = true;
                 mask = UiState.All;
                 dirtyCanvases.Add(st.CanvasOrder);
             }
-            if (!g.Shown) { g.Go.SetActive(true); g.Shown = true; }
+            if (!g.Shown) { g.Go.SetActive(true); g.Shown = true; g.LayoutDirty = true; g.ClipDirty = true; }
             if ((mask & UiState.Order) != 0 && (st.CanvasOrder != oldOrder || st.Depth != oldDepth))
             {
                 if (st.CanvasOrder != oldOrder) g.Rt.SetParent(CanvasFor(st.CanvasOrder).transform, false);
                 dirtyCanvases.Add(st.CanvasOrder);
+                dirtyCanvases.Add(oldOrder);
+                g.LayoutDirty = true;
             }
             if ((mask & (UiState.ColorBit | UiState.Mat)) != 0)
             {
@@ -866,6 +885,9 @@ namespace CupheadOnline.Sync
                 }
                 g.G.material=st.Kind==UiState.KindTmp?null:m;
                 g.G.color=color;
+                // A new/rebound material may rebuild CanvasRenderer state, including clipping.
+                g.LayoutDirty = true;
+                g.ClipDirty = true;
             }
             Image image = g.G as Image;
             if (image != null)
@@ -885,7 +907,14 @@ namespace CupheadOnline.Sync
             if ((mask & UiState.TextBit) != 0) ApplyText(g);
             // Place it now: snapshots can arrive after this frame's LayoutGraphics, and a new graphic would otherwise
             // draw one frame at the canvas corner (unclipped).
-            if ((mask & (UiState.RectBit | UiState.ClipBit)) != 0) LayoutGraphic(g, Letterbox.Pixels());
+            if ((mask & (UiState.SpriteId | UiState.Fill | UiState.TextBit)) != 0)
+            {
+                // Asset/text updates can rebuild native UI rendering without changing the replicated rectangle.
+                g.LayoutDirty = true;
+                g.ClipDirty = true;
+            }
+            if ((mask & (UiState.RectBit | UiState.ClipBit)) != 0) g.LayoutDirty = true;
+            if (g.LayoutDirty) LayoutGraphic(g, Letterbox.Pixels());
         }
 
         internal static Camera ProjectionCamera(Renderer renderer)
@@ -950,33 +979,56 @@ namespace CupheadOnline.Sync
         }
 
         private static Rect lastBox;
+        private static readonly Dictionary<RectTransform,Rect> layoutParentRects = new Dictionary<RectTransform,Rect>();
 
         private static void LayoutGraphics()
         {
             Rect box = Letterbox.Pixels();
             bool boxChanged = box != lastBox;
             lastBox = box;
+            layoutParentRects.Clear();
             foreach (MirrorGraphic g in graphics.Values)
             {
                 if (g.Go == null || !g.Shown) continue;
-                LayoutGraphic(g, box);
-                if (boxChanged && g.St.Kind != UiState.KindImage) ApplyText(g);
+                RectTransform parent = g.Rt.parent as RectTransform;
+                Rect parentRect = default(Rect);
+                if (parent != null && !layoutParentRects.TryGetValue(parent, out parentRect))
+                {
+                    parentRect = parent.rect;
+                    layoutParentRects[parent] = parentRect;
+                }
+                if (boxChanged && g.St.Kind != UiState.KindImage)
+                {
+                    ApplyText(g);
+                    g.LayoutDirty = true;
+                    g.ClipDirty = true;
+                }
+                if (!g.LayoutValid || g.LayoutDirty || boxChanged || box != g.LayoutBox || parent != g.LayoutParent || parentRect != g.LayoutParentRect)
+                    LayoutGraphic(g, box);
             }
         }
 
         private static void LayoutGraphic(MirrorGraphic g, Rect box)
         {
             UiState st = g.St;
-            g.Rt.anchoredPosition = new Vector2(box.x + st.CX * box.width, box.y + st.CY * box.height);
-            g.Rt.sizeDelta = new Vector2(st.W * box.width, st.H * box.height);
-            g.Rt.localEulerAngles = new Vector3(0f, 0f, st.Angle);
+            Vector2 position = new Vector2(box.x + st.CX * box.width, box.y + st.CY * box.height);
+            Vector2 size = new Vector2(st.W * box.width, st.H * box.height);
+            RectTransform parent = g.Rt.parent as RectTransform;
+            Rect parentRect = parent == null ? default(Rect) : parent.rect;
+            bool rebuild = !g.LayoutValid || parent != g.LayoutParent;
+            // Network refreshes can repeat unchanged fields. Avoid redundant native setter/rebuild work.
+            if (rebuild || position != g.LayoutPosition) g.Rt.anchoredPosition = position;
+            if (rebuild || size != g.LayoutSize) g.Rt.sizeDelta = size;
+            if (rebuild || st.Angle != g.LayoutAngle) g.Rt.localEulerAngles = new Vector3(0f, 0f, st.Angle);
             if (st.Clip)
             {
                 // Canvas-local rect, as RectMask2D computes it: anchors sit at the canvas' bottom-left corner.
-                Rect canvasRect = ((RectTransform)g.Rt.parent).rect;
-                g.G.canvasRenderer.EnableRectClipping(Rect.MinMaxRect(
-                    canvasRect.xMin + box.x + st.ClipX0 * box.width, canvasRect.yMin + box.y + st.ClipY0 * box.height,
-                    canvasRect.xMin + box.x + st.ClipX1 * box.width, canvasRect.yMin + box.y + st.ClipY1 * box.height));
+                Rect clip = Rect.MinMaxRect(
+                    parentRect.xMin + box.x + st.ClipX0 * box.width, parentRect.yMin + box.y + st.ClipY0 * box.height,
+                    parentRect.xMin + box.x + st.ClipX1 * box.width, parentRect.yMin + box.y + st.ClipY1 * box.height);
+                if (rebuild || g.ClipDirty || !g.ClipApplied || clip != g.LayoutClip)
+                    g.G.canvasRenderer.EnableRectClipping(clip);
+                g.LayoutClip = clip;
                 g.ClipApplied = true;
             }
             else if (g.ClipApplied)
@@ -984,21 +1036,34 @@ namespace CupheadOnline.Sync
                 g.G.canvasRenderer.DisableRectClipping();
                 g.ClipApplied = false;
             }
+            g.LayoutPosition = position; g.LayoutSize = size; g.LayoutAngle = st.Angle;
+            g.LayoutBox = box; g.LayoutParent = parent; g.LayoutParentRect = parentRect;
+            g.LayoutDirty = false; g.LayoutValid = true; g.ClipDirty = false;
         }
 
-        private static readonly List<MirrorGraphic> sortBuffer = new List<MirrorGraphic>();
+        private static readonly Dictionary<short,List<MirrorGraphic>> sortBuckets = new Dictionary<short,List<MirrorGraphic>>();
+        private static readonly Comparison<MirrorGraphic> depthComparison = CompareGraphicDepth;
+        private static int CompareGraphicDepth(MirrorGraphic a, MirrorGraphic b) { return a.St.Depth.CompareTo(b.St.Depth); }
 
         private static void SortCanvases()
         {
             foreach (short order in dirtyCanvases)
             {
-                sortBuffer.Clear();
-                foreach (MirrorGraphic g in graphics.Values)
-                {
-                    if (g.Go != null && g.St.CanvasOrder == order) sortBuffer.Add(g);
-                }
-                sortBuffer.Sort((a, b) => a.St.Depth.CompareTo(b.St.Depth));
-                for (int i = 0; i < sortBuffer.Count; i++) sortBuffer[i].Rt.SetSiblingIndex(i);
+                List<MirrorGraphic> bucket;
+                if (!sortBuckets.TryGetValue(order, out bucket)) { bucket = new List<MirrorGraphic>(); sortBuckets[order] = bucket; }
+                bucket.Clear();
+            }
+            // Group dirty canvases in one dictionary pass, rather than rescanning all graphics for each canvas.
+            foreach (MirrorGraphic g in graphics.Values)
+            {
+                if (g.Go != null && dirtyCanvases.Contains(g.St.CanvasOrder)) sortBuckets[g.St.CanvasOrder].Add(g);
+            }
+            foreach (short order in dirtyCanvases)
+            {
+                List<MirrorGraphic> bucket = sortBuckets[order];
+                bucket.Sort(depthComparison);
+                for (int i = 0; i < bucket.Count; i++) if (bucket[i].Rt.GetSiblingIndex() != i) bucket[i].Rt.SetSiblingIndex(i);
+                bucket.Clear();
             }
             dirtyCanvases.Clear();
         }

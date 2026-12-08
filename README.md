@@ -1,6 +1,6 @@
 # Cuphead three-player online
 
-Version 0.7.9 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.8.0 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
@@ -8,7 +8,15 @@ The cumulative update adds native online menus and original health sprites, pack
 
 ![Three-player gameplay with local-player marker and faded teammates](docs/images/three-player-0.7.4.png)
 
-## 0.7.9 performance update
+## 0.8.0
+
+The host can navigate difficulty and Esc/Back on cards opened by any seat. Ready validation runs before the native card enters Loading, preserving its start callback when blocked. F8 adds the host-only **Require everyone Ready before starting** setting, off by default. With it off, the host starts directly once all connected seats have a character; guests retain navigation/Back. With it on, every connected player must Ready.
+
+Guest boss/level titles resolve runtime atlas clones correctly. Native equipment overflow text with zero-size rectangles is mirrored too. Rose has a full custom printed front-card illustration replacing the stock Cuphead artwork, plus a themed native power-selection back and power names, while original item names/effects remain in descriptions and unlocks/gameplay remain native.
+
+Scene capture uses reusable per-scene discovery lists, preserving same-capture dynamic spawns and instance ordering. Parent alpha and camera classification reuse per-capture results. Client UI skips stable layout/clipping updates and groups dirty-canvas sorting; UDP receive reuses its endpoint placeholder with independent peer ownership. See the [release checks](docs/RELEASE-0.8.0-CHECKS.md) for measured scope and limits.
+
+## Retained from 0.7.9
 
 Reduces float/text/packet allocations, reuses input/camera writers and local visibility lists, and caches fixed reflection metadata. Per-connection snapshot storage preserves queued payload copies; reliable ACK/retransmit storage stays separate. Protocol 7, send cadence, dynamic renderer discovery and periodic recovery refreshes are retained. The full copy-paste package preserves all existing artwork and DLC compatibility files. See [performance measurements and test limits](docs/PERFORMANCE.md).
 
@@ -18,7 +26,7 @@ Esc now backs out of native ONLINE CO-OP/Join-P2/P3 pages and save selection, in
 
 ## Retained from 0.7.7
 
-F11 / F8 > My display adds local hide/fade settings for teammates and friends' bullets, each with a 0-100% numeric field and slider. Own character/shots and enemies remain visible. The default revive exception shows teammates' ghosts at native opacity; living characters return to the selected visibility after reviving. Each PC saves its own preferences. Protocol 7 carries shot ownership/revive metadata, so all peers should install 0.7.9 together.
+F11 / F8 > My display adds local hide/fade settings for teammates and friends' bullets, each with a 0-100% numeric field and slider. Own character/shots and enemies remain visible. The default revive exception shows teammates' ghosts at native opacity; living characters return to the selected visibility after reviving. Each PC saves its own preferences. Protocol 7 carries shot ownership/revive metadata, so all peers should install the same release together.
 
 ![Local visibility options](docs/images/visibility-options-0.7.7.png)
 
@@ -36,16 +44,18 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ## Download and install
 
-Download the complete copy-paste package from the v0.7.9 release. [Open the release and cumulative notes](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.7.9)
+Download the complete [v0.8.0 release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.0).
 
-- [Copy-paste RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.9/Cuphead-3P-0.7.9-Copy-Paste.rar)
-- [Copy-paste ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.9/Cuphead-3P-0.7.9-Copy-Paste.zip)
-- [SHA-256 checksums](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.7.9/SHA256SUMS-0.7.9.txt)
+- [Copy-paste RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.0/Cuphead-3P-0.8.0-Copy-Paste.rar)
+- [Copy-paste ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.0/Cuphead-3P-0.8.0-Copy-Paste.zip)
+- [SHA-256 checksums](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.0/SHA256SUMS-0.8.0.txt)
+
+Use one complete archive on every participating PC.
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
 3. Launch that copy of Cuphead.exe. Everyone playing together should install the same release.
-4. Press F8 to host or join, choose your character, and press I'm Ready. F10 opens controls and F11 opens display settings.
+4. Press F8 to host or join, choose your character, and optionally enable Require everyone Ready. F10 opens controls and F11 opens display settings.
 
 The archive includes the mod plugins, loader files, custom sprite textures, GOG compatibility files and a full README. Use it with Windows x64 GOG Cuphead 1.3.4 and your installed DLC.
 
@@ -65,7 +75,7 @@ The archive includes the mod plugins, loader files, custom sprite textures, GOG 
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,181 alternate sprite bindings.
 
-Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4-v0.7.9 history. All PCs should install v0.7.9; the network protocol is 7.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4-v0.8.0 history. All PCs should install v0.8.0; the network protocol is 7.
 
 ## Build on Windows
 
@@ -79,7 +89,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.7.9-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.0-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 
@@ -96,6 +106,14 @@ dotnet build .\CupheadOnline.csproj -c Release -p:GameManaged='D:\Games\Cuphead-
 - tools/HookCheck checks named game hooks for the SDK-style build.
 
 ## Verification
+
+v0.8.0 is the release version of the tested 0.7.10 candidate plus the plum card. The only production source change for this promotion is the version constant. Earlier runtime evidence below remains labeled with the candidate version.
+
+Local v0.7.10 compiled and passed actual native boss-card tests, optional Ready/host-start gating, all-seat Rose card and guest artwork/text checks, and capture/layout lifecycle regressions. The gameplay suite covers aiming, projectile ownership/visibility, revival, map/equipment/shop Back, plane and DLC scenes. Simulated UDP loss/jitter and a 15-second P2 blackout/reconnect passed while P3 stayed connected. RAR/ZIP have identical 44-file payloads: updated online DLL and README plus the new Rose card PNG. Real internet remains unverified. [Machine-readable coverage and limits](docs/measurements/performance-0.7.10.json).
+
+![Current plum Rose equipment-card artwork](assets/CupheadOnline3P/rose-equipment-front.png)
+
+Earlier runtime checks used the orange palette; the later plum recolor preserves texture dimensions and changes only the PNG in the full package.
 
 v0.7.9 compiled and passed exact-source codec/queue tests, actual-game Mono operation benchmarks, scripted three-player menu/gameplay/visibility/revival/DLC checks, and fresh protocol-7 simulated loss/reconnect checks. The full RAR/ZIP have identical 43-file payloads; only the online plugin and README changed from v0.7.8. Whole-game frame timings were mixed; no general FPS gain is established. [Measurements and coverage](docs/PERFORMANCE.md).
 

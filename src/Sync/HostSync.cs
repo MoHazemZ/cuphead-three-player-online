@@ -52,6 +52,34 @@ namespace CupheadOnline.Sync
         private static readonly NetWriter chunk = new NetWriter(1400);
         private static readonly List<ushort> despawns = new List<ushort>();
         private static readonly List<int> scratchKeys = new List<int>();
+        private static readonly List<GameObject> sceneRoots = new List<GameObject>();
+        private static readonly List<SpriteRenderer> sceneSprites = new List<SpriteRenderer>(), rootSprites = new List<SpriteRenderer>();
+        private static readonly List<SpriteMask> sceneMasks = new List<SpriteMask>(), rootMasks = new List<SpriteMask>();
+        private static readonly List<Canvas> sceneCanvases = new List<Canvas>(), rootCanvases = new List<Canvas>();
+        private static readonly List<TMPro.TextMeshPro> sceneTexts = new List<TMPro.TextMeshPro>(), rootTexts = new List<TMPro.TextMeshPro>();
+        private static readonly Comparison<SpriteRenderer> spriteOrder=CompareInstance;
+        private static readonly Comparison<SpriteMask> maskOrder=CompareInstance;
+        private static readonly Comparison<Canvas> canvasOrder=CompareInstance;
+        private static readonly Comparison<TMPro.TextMeshPro> textOrder=CompareInstance;
+        private static int CompareInstance(Component a,Component b) {return a.GetInstanceID().CompareTo(b.GetInstanceID());}
+
+        private static void CollectSceneObjects(Scene scene)
+        {
+            sceneSprites.Clear();sceneMasks.Clear();sceneCanvases.Clear();sceneTexts.Clear();sceneRoots.Clear();
+            if(sceneRoots.Capacity<scene.rootCount)sceneRoots.Capacity=scene.rootCount;
+            scene.GetRootGameObjects(sceneRoots);
+            // Refresh from the current hierarchy every capture: pooled/new bullets must appear immediately.
+            foreach(var root in sceneRoots) {
+                if(root==null || !root.activeInHierarchy)continue;
+                root.GetComponentsInChildren<SpriteRenderer>(false,rootSprites);sceneSprites.AddRange(rootSprites);
+                root.GetComponentsInChildren<SpriteMask>(false,rootMasks);sceneMasks.AddRange(rootMasks);
+                root.GetComponentsInChildren<Canvas>(false,rootCanvases);sceneCanvases.AddRange(rootCanvases);
+                root.GetComponentsInChildren<TMPro.TextMeshPro>(false,rootTexts);sceneTexts.AddRange(rootTexts);
+            }
+            rootSprites.Clear();rootMasks.Clear();rootCanvases.Clear();rootTexts.Clear();sceneRoots.Clear();
+            // Preserve FindObjectsOfType's instance ordering for mirror IDs and equal-sort sprite ties.
+            sceneSprites.Sort(spriteOrder);sceneMasks.Sort(maskOrder);sceneCanvases.Sort(canvasOrder);sceneTexts.Sort(textOrder);
+        }
 
         public static void Install()
         {
@@ -149,6 +177,9 @@ namespace CupheadOnline.Sync
             if (activeScene.name != sceneName) return; // mid-load
 
             frameCameras = Camera.allCameras;
+            if(frameCupheadCameras.Length!=frameCameras.Length)frameCupheadCameras=new bool[frameCameras.Length];
+            for(int i=0;i<frameCameras.Length;i++)frameCupheadCameras[i]=frameCameras[i].GetComponent<AbstractCupheadCamera>()!=null;
+            CollectSceneObjects(activeScene);
             MaterialSync.BeginHostFrame(frame);
             CaptureRenderers(connection, activeScene);
             if (Time.unscaledTime - lastDiag > 5f)
@@ -194,13 +225,13 @@ namespace CupheadOnline.Sync
 
         private static void CaptureRenderers(Connection connection, Scene scene)
         {
-            SpriteRenderer[] all = UnityEngine.Object.FindObjectsOfType<SpriteRenderer>();
+            List<SpriteRenderer> all = sceneSprites;
             int seen = (int)frame;
             BeginChunk(MsgType.Snapshot);
             rendererChunkCount = 0;
             int refreshBudget = Math.Max(4, renderers.Count / 30);
 
-            for (int i = 0; i < all.Length; i++)
+            for (int i = 0; i < all.Count; i++)
             {
                 SpriteRenderer sr = all[i];
                 if (!sr.enabled || sr.sprite == null || sr.gameObject.scene != scene || !sr.isVisible) continue;
@@ -208,9 +239,9 @@ namespace CupheadOnline.Sync
                 EmitRenderer(connection, sr.GetInstanceID(), ref st, seen, ref refreshBudget);
             }
             // SpriteMasks only write the stencil, so they are sent regardless of isVisible (few, and cheap).
-            SpriteMask[] masks = UnityEngine.Object.FindObjectsOfType<SpriteMask>();
+            List<SpriteMask> masks = sceneMasks;
             lastMaskCount = 0;
-            for (int i = 0; i < masks.Length; i++)
+            for (int i = 0; i < masks.Count; i++)
             {
                 SpriteMask sm = masks[i];
                 if (!sm.enabled || sm.sprite == null || sm.gameObject.scene != scene) continue;
@@ -317,6 +348,7 @@ namespace CupheadOnline.Sync
         // ------------------------------------------------------------------ cameras
 
         private static Camera[] frameCameras = new Camera[0];
+        private static bool[] frameCupheadCameras = new bool[0];
         private static readonly NetWriter cameraWriter = new NetWriter(256);
 
         private static void CaptureCameras(Connection connection, Scene scene)
@@ -377,7 +409,7 @@ namespace CupheadOnline.Sync
 
         private static void CaptureGraphics(Connection connection, Scene scene)
         {
-            Canvas[] canvases = UnityEngine.Object.FindObjectsOfType<Canvas>();
+            List<Canvas> canvases = sceneCanvases;
             int seen = (int)frame;
             int max = connection.MaxUnreliablePayload;
             BeginChunk(MsgType.UiSnapshot);
@@ -385,9 +417,10 @@ namespace CupheadOnline.Sync
             Rect box = Letterbox.Pixels();
             int refreshBudget = Math.Max(2, graphics.Count / 30);
             clipCache.Clear();
+            alphaCache.Clear();
             lastClippedCount = 0;
 
-            for (int ci = 0; ci < canvases.Length; ci++)
+            for (int ci = 0; ci < canvases.Count; ci++)
             {
                 Canvas canvas = canvases[ci];
                 if (!canvas.isRootCanvas || !canvas.enabled || canvas.gameObject.scene != scene) continue;
@@ -413,7 +446,7 @@ namespace CupheadOnline.Sync
                     EmitGraphic(connection,g.GetInstanceID(),ref st,seen,ref refreshBudget,ref inChunk,max);
                 }
             }
-            foreach(TMPro.TextMeshPro text in UnityEngine.Object.FindObjectsOfType<TMPro.TextMeshPro>()) {
+            foreach(TMPro.TextMeshPro text in sceneTexts) {
                 UiState state;
                 if(CaptureWorldText(text,scene,box,out state))
                     EmitGraphic(connection,text.GetInstanceID(),ref state,seen,ref refreshBudget,ref inChunk,max);
@@ -523,7 +556,7 @@ namespace CupheadOnline.Sync
                 Camera c = cams[i];
                 if (c.gameObject.scene != scene || c.targetTexture != null) continue;
                 if ((c.cullingMask & (1 << layer)) == 0) continue;
-                if (fallback == null || c.GetComponent<AbstractCupheadCamera>() != null) fallback = c;
+                if (fallback == null || frameCupheadCameras[i]) fallback = c;
                 Vector3 v = c.WorldToViewportPoint(worldPos);
                 bool inside = v.z >= c.nearClipPlane && v.z <= c.farClipPlane && v.x > -1f && v.x < 2f && v.y > -1f && v.y < 2f;
                 if (inside && (best == null || c.depth > best.depth)) best = c;
@@ -532,17 +565,17 @@ namespace CupheadOnline.Sync
         }
 
         private static readonly List<CanvasGroup> groupBuffer = new List<CanvasGroup>();
+        private static readonly Dictionary<int,float> alphaCache = new Dictionary<int,float>();
 
         private static float GroupAlpha(Transform t)
         {
-            float a = 1f;
-            t.GetComponentsInParent(false, groupBuffer);
-            List<CanvasGroup> groups = groupBuffer;
-            for (int i = 0; i < groups.Count; i++)
-            {
-                a *= groups[i].alpha;
-                if (groups[i].ignoreParentGroups) break;
-            }
+            if(t==null)return 1f;
+            int id=t.GetInstanceID();float a;
+            if(alphaCache.TryGetValue(id,out a))return a;
+            a=1f;bool ignore=false;t.GetComponents<CanvasGroup>(groupBuffer);
+            for(int i=0;i<groupBuffer.Count;i++){a*=groupBuffer[i].alpha;if(groupBuffer[i].ignoreParentGroups){ignore=true;break;}}
+            if(!ignore)a*=GroupAlpha(t.parent);
+            alphaCache[id]=a;
             return a;
         }
 
@@ -623,7 +656,24 @@ namespace CupheadOnline.Sync
                 st.Material = g.material != null && g.material != Graphic.defaultGraphicMaterial ? MaterialSync.HostId(g.material) : 0;
             }
 
-            g.rectTransform.GetWorldCorners(corners);
+            Rect localRect=g.rectTransform.rect;
+            // Native equipment titles use zero-size rects with overflow text. Their glyphs still draw.
+            if(text!=null && text.font!=null &&
+                ((localRect.width<=.001f && text.horizontalOverflow==HorizontalWrapMode.Overflow) ||
+                 (localRect.height<=.001f && text.verticalOverflow==VerticalWrapMode.Overflow))) {
+                int anchor=(int)text.alignment;
+                if(localRect.width<=.001f && text.horizontalOverflow==HorizontalWrapMode.Overflow) {
+                    float width=text.preferredWidth;localRect.x-=width*(anchor%3)*.5f;localRect.width=width;
+                }
+                if(localRect.height<=.001f && text.verticalOverflow==VerticalWrapMode.Overflow) {
+                    float height=text.preferredHeight;localRect.y-=height*(1f-(anchor/3)*.5f);localRect.height=height;
+                }
+                Transform transform=g.rectTransform;
+                corners[0]=transform.TransformPoint(new Vector3(localRect.xMin,localRect.yMin,0));
+                corners[1]=transform.TransformPoint(new Vector3(localRect.xMin,localRect.yMax,0));
+                corners[2]=transform.TransformPoint(new Vector3(localRect.xMax,localRect.yMax,0));
+                corners[3]=transform.TransformPoint(new Vector3(localRect.xMax,localRect.yMin,0));
+            } else g.rectTransform.GetWorldCorners(corners);
             for (int i = 0; i < 4; i++)
             {
                 if (cam != null) corners[i] = RectTransformUtility.WorldToScreenPoint(cam, corners[i]);
@@ -663,7 +713,7 @@ namespace CupheadOnline.Sync
             if (st.Kind == UiState.KindText || st.Kind == UiState.KindTmp)
             {
                 // Canvas units -> screen pixels, valid for overlay, camera and world-space canvases alike.
-                float localHeight = g.rectTransform.rect.height;
+                float localHeight = localRect.height;
                 float pixelsPerUnit = localHeight > 0.001f ? h / localHeight : canvas.scaleFactor;
                 st.FontSize = st.FontSize * pixelsPerUnit / Mathf.Max(1f, box.height);
             }

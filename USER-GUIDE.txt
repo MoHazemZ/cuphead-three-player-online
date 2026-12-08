@@ -1,12 +1,29 @@
-Cuphead 3P 0.7.9 • Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.8.0 • Windows GOG 1.3.4 + The Delicious Last Course
 
-NEW IN 0.7.9 - PERFORMANCE CLEANUP
+NEW IN 0.8.0 - BOSS CARD BACK / DIFFICULTY, OPTIONAL READY, PERFORMANCE
+
+The host can change difficulty and press Esc/Back on a boss-selection card even when P2 or P3 opened it. A blocked start now stays on the active card instead of getting stuck in Loading.
+
+Open F8. The host can enable or disable "Require everyone Ready before starting". It is OFF by default: once everyone has selected a character, the host confirms the native level card to start directly. Guests can navigate/back the card but cannot confirm the start in this mode. Turn the option ON to require every connected player to press Ready. Missing character selections still block starting. Choices continue through deaths, retries, DLC transitions and reconnects when available.
+
+Native equipment power names and EX labels using zero-size overflow text boxes are now mirrored to guests.
+
+P2/P3 boss cards now resolve atlas-generated sprite clones using the original asset name, restoring the boss name and level title.
+
+ROSE EQUIPMENT CARD: When Rose's equipment turn opens, the front becomes a full custom Rose EQUIP CARD illustration, replacing the stock Cuphead picture and lettering. The power-selection back has a rose portrait, rose trim and an arsenal heading. Existing weapons, charms and supers have Rose-themed names; descriptions retain the original item name and effect. For example Peashooter = Rose Shot, Smoke Bomb = Shadow Step, Whetstone = Rose Scythe. Inventory ownership, unlocks, prices, damage and controls remain native. Esc backs out and Shift/the configured Unequip action still unequips. Other characters keep their normal cards.
+
+Host capture now uses reusable lists scoped to the current scene, refreshing every capture so new/pooled bullets and effects appear immediately. CanvasGroup alpha and camera classification reuse per-capture results. Client UI skips unchanged layout and clipping writes and groups dirty-canvas sorting in one pass. UDP receive reuses its endpoint placeholder while keeping each peer address independent. These changes reduce avoidable work; they do not guarantee a particular FPS or remove Wi-Fi/internet lag.
+
+Close Cuphead and copy every archive item into the game folder, allowing folders to merge and files to be replaced. Install 0.8.0 on every participating PC. The full package retains the custom character, original HUD, three-player limit, local visibility settings, GOG DLC compatibility and earlier network fixes. Protocol remains 7; existing local controls/display preferences remain in the local configuration file.
+
+RETAINED FROM 0.7.9 - PERFORMANCE CLEANUP
+
 
 This update reduces temporary managed-memory allocations during network serialization and local rendering. It reuses input/camera writers and per-connection snapshot storage, avoids temporary float/text byte arrays, caches fixed menu/projectile reflection metadata, and reuses visibility/arrow scratch data. Shop labels reuse their bookkeeping too.
 
 Controls, player count, gameplay, animation timing, send frequency, protocol 7, dynamic bullet/effect discovery and periodic packet-loss recovery remain as before. The original health HUD, custom Rose art, GOG DLC compatibility, all local visibility options and the 0.7.8 Escape fixes are included. No new setting needs to be enabled for these changes.
 
-Close Cuphead and copy the complete archive into the game folder. Install 0.7.9 on every participating PC. Existing per-PC preferences remain in the local configuration file. This cleanup does not guarantee a particular FPS or remove internet/Wi-Fi latency; the same F8 world-update controls remain available if upload bandwidth is limited.
+Close Cuphead and copy the complete archive into the game folder. Install the current release on every participating PC. Existing per-PC preferences remain in the local configuration file. This cleanup does not guarantee a particular FPS or remove internet/Wi-Fi latency; the same F8 world-update controls remain available if upload bandwidth is limited.
 
 RETAINED FROM 0.7.8 - ESC / BACK MENU FIX
 
@@ -33,7 +50,7 @@ Hide toggles override the matching percentage while enabled. The revive option o
 
 Each computer saves its own preferences. Your friend can choose entirely different values. Visibility changes affect camera rendering only, preserving collisions, damage, parrying/revival, and the state streamed to other players. Defaults retain the prior behavior: 40% teammate opacity, 100% friend-shot opacity, hide toggles off, revive visibility on.
 
-IMPORTANT: Everyone should install 0.7.9 together. The network protocol remains 7 so guest screens receive explicit shot ownership and revive flags. Builds using older network protocols cannot join this version. Install the complete archive with Cuphead closed; the custom character, original health HUD, native online menu and DLC compatibility files remain included.
+IMPORTANT: Everyone should install 0.8.0 together. The network protocol remains 7 so guest screens receive explicit shot ownership and revive flags. Builds using older network protocols cannot join this version. Install the complete archive with Cuphead closed; the custom character, original health HUD, native online menu and DLC compatibility files remain included.
 
 RETAINED FROM 0.7.6 - PACKET-LOSS RECOVERY AND BANDWIDTH CONTROL
 
@@ -69,7 +86,7 @@ Mouse aiming uses the actual gameplay camera viewport and moves the ground muzzl
 
 Guest text uses the game's matching TrueType fonts to avoid broken SDF atlas rendering. World-space text, including tutorial instructions, is also mirrored. Shop names and descriptions use the matching TrueType faces on the host too. Sprite lookup includes atlas/texture identity, canvas draw order is preserved, and unresolved icons no longer turn into white blocks. Scene transitions wait for pending asset loads before unloading their bundles.
 
-F8 shows each player's character and Ready state. Pick a free character, then press I'm Ready. Changing or releasing a character clears that player's Ready state. Everyone connected must be Ready before entering a level from the map. Picks and Ready states stay through deaths, retries and DLC transitions. Reconnecting within the reconnection window retains the previous pick when nobody else has claimed it; if taken, the guest receives a free character and must Ready again.
+F8 shows each player's character and the host's start policy. Pick a free character. If Require everyone Ready is enabled, press I'm Ready; otherwise the host can start directly. Changing or releasing a character clears that player's Ready state. Picks and Ready states stay through deaths, retries and DLC transitions. Reconnecting within the reconnection window retains the previous pick when nobody else has claimed it; if taken, the guest receives a free character and must Ready again if the host requires it.
 
 INSTALL OR UPDATE
 
@@ -83,7 +100,7 @@ PICK YOUR CHARACTER
 
 Choose a save, then press Left or Right in the orange PLEASE SELECT PLAYER row. Cycle through Cuphead, Mugman and the custom rose-haired character. Confirm when your portrait appears. P1's choice is saved per slot and works solo or while hosting.
 
-In an online game, open F8 to choose Cuphead, Mugman or Rose for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character and must press I'm Ready before the host can enter a level from the map. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
+In an online game, open F8 to choose Cuphead, Mugman or Rose for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character before the host enters a level. Press I'm Ready only when the host enables Require everyone Ready in F8. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
 
 The rose character uses 1,273 custom drawings across 115 action sheets. The installed art pack contains 353 revised drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. P3 uses the rose palette by default. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The separate sprite-sheet download is for viewing or editing.
 

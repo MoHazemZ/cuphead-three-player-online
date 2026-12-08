@@ -16,7 +16,7 @@ namespace CupheadOnline
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "dev.cupheadonline.mod";
-        public const string Version = "0.7.9";
+        public const string Version = "0.8.0";
         /// <summary>Unofficial mod: the name must not suggest it is made or endorsed by Studio MDHR.</summary>
         public const string DisplayName = "Cuphead three-player online (experimental)";
 
@@ -34,6 +34,7 @@ namespace CupheadOnline
         public static ConfigEntry<bool> BackupSaves;
         public static ConfigEntry<int> BackupsToKeep;
         public static ConfigEntry<bool> CheckForUpdates;
+        public static ConfigEntry<bool> RequireReady;
 
         public const string RepoUrl = "https://github.com/nikrabaev/cuphead-online-coop";
 
@@ -56,6 +57,7 @@ namespace CupheadOnline
             UI.LocalSettings.Init();
             ThirdPlayerSkin.Load();
             CustomP1Selector.Init();
+            RoseEquipmentCard.Load();
             PlayerName = Config.Bind("General", "PlayerName", Environment.UserName, "Name shown to the other player.");
             Port = Config.Bind("Network", "Port", Protocol.DefaultPort, "UDP port used when hosting by IP.");
             LastAddress = Config.Bind("Network", "LastAddress", "127.0.0.1:" + Protocol.DefaultPort, "Last host address joined by IP.");
@@ -67,6 +69,7 @@ namespace CupheadOnline
             BackupSaves = Config.Bind("Saves", "BackupSaves", true, "Copy your Cuphead saves to BepInEx/CupheadOnline/SaveBackups when an online session starts.");
             BackupsToKeep = Config.Bind("Saves", "BackupsToKeep", 10, "How many save backups to keep (oldest are deleted).");
             CheckForUpdates = Config.Bind("Updates", "CheckForUpdates", true, "Once per launch, ask GitHub whether a newer release of the mod is out.");
+            RequireReady = Config.Bind("Lobby", "RequireReady", false, "Host: require every connected player to press Ready before entering a level. Off lets the host start directly after everyone has a character.");
 
             if (DebugDump.Enabled)
             {

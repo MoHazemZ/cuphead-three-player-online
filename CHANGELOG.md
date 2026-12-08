@@ -1,6 +1,20 @@
-# Changes from v0.7.4 to v0.7.9
+# Changes from v0.7.4 to v0.8.0
 
-v0.7.9 is the complete cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+v0.8.0 is the cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+
+## v0.8.0 — Boss-card controls, optional Ready, performance and Rose card
+
+Promotes the tested local 0.7.10 candidate, with the full plum Rose card. The version constant is the only production source change during promotion.
+
+- Host difficulty selection and Esc/Back work on native cards opened by P1, P2 or P3.
+- Ready/missing-character checks run before the native card consumes its level-entry callback, avoiding a stuck Loading state.
+- F8 host-only Require everyone Ready toggle, off by default. Host-only confirmation starts directly when off; Ready-on retains all-player gating.
+- Captures native overflowing equipment text with zero-size rectangles, restoring guest power/EX labels.
+- Restores guest boss/level title sprites by resolving atlas clone names against original asset names.
+- Rose equipment uses a full custom front-card texture replacing Cuphead, plus the existing portrait on the native power-selection back, with themed names and original item/effect descriptions; gameplay and unlocks remain native.
+- Reusable scene-scoped discovery refreshed each capture, per-capture ancestor alpha/camera classification reuse, unchanged client UI layout suppression, grouped dirty-canvas sorting and UDP endpoint reuse.
+- Retains protocol 7, three seats, custom art, DLC compatibility, local display options and earlier fixes.
+- Complete RAR/ZIP downloads and checksums accompany the GitHub release.
 
 ## v0.7.9 — Performance cleanup
 

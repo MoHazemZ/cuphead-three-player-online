@@ -18,6 +18,8 @@ namespace CupheadOnline.Sync
         private static Image customPortrait;
         private static Sprite portraitSprite;
 
+        internal static Sprite Portrait {get {return portraitSprite;}}
+
         public static bool Selected
         {
             get

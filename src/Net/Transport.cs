@@ -24,6 +24,7 @@ namespace CupheadOnline.Net
     {
         private readonly Socket socket;
         private EndPoint peer;
+        private EndPoint receiveFrom = new IPEndPoint(IPAddress.Any, 0);
         private readonly byte[] recvBuffer = new byte[2048];
         private readonly bool isHost;
 
@@ -79,17 +80,18 @@ namespace CupheadOnline.Net
             while (true)
             {
                 if (socket.Available <= 0) return false;
-                EndPoint from = new IPEndPoint(IPAddress.Any, 0);
                 int n;
-                try { n = socket.ReceiveFrom(recvBuffer, ref from); }
+                try { n = socket.ReceiveFrom(recvBuffer, ref receiveFrom); }
                 catch (SocketException) { return false; }
                 if (n <= 0) continue;
                 if (peer == null)
                 {
                     if (!isHost || !Protocol.IsConnectRequest(recvBuffer, n)) continue;
-                    peer = from;
+                    // ReceiveFrom can replace its endpoint reference. Keep the adopted peer independent of scratch state.
+                    IPEndPoint from = (IPEndPoint)receiveFrom;
+                    peer = new IPEndPoint(new IPAddress(from.Address.GetAddressBytes()), from.Port);
                 }
-                else if (!from.Equals(peer))
+                else if (!receiveFrom.Equals(peer))
                 {
                     continue; // only one remote player
                 }

@@ -1,3 +1,11 @@
+# Local 0.7.10 capture and UI update
+
+The local 0.7.10 build replaces per-capture global sprite/mask/canvas/world-TMP scans with reusable active-scene root traversal lists. Discovery still runs every capture to preserve immediate spawn/enable/reparent/destruction behavior, including pooled bullets. Lists retain instance ordering. Ancestor CanvasGroup alpha and camera classification are reused within a capture; mutable transforms, corners and clipping remain current. Client layout skips unchanged geometry/clipping and groups dirty canvas members in one graphics pass. UDP receive reuses its endpoint placeholder, with an independently owned adopted peer address. Runtime socket internals can still allocate.
+
+Verification and discovery-only timings are in `measurements/performance-0.7.10.json`. These are isolated operation samples in actual game Mono, not whole-frame benchmarks or a guaranteed FPS increase. Three simultaneous local game copies and warmed caches affect the measurements. The end-to-end gameplay, card and simulated-network evidence is listed in the accompanying local release checks. Real internet and the friend's PC remain untested.
+
+## Earlier 0.7.9 measurements
+
 # v0.7.9 performance measurements and test coverage
 
 This update reduces temporary allocations and repeated metadata lookups. It retains protocol 7, send cadence, dynamic sprite/effect discovery, periodic recovery refreshes, three playable seats, custom artwork and GOG DLC compatibility. Reliable retransmit storage remains separate from each connection's reusable unreliable-message storage.

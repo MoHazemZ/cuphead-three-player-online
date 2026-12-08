@@ -52,6 +52,12 @@ namespace CupheadOnline.UI
         internal static bool NativeBackDown {get {return EscapeDown && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
         internal static bool NativeBackHeld {get {return EscapeHeld && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
         private static bool Blocked { get { return Open || mask != 0 || Overlay.Visible || !Application.isFocused || suppressUntilRelease; } }
+        internal static bool NativeMenuDirection(int action,bool down)
+        {
+            if(custom==null || custom.Value || Blocked || !NativeMenus.BackContext)return false;
+            KeyCode key=action==(int)CupheadButton.MenuLeft?KeyCode.LeftArrow:action==(int)CupheadButton.MenuRight?KeyCode.RightArrow:KeyCode.None;
+            return key!=KeyCode.None && (down?Input.GetKeyDown(key):Input.GetKey(key));
+        }
 
         private static Binding Bind(string name, int id, KeyCode key, KeyCode alt = KeyCode.None)
         {

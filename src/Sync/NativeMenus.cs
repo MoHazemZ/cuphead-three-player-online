@@ -154,6 +154,26 @@ namespace CupheadOnline.Sync
         }
     }
 
+    // Native cards remember only their opener. Online, the host must also be able to navigate or back out.
+    [HarmonyPatch(typeof(AbstractMapSceneStartUI),"GetButtonDown")]
+    internal static class OnlineMapCardInput
+    {
+        private static readonly FieldInfo opener=AccessTools.Field(typeof(AbstractMapSceneStartUI),"player");
+        private static readonly MethodInfo able=AccessTools.PropertyGetter(typeof(AbstractMapSceneStartUI),"Able");
+        private static bool Prefix(AbstractMapSceneStartUI __instance,CupheadButton button,ref bool __result)
+        {
+            if(Session.Role!=Role.Host)return true;
+            __result=false;
+            if(UI.LocalSettings.BlocksNativePause || UI.Overlay.Visible || !Rewired.ReInput.isReady || !(bool)able.Invoke(__instance,null))return false;
+            var host=Rewired.ReInput.players.GetPlayer(0);
+            if((host!=null && host.GetButtonDown((int)button)) || UI.LocalSettings.NativeMenuDirection((int)button,true)){__result=true;return false;}
+            if(button==CupheadButton.Accept && !CharacterSelection.RequiresReady)return false;
+            var owner=opener.GetValue(__instance) as Rewired.Player;
+            __result=owner!=null && owner.id!=0 && owner.GetButtonDown((int)button);
+            return false;
+        }
+    }
+
     // Keep the three-player implementation and DLC paths; remove its inherited eight-player controls.
     [HarmonyPatch]
     internal static class RemoveEightPlayerPanels

@@ -206,6 +206,7 @@ namespace CupheadOnline.Sync
         private static readonly byte[] previousCounters = new byte[PadState.ActionCount];
         private static readonly byte[] wireCounters = new byte[PadState.ActionCount];
         private static readonly NetWriter inputWriter = new NetWriter(48);
+        private static readonly int[] nativeDirections={(int)CupheadButton.MenuLeft,(int)CupheadButton.MenuRight};
 
         public static void SampleAndSend(Connection connection)
         {
@@ -244,6 +245,10 @@ namespace CupheadOnline.Sync
                 }
                 if(UI.LocalSettings.NativeBackHeld)held|=1u<<(int)CupheadButton.Cancel;
                 if(UI.LocalSettings.NativeBackDown && !player.GetButtonDown((int)CupheadButton.Cancel))local.Presses[(int)CupheadButton.Cancel]++;
+                foreach(int direction in nativeDirections) {
+                    if(UI.LocalSettings.NativeMenuDirection(direction,false))held|=1u<<direction;
+                    if(UI.LocalSettings.NativeMenuDirection(direction,true) && !player.GetButtonDown(direction))local.Presses[direction]++;
+                }
                 local.Held = NativeMenus.AllowMapPause?held:held & ~(1u << (int)CupheadButton.Pause);
                 UI.LocalSettings.SampleAim(local);
                 for (int i = 0; i < PadState.AxisActions.Length; i++)
