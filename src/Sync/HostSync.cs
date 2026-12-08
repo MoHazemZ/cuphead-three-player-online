@@ -111,7 +111,7 @@ namespace CupheadOnline.Sync
             RemoteJoin.ResetSlot(2);
             RemoteInput.DriveHostPlayerTwo = false;
             RemoteInput.Remote.Reset();
-            try { if (PlayerManager.DoesPlayerExist(PlayerId.PlayerTwo)) PlayerManager.PlayerLeave(PlayerId.PlayerTwo); }
+            try { if (PlayerManager.IsPlayerJoined(PlayerId.PlayerTwo)) PlayerManager.PlayerLeave(PlayerId.PlayerTwo); }
             catch (Exception ex) { Plugin.Log.LogWarning("Could not remove player 2: " + ex.Message); }
         }
 
@@ -120,7 +120,7 @@ namespace CupheadOnline.Sync
             RemoteJoin.ResetSlot(3);
             RemoteInput.DriveHostPlayerThree = false;
             RemoteInput.ResetThird();
-            try { if (PlayerManager.DoesPlayerExist(PlayerId.PlayerThree)) PlayerManager.PlayerLeave(PlayerId.PlayerThree); }
+            try { if (PlayerManager.IsPlayerJoined(PlayerId.PlayerThree)) PlayerManager.PlayerLeave(PlayerId.PlayerThree); }
             catch (Exception ex) { Plugin.Log.LogWarning("Could not remove player 3: " + ex.Message); }
         }
 
@@ -136,6 +136,7 @@ namespace CupheadOnline.Sync
         public static void Tick(Connection connection)
         {
             if (!active) return;
+            NativeMenus.Send(connection);
             Scene activeScene = SceneManager.GetActiveScene();
             if (sceneDirty && activeScene.name != LoadHelperScene && activeScene.isLoaded)
             {
@@ -405,42 +406,14 @@ namespace CupheadOnline.Sync
                     if (!g.enabled) continue;
                     UiState st;
                     if (!CaptureGraphic(g, canvas, cam, box, out st)) continue;
-                    int key = g.GetInstanceID();
-                    Tracked<UiState> t;
-                    if (!graphics.TryGetValue(key, out t))
-                    {
-                        t = new Tracked<UiState> { Id = graphicIds.Take() };
-                        graphics[key] = t;
-                    }
-                    t.SeenFrame = seen;
-                    uint mask;
-                    if (!t.Visible) { t.Visible = true; t.FullSends = 3; }
-                    if (t.FullSends > 0) { t.FullSends--; mask = UiState.All; }
-                    else
-                    {
-                        mask = st.Diff(ref t.Last);
-                        if (mask == 0 && refreshBudget > 0 && (t.Id % 30) == (uiRefreshCursor % 30)) { mask = UiState.All; refreshBudget--; }
-                    }
-                    t.Last.Merge(ref st, mask);
-                    if (mask == 0) continue;
-                    int before = chunk.Length;
-                    chunk.VarU(t.Id);
-                    chunk.VarU(mask);
-                    st.Write(chunk, mask);
-                    if (chunk.Length > max)
-                    {
-                        int len = chunk.Length - before;
-                        if (len + 6 > max) { chunk.Length = before; continue; } // pathological text, skip
-                        byte[] tail = new byte[len];
-                        Buffer.BlockCopy(chunk.Buffer, before, tail, 0, len);
-                        chunk.Length = before;
-                        EndChunk(connection, inChunk);
-                        BeginChunk(MsgType.UiSnapshot);
-                        chunk.Bytes(tail, 0, len);
-                        inChunk = 0;
-                    }
-                    inChunk++;
+                    NativeMenus.RecordShopText(g,st);
+                    EmitGraphic(connection,g.GetInstanceID(),ref st,seen,ref refreshBudget,ref inChunk,max);
                 }
+            }
+            foreach(TMPro.TextMeshPro text in UnityEngine.Object.FindObjectsOfType<TMPro.TextMeshPro>()) {
+                UiState state;
+                if(CaptureWorldText(text,scene,box,out state))
+                    EmitGraphic(connection,text.GetInstanceID(),ref state,seen,ref refreshBudget,ref inChunk,max);
             }
             uiRefreshCursor++;
             Sprites.FlushDefs(connection);
@@ -463,6 +436,73 @@ namespace CupheadOnline.Sync
                 graphics.Remove(scratchKeys[i]);
             }
             SendDespawns(connection, MsgType.UiDespawn);
+        }
+
+        private static void EmitGraphic(Connection connection,int key,ref UiState st,int seen,ref int refreshBudget,ref int inChunk,int max)
+        {
+            Tracked<UiState> t;
+            if (!graphics.TryGetValue(key, out t))
+            {
+                t = new Tracked<UiState> { Id = graphicIds.Take() };
+                graphics[key] = t;
+            }
+            t.SeenFrame = seen;
+            uint mask;
+            if (!t.Visible) { t.Visible = true; t.FullSends = 3; }
+            if (t.FullSends > 0) { t.FullSends--; mask = UiState.All; }
+            else
+            {
+                mask = st.Diff(ref t.Last);
+                if (mask == 0 && refreshBudget > 0 && (t.Id % 30) == (uiRefreshCursor % 30)) { mask = UiState.All; refreshBudget--; }
+            }
+            t.Last.Merge(ref st, mask);
+            if (mask == 0) return;
+            int before = chunk.Length;
+            chunk.VarU(t.Id);
+            chunk.VarU(mask);
+            st.Write(chunk, mask);
+            if (chunk.Length > max)
+            {
+                int len = chunk.Length - before;
+                if (len + 6 > max) { chunk.Length = before; return; } // pathological text, skip
+                byte[] tail = new byte[len];
+                Buffer.BlockCopy(chunk.Buffer, before, tail, 0, len);
+                chunk.Length = before;
+                EndChunk(connection, inChunk);
+                BeginChunk(MsgType.UiSnapshot);
+                chunk.Bytes(tail, 0, len);
+                inChunk = 0;
+            }
+            inChunk++;
+        }
+        private static bool CaptureWorldText(TMPro.TextMeshPro text,Scene scene,Rect box,out UiState state)
+        {
+            state=new UiState();
+            if(!text.enabled || text.gameObject.scene!=scene || text.font==null || string.IsNullOrEmpty(text.text))return false;
+            Renderer renderer=text.GetComponent<Renderer>();
+            if(renderer==null || !renderer.enabled || !renderer.isVisible)return false;
+            Camera camera=SceneCamera(scene,text.gameObject.layer,text.transform.position);
+            if(camera==null)return false;
+            text.rectTransform.GetWorldCorners(corners);
+            for(int i=0;i<4;i++)corners[i]=camera.WorldToScreenPoint(corners[i]);
+            float width=((Vector2)(corners[3]-corners[0])).magnitude;
+            float height=((Vector2)(corners[1]-corners[0])).magnitude;
+            if(width<.01f || height<.01f)return false;
+            Vector2 center=(corners[0]+corners[2])*.5f;
+            state.Kind=UiState.KindTmp;
+            state.CX=(center.x-box.x)/box.width;state.CY=(center.y-box.y)/box.height;
+            state.W=width/box.width;state.H=height/box.height;
+            state.Angle=Mathf.Atan2(corners[3].y-corners[0].y,corners[3].x-corners[0].x)*Mathf.Rad2Deg;
+            state.Text=TmpTextWithLineBreaks(text);state.Font=Fonts.IdOf(text.font);
+            state.FontSize=text.fontSize*(text.isOrthographic?1f:.1f)*height/Mathf.Max(.01f,text.rectTransform.rect.height)/box.height;
+            state.Alignment=(byte)Mathf.Clamp(TmpAlignToIndex((int)text.alignment),0,255);
+            state.FontStyle=(byte)text.fontStyle;state.RichText=text.richText;state.LineSpacing=text.lineSpacing;
+            Color color=text.color;
+            if(text.fontSharedMaterial!=null && text.fontSharedMaterial.HasProperty("_FaceColor"))
+                color*=text.fontSharedMaterial.GetColor("_FaceColor");
+            color.a*=GroupAlpha(text.transform);state.Color=color;
+            state.CanvasOrder=-100;state.Depth=renderer.sortingOrder;
+            return color.a>.002f;
         }
 
         /// <summary>
@@ -563,6 +603,8 @@ namespace CupheadOnline.Sync
 
             // TMP_Text.color hides Graphic.color (it is 'new', not an override): read the colour the text is drawn with.
             Color c = tmp != null ? tmp.color : g.color;
+            if(tmp!=null && tmp.fontSharedMaterial!=null && tmp.fontSharedMaterial.HasProperty("_FaceColor"))
+                c *= tmp.fontSharedMaterial.GetColor("_FaceColor");
             // CanvasGroup alpha and CanvasRenderer alpha (CrossFadeAlpha, used for weapon icons and prompts).
             c.a *= GroupAlpha(g.transform) * g.canvasRenderer.GetAlpha();
             if (c.a <= 0.002f) return false;
@@ -622,7 +664,9 @@ namespace CupheadOnline.Sync
                 float pixelsPerUnit = localHeight > 0.001f ? h / localHeight : canvas.scaleFactor;
                 st.FontSize = st.FontSize * pixelsPerUnit / Mathf.Max(1f, box.height);
             }
-            st.CanvasOrder = (short)canvas.sortingOrder;
+            // Several native canvases have sortingOrder=0. They still have a distinct renderOrder;
+            // merging their glyph-mask passes into one depth-sorted canvas cuts holes in unrelated text.
+            st.CanvasOrder = (short)Mathf.Clamp(g.canvas!=null?g.canvas.renderOrder:canvas.renderOrder,short.MinValue,short.MaxValue);
             st.Depth = g.depth;
             return true;
         }
@@ -691,7 +735,7 @@ namespace CupheadOnline.Sync
         /// The text with a newline wherever the host's TMP wrapped it. The client draws with wrapping off, so its lines
         /// match even when its layout differs by a pixel (speech bubbles are sized to fit their text exactly).
         /// </summary>
-        private static string TmpTextWithLineBreaks(TMPro.TextMeshProUGUI tmp)
+        private static string TmpTextWithLineBreaks(TMPro.TMP_Text tmp)
         {
             string text = tmp.text;
             TMPro.TMP_TextInfo info = tmp.textInfo;

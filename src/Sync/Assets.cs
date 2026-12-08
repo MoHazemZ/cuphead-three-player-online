@@ -23,7 +23,7 @@ namespace CupheadOnline.Sync
         {
             string key = Sprite(s);
             string atlas = AtlasTag(s);
-            return atlas != null ? key + "#" + atlas : key;
+            return atlas != null ? key + "#" + atlas : key + "@" + (s.texture!=null?s.texture.name:"");
         }
 
         /// <summary>Packed atlas textures are named "sactx-WxH-FORMAT-AtlasName-hash" (observed at runtime).</summary>
@@ -212,7 +212,8 @@ namespace CupheadOnline.Sync
             if (!keyById.TryGetValue(id, out key)) return null;
             string lookup = key;
             int hash = key.IndexOf('#');
-            if (hash >= 0) lookup = key.Substring(0, hash);
+            // Exact keys include the atlas (or loose texture) identity. Reuse a loaded sprite
+            // before starting an asynchronous atlas request, which can race a scene transition.
             if (index == null || (missedSinceIndex && Time.unscaledTime - lastIndexBuild > rebuildInterval))
             {
                 if (index != null) rebuildInterval = Mathf.Min(8f, rebuildInterval * 2f); // repeated misses: back off

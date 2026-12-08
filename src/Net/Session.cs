@@ -420,7 +420,7 @@ namespace CupheadOnline.Net
                     SecondConnected = true;
                     Reconnecting = false;
                     acceptedNonce = nonce;
-                    Status = rejoined ? RemoteName + " reconnected" : RemoteName + " joined — press any button on their side to spawn Mugman";
+                    Status = rejoined ? RemoteName + " reconnected" : RemoteName + " joined - joining the map automatically";
                     NetWriter welcome = new NetWriter(64);
                     welcome.Str(localName);
                     welcome.U8(2);
@@ -434,6 +434,9 @@ namespace CupheadOnline.Net
                     Plugin.Log.LogInfo("Client " + (rejoined ? "rejoined: " : "joined: ") + RemoteName + " from " + Connection.Transport.PeerDescription);
                     break;
                 }
+                case MsgType.ReadyRequest:
+                    if(SecondConnected && r.Remaining==1) CharacterSelection.SetReady(2,r.Bool());
+                    break;
                 case MsgType.CharacterRequest:
                     if(SecondConnected && r.Remaining==1) { if(!CharacterSelection.Choose(2,(sbyte)r.U8()))CharacterSelection.Broadcast(); }
                     break;
@@ -496,6 +499,9 @@ namespace CupheadOnline.Net
                     Plugin.Log.LogInfo("Player 3 " + (rejoined ? "rejoined: " : "joined: ") + ThirdName + " from " + ThirdConnection.Transport.PeerDescription);
                     break;
                 }
+                case MsgType.ReadyRequest:
+                    if(ThirdConnected && r.Remaining==1) CharacterSelection.SetReady(3,r.Bool());
+                    break;
                 case MsgType.CharacterRequest:
                     if(ThirdConnected && r.Remaining==1) { if(!CharacterSelection.Choose(3,(sbyte)r.U8()))CharacterSelection.Broadcast(); }
                     break;
@@ -518,6 +524,9 @@ namespace CupheadOnline.Net
         {
             switch (type)
             {
+                case MsgType.NativeMenu:
+                    if(State==LinkState.Connected) NativeMenus.Receive(r);
+                    break;
                 case MsgType.Characters:
                     if(State==LinkState.Connected) CharacterSelection.Receive(r);
                     break;

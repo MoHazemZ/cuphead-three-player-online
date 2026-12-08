@@ -29,6 +29,8 @@ namespace CupheadOnline.Net
         PrivatePause = 33,
         CharacterRequest = 34,
         Characters = 35,
+        ReadyRequest = 36,
+        NativeMenu = 37,
         MaterialProps = 32,  // host -> client (unreliable) material property values chunk
     }
 
@@ -36,7 +38,7 @@ namespace CupheadOnline.Net
     {
         public const byte Magic0 = 0xC0;
         public const byte Magic1 = 0x9E;
-        public const byte Version = 5;
+        public const byte Version = 6;
         public const int HeaderSize = 9; // magic(2) version(1) ack(2) sack(4)
         public const int DefaultPort = 27960;
 

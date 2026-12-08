@@ -18,7 +18,8 @@ namespace CupheadOnline.Sync
         public const uint Mat = 1 << 8;
         public const uint Size = 1 << 9;
         public const uint MaskBit = 1 << 10;
-        public const uint All = (1 << 11) - 1;
+        public const uint OwnerBit = 1 << 11;
+        public const uint All = (1 << 12) - 1;
 
         public const byte KindSprite = 0, KindMask = 1;
 
@@ -31,6 +32,8 @@ namespace CupheadOnline.Sync
         public int SortingLayer;
         public short SortingOrder;
         public byte Layer;
+        public byte Owner;
+        public Vector3 Anchor;
         public int Material;
         public float W, H;
         // SpriteMask
@@ -52,6 +55,8 @@ namespace CupheadOnline.Sync
             st.SortingLayer = r.sortingLayerID;
             st.SortingOrder = (short)Mathf.Clamp(r.sortingOrder, short.MinValue, short.MaxValue);
             st.Layer = (byte)r.gameObject.layer;
+            st.Owner = PlayerPresentation.Owner(r);
+            if(st.Owner!=0)st.Anchor=PlayerPresentation.Anchor(r,st.Owner);
             return st;
         }
 
@@ -94,6 +99,7 @@ namespace CupheadOnline.Sync
         public uint Diff(ref SpriteState o)
         {
             uint m = 0;
+            if(Owner!=o.Owner || (Anchor-o.Anchor).sqrMagnitude>.0001f)m|=OwnerBit;
             if (!Near(X, o.X, 0.01f) || !Near(Y, o.Y, 0.01f)) m |= PosXY;
             if (!Near(Z, o.Z, 0.01f)) m |= PosZ;
             if (!Near(Euler.x, o.Euler.x, 0.05f) || !Near(Euler.y, o.Euler.y, 0.05f) || !Near(Euler.z, o.Euler.z, 0.05f)) m |= Rot;
@@ -111,6 +117,7 @@ namespace CupheadOnline.Sync
         /// <summary>Copy the field groups named by mask from o (what was just sent).</summary>
         public void Merge(ref SpriteState o, uint mask)
         {
+            if ((mask & OwnerBit) != 0) {Owner=o.Owner;Anchor=o.Anchor;}
             if ((mask & PosXY) != 0) { X = o.X; Y = o.Y; }
             if ((mask & PosZ) != 0) Z = o.Z;
             if ((mask & Rot) != 0) Euler = o.Euler;
@@ -126,6 +133,7 @@ namespace CupheadOnline.Sync
 
         public void Write(NetWriter w, uint mask)
         {
+            if ((mask & OwnerBit) != 0) {w.U8(Owner);if(Owner!=0){w.F32(Anchor.x);w.F32(Anchor.y);w.F32(Anchor.z);}}
             if ((mask & PosXY) != 0) { w.F32(X); w.F32(Y); }
             if ((mask & PosZ) != 0) w.F32(Z);
             if ((mask & Rot) != 0)
@@ -156,6 +164,7 @@ namespace CupheadOnline.Sync
 
         public void Read(NetReader r, uint mask)
         {
+            if ((mask & OwnerBit) != 0) {Owner=r.U8();Anchor=Owner!=0?new Vector3(r.F32(),r.F32(),r.F32()):Vector3.zero;}
             if ((mask & PosXY) != 0) { X = r.F32(); Y = r.F32(); }
             if ((mask & PosZ) != 0) Z = r.F32();
             if ((mask & Rot) != 0)

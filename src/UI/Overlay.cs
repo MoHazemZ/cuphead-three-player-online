@@ -43,7 +43,8 @@ namespace CupheadOnline.UI
         /// <summary>Fallback for game builds the patch does not match: re-show the cursor after the game hid it.</summary>
         public static void UpdateCursor()
         {
-            if ((Visible || LocalSettings.ShowCursor) && !Cursor.visible) Cursor.visible = true;
+            if(LocalSettings.AimCursor) {Cursor.visible=false;Cursor.lockState=CursorLockMode.None;}
+            else if ((Visible || LocalSettings.ShowCursor) && !Cursor.visible) Cursor.visible = true;
         }
 
         public static void Draw()
@@ -223,8 +224,8 @@ namespace CupheadOnline.UI
                         hostAddresses.Draw();
                     }
                     GUILayout.Label(Session.ThirdMode ?
-                        "You are P1. P2 uses the first UDP port; P3 uses the next port.\nEach guest presses a button on the map or in a level to join." :
-                        "You play Cuphead (player 1). Your friend controls Mugman (player 2):\nthey press any button once you are on the map or in a level.");
+                        "You are P1. P2 uses the first UDP port; P3 uses the next port.\nGuests join the map automatically after connecting." :
+                        "You play Cuphead (player 1). Your friend controls Mugman (player 2):\nThey join the map automatically once connected.");
                 }
                 else
                 {

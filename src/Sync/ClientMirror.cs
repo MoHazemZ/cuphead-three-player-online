@@ -35,7 +35,7 @@ namespace CupheadOnline.Sync
         private static Transform cameraRoot;
         private static GameObject uiRoot;
 
-        public static readonly ClientAssetTable<Sprite> Sprites = new ClientAssetTable<Sprite>(AssetKeys.Sprite, AtlasSprite) { Usable = s => s.texture != null };
+        public static readonly ClientAssetTable<Sprite> Sprites = new ClientAssetTable<Sprite>(AssetKeys.SpriteWithAtlas, AtlasSprite) { Usable = s => s.texture != null };
 
         private static readonly Dictionary<string, float> atlasRequests = new Dictionary<string, float>();
         private static readonly Dictionary<string, float> atlasNextCheck = new Dictionary<string, float>();
@@ -62,6 +62,7 @@ namespace CupheadOnline.Sync
                 catch (Exception) { } // not cached yet
                 if (atlas == null)
                 {
+                    if(Loading || loadPending || SceneLoader.CurrentlyLoading)return null;
                     float last;
                     if (!atlasRequests.TryGetValue(tag, out last) || Time.unscaledTime - last > 5f)
                     {
@@ -210,7 +211,7 @@ namespace CupheadOnline.Sync
         private static void ClearMirror()
         {
             foreach (MirrorSprite s in sprites.Values) if (s.Go != null) UnityEngine.Object.Destroy(s.Go);
-            foreach (MirrorGraphic g in graphics.Values) if (g.Go != null) UnityEngine.Object.Destroy(g.Go);
+            foreach (MirrorGraphic g in graphics.Values) {if (g.Go != null) UnityEngine.Object.Destroy(g.Go);}
             foreach (MirrorCamera c in cameras.Values) if (c.Cam != null) UnityEngine.Object.Destroy(c.Cam.gameObject);
             foreach (Canvas c in canvases.Values) if (c != null) UnityEngine.Object.Destroy(c.gameObject);
             if (uiCamera != null) uiCamera.rect = new Rect(0f, 0f, 1f, 1f);
@@ -227,7 +228,7 @@ namespace CupheadOnline.Sync
         {
             RemoteInput.SampleAndSend(connection);
 
-            if (loadPending && !SceneLoader.CurrentlyLoading) StartLoad();
+            if (loadPending && !SceneLoader.CurrentlyLoading && AssetBundleLoader.loadCounter==0) StartLoad();
 
             if (Sprites.Version != spriteVersionSeen || Materials.Version != uiVersionSeen)
             {
@@ -240,7 +241,7 @@ namespace CupheadOnline.Sync
                 foreach (MirrorGraphic g in graphics.Values)
                 {
                     Image img = g.G as Image;
-                    if (img != null && img.sprite == null && g.St.Sprite != 0) img.sprite = Sprites.Get(g.St.Sprite);
+                    if (img != null && img.sprite == null && g.St.Sprite != 0) {img.sprite = Sprites.Get(g.St.Sprite);img.enabled=img.sprite!=null;}
                 }
             }
 
@@ -254,7 +255,7 @@ namespace CupheadOnline.Sync
                 foreach (MirrorGraphic g in graphics.Values)
                 {
                     Image img = g.G as Image;
-                    if (g.Shown && img != null && g.St.Sprite != 0 && Sprites.NeedsRetry(img.sprite)) img.sprite = Sprites.Get(g.St.Sprite);
+                    if (g.Shown && img != null && g.St.Sprite != 0 && Sprites.NeedsRetry(img.sprite)) {img.sprite = Sprites.Get(g.St.Sprite);img.enabled=img.sprite!=null;}
                 }
             }
 
@@ -410,7 +411,7 @@ namespace CupheadOnline.Sync
             }
             Loading = true;
             loadPending = true;
-            if (!SceneLoader.CurrentlyLoading) StartLoad();
+            if (!SceneLoader.CurrentlyLoading && AssetBundleLoader.loadCounter==0) StartLoad();
         }
 
         private static void StartLoad()
@@ -572,6 +573,7 @@ namespace CupheadOnline.Sync
                 ApplyMask(s, mask);
                 return;
             }
+            PlayerPresentation.Guest(s.Sr,st.Owner,st.Anchor);
             if ((mask & SpriteState.ColorBit) != 0) s.Sr.color = st.Color;
             if ((mask & SpriteState.Flags) != 0)
             {
@@ -820,16 +822,19 @@ namespace CupheadOnline.Sync
                 {
                     case UiState.KindText:
                         Text text = g.Go.AddComponent<Text>();
-                        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                        text.horizontalOverflow = HorizontalWrapMode.Overflow;
                         text.verticalOverflow = VerticalWrapMode.Overflow;
                         text.raycastTarget = false;
                         g.G = text;
                         break;
                     case UiState.KindTmp:
-                        TMPro.TextMeshProUGUI tmp = g.Go.AddComponent<TMPro.TextMeshProUGUI>();
-                        tmp.raycastTarget = false;
-                        tmp.enableWordWrapping = false; // the host sends its line breaks in the text
-                        g.G = tmp;
+                        // Rebuild the host's text with its matching shipped TrueType face. This avoids
+                        // SDF atlas/preset mismatches in the frozen client and preserves the game's typefaces.
+                        Text mapped = g.Go.AddComponent<Text>();
+                        mapped.raycastTarget=false;
+                        mapped.horizontalOverflow=HorizontalWrapMode.Overflow;
+                        mapped.verticalOverflow=VerticalWrapMode.Overflow;
+                        g.G=mapped;
                         break;
                     default:
                         Image img = g.Go.AddComponent<Image>();
@@ -859,24 +864,14 @@ namespace CupheadOnline.Sync
                     m = null;
                     color = new Color(Mathf.Clamp01(color.r * 2f), Mathf.Clamp01(color.g * 2f), Mathf.Clamp01(color.b * 2f), color.a);
                 }
-                TMPro.TextMeshProUGUI tmp = g.G as TMPro.TextMeshProUGUI;
-                if (tmp != null)
-                {
-                    // Without the host's preset (or with an unresolved one lacking the font atlas) use the font's own.
-                    if (m == null || m.mainTexture == null) m = tmp.font != null ? tmp.font.material : null;
-                    if (m != null) tmp.fontSharedMaterial = m;
-                    tmp.color = color; // TMP_Text.color hides Graphic.color
-                }
-                else
-                {
-                    g.G.material = m;
-                    g.G.color = color;
-                }
+                g.G.material=st.Kind==UiState.KindTmp?null:m;
+                g.G.color=color;
             }
             Image image = g.G as Image;
             if (image != null)
             {
                 if ((mask & UiState.SpriteId) != 0) image.sprite = Sprites.Get(st.Sprite);
+                image.enabled=st.Sprite==0 || image.sprite!=null;
                 if ((mask & UiState.Fill) != 0)
                 {
                     image.type = (Image.Type)st.ImageType;
@@ -893,36 +888,64 @@ namespace CupheadOnline.Sync
             if ((mask & (UiState.RectBit | UiState.ClipBit)) != 0) LayoutGraphic(g, Letterbox.Pixels());
         }
 
+        internal static Camera ProjectionCamera(Renderer renderer)
+        {
+            Camera result=null;
+            foreach(var entry in cameras.Values) {
+                Camera camera=entry.Cam;
+                if(camera==null || !camera.enabled || !entry.CupheadLetterbox ||
+                    (camera.cullingMask & (1<<renderer.gameObject.layer))==0)continue;
+                Vector3 viewport=camera.WorldToViewportPoint(renderer.bounds.center);
+                if(viewport.z<camera.nearClipPlane || viewport.z>camera.farClipPlane)continue;
+                if(result==null || camera.depth>result.depth)result=camera;
+            }
+            return result;
+        }
+        internal static Font FontForSdf(string key)
+        {
+            Font best=null;int length=0;
+            foreach(FontLoader.FontType type in Enum.GetValues(typeof(FontLoader.FontType))) {
+                if(type==FontLoader.FontType.None)continue;
+                try {
+                    string family=FontLoader.GetFilename(type);
+                    if(key.StartsWith(family,StringComparison.Ordinal) && family.Length>length) {
+                        best=FontLoader.GetFont(type);length=family.Length;
+                    }
+                } catch(KeyNotFoundException) { }
+            }
+            return best!=null?best:Resources.GetBuiltinResource<Font>("Arial.ttf");
+        }
+        private static Font TmpTrueType(int id)
+        {
+            string key=TmpFonts.KeyOf(id);
+            int bar=key.IndexOf('|');if(bar>=0)key=key.Substring(bar+1);
+            return FontForSdf(key);
+        }
         private static void ApplyText(MirrorGraphic g)
         {
-            UiState st = g.St;
-            Rect box = Letterbox.Pixels();
-            Text text = g.G as Text;
-            if (text != null)
-            {
-                Font f = Fonts.Get(st.Font);
-                if (f != null) text.font = f;
-                else if (text.font == null) text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                text.text = st.Text;
-                text.fontSize = Mathf.Max(1, Mathf.RoundToInt(st.FontSize * box.height));
-                text.alignment = (TextAnchor)st.Alignment;
-                text.fontStyle = (FontStyle)st.FontStyle;
-                text.lineSpacing = st.LineSpacing;
-                text.supportRichText = st.RichText;
-                return;
-            }
-            TMPro.TextMeshProUGUI tmp = g.G as TMPro.TextMeshProUGUI;
-            if (tmp != null)
-            {
-                TMPro.TMP_FontAsset f = TmpFonts.Get(st.Font);
-                if (f != null) tmp.font = f;
-                tmp.text = st.Text;
-                tmp.fontSize = st.FontSize * box.height;
-                int[] aligns = HostSync.TmpAlignments;
-                if (st.Alignment < aligns.Length) tmp.alignment = (TMPro.TextAlignmentOptions)aligns[st.Alignment];
-                tmp.fontStyle = (TMPro.FontStyles)st.FontStyle;
-                tmp.lineSpacing = st.LineSpacing;
-                tmp.richText = st.RichText;
+            UiState st=g.St;
+            Text text=g.G as Text;if(text==null)return;
+            bool mapped=st.Kind==UiState.KindTmp;
+            Font font=mapped?TmpTrueType(st.Font):Fonts.Get(st.Font);
+            if(font!=null)text.font=font;
+            else if(text.font==null)text.font=Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.text=(st.Text??"").Replace("\\n","\n");
+            text.fontSize=Mathf.Max(1,Mathf.RoundToInt(st.FontSize*Letterbox.Pixels().height));
+            text.supportRichText=st.RichText;
+            if(mapped) {
+                int alignment=st.Alignment<HostSync.TmpAlignments.Length?HostSync.TmpAlignments[st.Alignment]:5;
+                int row=alignment/4,col=alignment%4;
+                int vertical=row==0?0:row==2?2:1;
+                text.alignment=(TextAnchor)(vertical*3+Mathf.Min(col,2));
+                text.fontStyle=(FontStyle)((st.FontStyle&1)!=0?((st.FontStyle&2)!=0?3:1):((st.FontStyle&2)!=0?2:0));
+                text.lineSpacing=1f; // TMP sends an additive offset; Text uses a line-height multiplier.
+                text.material=null;
+                if((st.FontStyle&16)!=0)text.text=text.text.ToUpperInvariant();
+                if((st.FontStyle&8)!=0)text.text=text.text.ToLowerInvariant();
+            } else {
+                text.alignment=(TextAnchor)st.Alignment;
+                text.fontStyle=(FontStyle)st.FontStyle;
+                text.lineSpacing=st.LineSpacing;
             }
         }
 

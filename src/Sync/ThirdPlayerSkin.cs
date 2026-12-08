@@ -39,6 +39,7 @@ namespace CupheadOnline.Sync
 
         internal static void Track(Component root, PlayerId slot, bool results = false)
         {
+            if(!results)PlayerPresentation.Track(root,slot);
             if (root != null && ((int)slot >= 0 && (int)slot < 3))
                 owners.Add(new Owner { root = root, slot = slot, results = results });
         }

@@ -23,9 +23,11 @@ namespace CupheadOnline.UI
         }
         private static readonly List<Binding> bindings = new List<Binding>();
         private static readonly VirtualPad keyboard = new VirtualPad(), blocked = new VirtualPad();
-        private static Binding controls, display, pause;
-        private static Binding debugPanel, zoomOut, zoomIn, zoomReset;
+        private static Binding controls, display, pause, unequip;
+        private static Binding zoomOut, zoomIn, zoomReset;
         private static ConfigEntry<bool> custom, mouseAim, showCursor;
+        internal static ConfigEntry<float> TeammateOpacity;
+        internal static ConfigEntry<bool> LocalArrow;
         private static ConfigEntry<string> graphics;
         private static Page page;
         private static ConfigEntry<KeyCode> capture;
@@ -37,6 +39,7 @@ namespace CupheadOnline.UI
         private static bool fullscreen, vsync;
         internal static bool Capturing { get { return capture != null || captureFrame == Time.frameCount; } }
         internal static bool Open { get { return page != Page.Closed; } }
+        internal static bool AimCursor { get { return !Open && !Overlay.Visible && mouseAim!=null && mouseAim.Value && showCursor.Value && !NativeMenus.BackContext && CupheadLevelCamera.Current!=null && Application.isFocused; } }
         internal static bool ShowCursor { get { return Open || (showCursor != null && showCursor.Value && mouseAim.Value); } }
         private static bool Blocked { get { return Open || mask != 0 || Overlay.Visible || !Application.isFocused || suppressUntilRelease; } }
 
@@ -52,19 +55,22 @@ namespace CupheadOnline.UI
             var config = Plugin.Instance.Config;
             custom = config.Bind("Local controls", "Use custom keyboard", false, "Use the F10 bindings for the local seat.");
             mouseAim = config.Bind("Local controls", "Aim at cursor", false, "Point ground weapons and plane peashots at the cursor.");
+            TeammateOpacity=config.Bind("Local display","Teammate opacity",.4f,"Other characters opacity on this computer, from 0 to 1.");
+            LocalArrow=config.Bind("Local display","Arrow below my character",true,"Mark the character controlled on this computer.");
             showCursor = config.Bind("Local controls", "Show aim cursor", true, "Show the cursor when aiming.");
             Bind("Move left", -1, KeyCode.A, KeyCode.LeftArrow); Bind("Move right", -2, KeyCode.D, KeyCode.RightArrow);
             Bind("Move up", -3, KeyCode.W, KeyCode.UpArrow); Bind("Move down", -4, KeyCode.S, KeyCode.DownArrow);
             Bind("Jump or parry", 2, KeyCode.Space, KeyCode.Z); Bind("Shoot", 3, KeyCode.Mouse0, KeyCode.X);
             Bind("EX or super", 4, KeyCode.Mouse1, KeyCode.V); Bind("Switch weapon", 5, KeyCode.Tab, KeyCode.Mouse2);
             Bind("Lock aim", 6, KeyCode.LeftControl); Bind("Dash or shrink plane", 7, KeyCode.LeftShift);
+            unequip=Bind("Unequip item",-11,KeyCode.LeftShift);
             pause = Bind("Pause", 8, KeyCode.Escape); Bind("Next page", 11, KeyCode.E); Bind("Previous page", 12, KeyCode.Q);
             Bind("Confirm", 13, KeyCode.Return, KeyCode.Z); Bind("Back", 14, KeyCode.Escape, KeyCode.X);
             Bind("Equip menu", 15, KeyCode.Backspace); Bind("Menu up", 16, KeyCode.UpArrow, KeyCode.W);
             Bind("Menu left", 18, KeyCode.LeftArrow, KeyCode.A); Bind("Menu down", 19, KeyCode.DownArrow, KeyCode.S);
             Bind("Menu right", 20, KeyCode.RightArrow, KeyCode.D); Bind("Swap", 26, KeyCode.C);
             controls = Bind("Controls menu", -5, KeyCode.F10); display = Bind("Display menu", -6, KeyCode.F11);
-            debugPanel=Bind("Multiplayer debug panel",-7,KeyCode.F5);
+
             zoomOut=Bind("Camera zoom out",-8,KeyCode.F6); zoomIn=Bind("Camera zoom in",-9,KeyCode.F7);
             zoomReset=Bind("Reset camera zoom",-10,KeyCode.Home);
             graphics = config.Bind("Local display", "Mode", "", "Local width,height,fullscreen,vsync.");
@@ -79,6 +85,8 @@ namespace CupheadOnline.UI
             pad.MouseAim = false;
             if (!mouseAim.Value || Blocked || Screen.width < 1 || Screen.height < 1) return;
             Rect area = Letterbox.Pixels();
+            if(Session.Role!=Role.Client && CupheadLevelCamera.Current!=null && CupheadLevelCamera.Current.camera!=null)
+                area=CupheadLevelCamera.Current.camera.pixelRect;
             Vector2 point = Input.mousePosition;
             if (!area.Contains(point)) return;
             pad.MouseViewport = new Vector2((point.x-area.x)/area.width,(point.y-area.y)/area.height);
@@ -96,6 +104,11 @@ namespace CupheadOnline.UI
                 if (b.Held) pad.Held |= 1u << b.action;
                 if (b.Down) pad.Presses[b.action]++;
             }
+            // Shift is native Equip/Unequip in cards, and Dash in levels.
+            if(NativeMenus.Equipment) {
+                if(unequip.Held)pad.Held|=1u<<15;
+                if(unequip.Down)pad.Presses[15]++;
+            }
             pad.Axes[0] = (bindings[1].Held?1:0) - (bindings[0].Held?1:0);
             pad.Axes[1] = (bindings[2].Held?1:0) - (bindings[3].Held?1:0);
             pad.Axes[2] = Bit(pad,20)-Bit(pad,18); pad.Axes[3] = Bit(pad,16)-Bit(pad,19);
@@ -107,7 +120,7 @@ namespace CupheadOnline.UI
             if (Blocked || Capturing || controls.Down || display.Down || Input.GetKeyDown(Plugin.MenuKey.Value)) return false;
             switch (original)
             {
-                case KeyCode.F5: return debugPanel.Down;
+                case KeyCode.F5: return false;
                 case KeyCode.F8: return zoomOut.Down;
                 case KeyCode.F9: return zoomIn.Down;
                 case KeyCode.F10: return zoomReset.Down;
@@ -156,7 +169,7 @@ namespace CupheadOnline.UI
         internal static void OpenDisplay() { SetPage(Page.Display); }
         internal static void EndSession()
         {
-            mask = 0; page = Page.Closed; capture = null; Freeze(false);
+            mask = 0; page = Page.Closed; capture = null; Freeze(false); NativeMenus.Reset();
         }
         private static void SetPage(Page next)
         {
@@ -181,7 +194,12 @@ namespace CupheadOnline.UI
             if (Capturing || !Application.isFocused) return;
             if (controls.Down) { SetPage(page == Page.Controls ? Page.Closed : Page.Controls); return; }
             if (display.Down) { SetPage(page == Page.Display ? Page.Closed : Page.Display); return; }
-            if (!Open && (Session.Role == Role.None || Overlay.Visible)) return;
+            if(!Blocked && Session.Role!=Role.Client) {
+                if(zoomOut.Down)Cuphead8Mod.ChangeCameraScale(.1f);
+                if(zoomIn.Down)Cuphead8Mod.ChangeCameraScale(-.1f);
+                if(zoomReset.Down)Cuphead8Mod.ResetCameraScale();
+            }
+            if (!Open && (Session.Role == Role.None || Overlay.Visible || NativeMenus.BackContext || SceneLoader.CurrentlyLoading || ClientMirror.Loading)) return;
             bool pressed = pause.Down;
             if (!custom.Value && Rewired.ReInput.isReady)
             {
@@ -250,6 +268,9 @@ namespace CupheadOnline.UI
                 else if (page==Page.Display)
                 {
                     GUILayout.BeginHorizontal(); GUILayout.Label("Resolution"); width=GUILayout.TextField(width,5); GUILayout.Label("×"); height=GUILayout.TextField(height,5); GUILayout.EndHorizontal();
+                    GUILayout.Label("Teammate opacity: "+Mathf.RoundToInt(TeammateOpacity.Value*100)+"%");
+                    TeammateOpacity.Value=GUILayout.HorizontalSlider(TeammateOpacity.Value,0f,1f);
+                    LocalArrow.Value=GUILayout.Toggle(LocalArrow.Value,"Arrow below my character");
                     fullscreen=GUILayout.Toggle(fullscreen,"Fullscreen"); vsync=GUILayout.Toggle(vsync,"VSync");
                     if (GUILayout.Button("Apply display settings"))
                     {

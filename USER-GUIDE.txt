@@ -1,8 +1,18 @@
-Cuphead 3P 0.7.3 • Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.7.4 • Windows GOG 1.3.4 + The Delicious Last Course
 
-FIXES IN 0.7.3
+FIXES IN 0.7.4
 
-Reconnecting keeps your character when it is available. The F8 character choice updates P1's save-screen portrait. Character changes and releases wait until scene loading finishes. The host discards malformed input before changing control state, and old packets cannot postpone releasing stale controls. The Release button is disabled until a guest is connected.
+Three playable seats only. The inherited eight-player debug panel, difficulty entry, extra keyboard-player option and unused map coin counters are removed. Three-player support and GOG DLC initialization are retained.
+
+Guests connecting while the host is on the map join automatically, including P3 when P2 is absent. Esc stays Back in the shop, equipment and map dialogs instead of opening the private pause menu. With custom bindings enabled, Shift is an equipment-only Unequip shortcut; rebind it under Unequip item in F10. Dash still uses Shift during gameplay.
+
+Each computer fades the other players to 40% while keeping its own character at its native opacity, including invulnerability flashes. A yellow arrow and your player number appear below your character. F11 lets you change teammate opacity and turn the arrow off. These are visual settings only.
+
+Mouse aiming uses the actual gameplay camera viewport and moves the ground muzzle along the aiming ray. Peashot also corrects its per-shot vertical offset before aiming. A small rose-pink crosshair replaces the OS cursor while cursor aiming is active in a level. Friendly character and firing-hitbox collisions are filtered for player projectiles; normal walls and enemies still stop shots.
+
+Guest text uses the game's matching TrueType fonts to avoid broken SDF atlas rendering. World-space text, including tutorial instructions, is also mirrored. Shop names and descriptions use the matching TrueType faces on the host too. Sprite lookup includes atlas/texture identity, canvas draw order is preserved, and unresolved icons no longer turn into white blocks. Scene transitions wait for pending asset loads before unloading their bundles.
+
+F8 shows each player's character and Ready state. Pick a free character, then press I'm Ready. Changing or releasing a character clears that player's Ready state. Everyone connected must be Ready before entering a level from the map. Picks and Ready states stay through deaths, retries and DLC transitions. Reconnecting within the reconnection window retains the previous pick when nobody else has claimed it; if taken, the guest receives a free character and must Ready again.
 
 INSTALL OR UPDATE
 
@@ -16,9 +26,9 @@ PICK YOUR CHARACTER
 
 Choose a save, then press Left or Right in the orange PLEASE SELECT PLAYER row. Cycle through Cuphead, Mugman and the custom rose-haired character. Confirm when your portrait appears. You can also click P1 · Custom in the side panel. P1's choice is saved per slot and works solo or while hosting.
 
-In an online game, open F8 to choose Cuphead, Mugman or Rose for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character before the host can enter a level. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
+In an online game, open F8 to choose Cuphead, Mugman or Rose for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character and must press I'm Ready before the host can enter a level from the map. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
 
-The rose character uses 1,273 custom drawings across 115 action sheets. This release revises 353 drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. P3 uses the rose palette by default. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The separate sprite-sheet download is for viewing or editing.
+The rose character uses 1,273 custom drawings across 115 action sheets. The installed art pack contains 353 revised drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. P3 uses the rose palette by default. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The separate sprite-sheet download is for viewing or editing.
 
 HOST AND JOIN
 
@@ -30,7 +40,7 @@ F8 opens or closes the online panel. The side-panel buttons on the save screen a
 • On the same Wi-Fi or a shared gaming VPN, copy the address for that network. Over the internet, use Show public IP for internet play, then Copy IP. This button looks up the host's public IPv4 through ipify. Public IP lookup can be retried.
 • Guests open F8, click Paste IP, check the address and choose their slot. Typing an IPv4 address or hostname also works. Both guests paste the SAME address. P3 adds one to the port automatically.
 • The default base UDP port is 27960. For direct internet play, forward UDP 27960 to the host PC for P2, and UDP 27961 for P3. Allow Cuphead through the host's firewall. If you set a different base port, forward that port and the next one. A shared gaming VPN is another option when the router cannot accept inbound connections.
-• The host picks the save and enters the map or a level. Guests can use their own keyboard or controller. Press a gameplay button after joining if your character has not appeared yet.
+• The host picks the save and enters the map or a level. Guests can use their own keyboard or controller. Guests join the map automatically once its normal loading transition is complete.
 • The host's game runs the action and saves progress. The F8 panel shows connection status, latency and traffic. Use Stop hosting or Disconnect to leave. The mod attempts reconnection for up to 60 seconds after a dropped link.
 
 MOUSE AIM AND INPUTS
@@ -53,12 +63,12 @@ Default custom bindings
   Confirm                          Enter or Z
   Back                             Esc or X
   Equip menu                       Backspace
+  Unequip item (equipment only)    Left Shift
   Menu directions                  Arrow keys or W A S D
   Swap                             C
   Online panel                     F8
   Controls                         F10
   Display                          F11
-  Multiplayer debug panel          F5
   Zoom out / zoom in               F6 / F7
   Reset camera zoom                Home
 
@@ -70,12 +80,11 @@ In an online game, press your Pause binding or your controller's pause button. F
 
 Press F11 or click My display in F8. Enter a width and height, choose fullscreen or windowed mode, toggle VSync, and select Apply display settings. In solo play, the normal game pause menu is also available.
 
-MULTIPLAYER GAME OPTIONS
+CAMERA AND THREE-PLAYER MODE
 
 • On the host, F6 and F7 change the game camera zoom on the map and in Run & Gun levels. Home restores normal zoom. F8 and F10 open their menus without changing camera size. You can rebind the camera keys in F10.
-• Press F5 for the bundled multiplayer debug panel. It shows alive players, difficulty, enemy health multiplier, input status and camera zoom. Its buttons change camera zoom or starting health (1–9). Apply Now applies the health setting. Reset Achievements clears the bundled mod's achievement progress.
-• The game's Options menu includes multiplayer difficulty outside a level. The bundled patch offers Easy, Normal, Hard and Extreme. The host's gameplay settings affect the shared game.
-• The bundled patch also includes mod achievements, points, optional achievement sounds and popups, and player colors and patterns. Look for Mod Achievements in the game's level pause menu in solo play. The game's native controller mapper includes Player Color. Some colors require achievement points.
+• The eight-player debug panel and its extra difficulty/keyboard-player entries are disabled. The native multiplayer implementation remains bundled for the third player.
+• In F11, teammate opacity and your local-player arrow affect only your screen. Your friend has separate settings.
 
 SAVES, SETTINGS AND CONNECTION TROUBLE
 

@@ -15,7 +15,19 @@ namespace CupheadOnline.Sync
         private static readonly string[] names = { "Cuphead", "Mugman", "Rose" };
         public static bool InLevel { get { return SceneManager.GetActiveScene().name.StartsWith("scene_level_",StringComparison.Ordinal); } }
         public static bool CanChoose { get { return !InLevel && !SceneLoader.CurrentlyLoading && SceneManager.GetActiveScene().name!="scene_load_helper"; } }
-        private static int activeMask=1;
+        private static int activeMask=1, ready_mask;
+        public static bool Ready(int seat) { return (ready_mask & (1 << (seat-1))) != 0; }
+        public static bool SetReady(int seat, bool value)
+        {
+            if(Session.Role!=Role.Host || seat<1 || seat>3 || !Active(seat) || !CanChoose || Choice(seat)<0)return false;
+            if(value)ready_mask |= 1<<(seat-1); else ready_mask &= ~(1<<(seat-1));
+            Broadcast();return true;
+        }
+        public static bool AllReady()
+        {
+            for(int s=1;s<=3;s++)if(Active(s) && (Choice(s)<0 || !Ready(s)))return false;
+            return true;
+        }
         private static bool Active(int seat) { return Session.Role==Role.Client ? (activeMask & (1<<(seat-1)))!=0 : seat==1 || seat==2 && Session.SecondConnected || seat==3 && Session.ThirdConnected; }
         public static int Choice(int seat) { return choices[seat-1]; }
         public static bool Custom(PlayerId id)
@@ -24,6 +36,7 @@ namespace CupheadOnline.Sync
         }
         public static void ResetHost()
         {
+            ready_mask=0;
             choices[0]=CustomP1Selector.Selected?2:PlayerManager.player1IsMugman?1:0;
             choices[1]=(choices[0]+1)%3;choices[2]=(choices[0]+2)%3;
         }
@@ -34,6 +47,7 @@ namespace CupheadOnline.Sync
                 for(int s=1;s<=3;s++)if(s!=seat && Active(s) && Choice(s)==Choice(seat))available=false;
                 if(available){Broadcast();return;}
             }
+            ready_mask &= ~(1<<(seat-1));
             for(int c=0;c<3;c++) {
                 bool free=true;
                 for(int s=1;s<=3;s++) if(s!=seat && Active(s) && Choice(s)==c)free=false;
@@ -45,10 +59,14 @@ namespace CupheadOnline.Sync
         {
             if(Session.Role!=Role.Host || seat<1 || seat>3 || character< -1 || character>2 || !Active(seat) || !CanChoose)return false;
             if(character>=0)for(int s=1;s<=3;s++)if(s!=seat && Active(s) && Choice(s)==character)return false;
+            if(choices[seat-1]!=character)ready_mask &= ~(1<<(seat-1));
             choices[seat-1]=character;
             if(seat==1 && character>=0)CustomP1Selector.SetOnlineChoice(character);
             MapPlayerController map=null;
-            if(Map.Current!=null && Map.Current.players!=null && seat<=Map.Current.players.Length)map=Map.Current.players[seat-1];
+            if(Map.Current!=null) {
+                if(seat<=2 && Map.Current.players!=null && seat<=Map.Current.players.Length)map=Map.Current.players[seat-1];
+                if(seat==3 && Map.Current.altplayers!=null && Map.Current.altplayers.Length>0)map=Map.Current.altplayers[0];
+            }
             if(map!=null && map.animationController!=null)map.animationController.Init(MapPlayerPose.Default);
             Broadcast();return true;
         }
@@ -57,20 +75,23 @@ namespace CupheadOnline.Sync
             if(Session.Role!=Role.Host)return;
             var w=new NetWriter();for(int i=0;i<3;i++)w.U8((byte)choices[i]);
             w.U8((byte)(1|(Session.SecondConnected?2:0)|(Session.ThirdConnected?4:0)));
+            w.U8((byte)ready_mask);
             if(Session.SecondConnected)Session.Connection.SendReliable(MsgType.Characters,w);
             if(Session.ThirdConnected)Session.ThirdConnection.SendReliable(MsgType.Characters,w);
         }
         public static void Receive(NetReader r)
         {
-            if(r.Remaining!=4)return;
-            int a=(sbyte)r.U8(),b=(sbyte)r.U8(),c=(sbyte)r.U8(),mask=r.U8();
+            if(r.Remaining!=5)return;
+            int a=(sbyte)r.U8(),b=(sbyte)r.U8(),c=(sbyte)r.U8(),mask=r.U8(),ready=r.U8();
             if(a< -1||b< -1||c< -1||a>2||b>2||c>2)return;
-            choices[0]=a;choices[1]=b;choices[2]=c;activeMask=mask;
+            choices[0]=a;choices[1]=b;choices[2]=c;activeMask=mask & 7;ready_mask=ready & 7;
         }
         public static void Draw()
         {
             if(Session.Role==Role.None)return;
-            GUILayout.Label("CHARACTERS");
+            GUILayout.Label("CHARACTERS - choose, then Ready");
+            for(int s=1;s<=3;s++) GUILayout.Label("P"+s+"  "+(Choice(s)<0?"Choose a character":names[Choice(s)])+
+                (Active(s)?(Ready(s)?"  - READY":"  - NOT READY"):"  - disconnected"));
             int seat=Session.Role==Role.Host?1:Session.ClientSlot;
             GUILayout.BeginHorizontal();
             for(int c=0;c<3;c++) {
@@ -90,9 +111,14 @@ namespace CupheadOnline.Sync
                 if(Session.Role==Role.Host)Choose(seat,-1);
                 else {var w=new NetWriter();w.U8(255);Session.Connection.SendReliable(MsgType.CharacterRequest,w);}
             }
+            GUI.enabled=previous && CanChoose && Choice(seat)>=0 && (Session.Role==Role.Host || Session.State==LinkState.Connected);
+            if(GUILayout.Button(Ready(seat)?"Ready - click to unready":"I'm Ready")) {
+                if(Session.Role==Role.Host)SetReady(seat,!Ready(seat));
+                else {var w=new NetWriter();w.Bool(!Ready(seat));Session.Connection.SendReliable(MsgType.ReadyRequest,w);}
+            }
             GUI.enabled=previous;
             if(!CanChoose)GUILayout.Label("Choose characters on the map or before entering the game.");
-            else if(!AllSelected())GUILayout.Label("Everyone needs a character before entering a level.");
+            else if(!AllReady())GUILayout.Label("Everyone must pick a character and press Ready before the next level.");
         }
         private static bool AllSelected()
         {
@@ -109,7 +135,7 @@ namespace CupheadOnline.Sync
             }
             private static bool Prefix()
             {
-                if(Session.Role!=Role.Host||AllSelected())return true;
+                if(Session.Role!=Role.Host||InLevel||AllReady())return true;
                 UI.Overlay.Visible=true;return false;
             }
         }

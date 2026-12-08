@@ -1,0 +1,165 @@
+// C# 7.3; Cuphead GOG 1.3.4 x64; BepInEx 5 / Unity 2017.4.9.
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using CupheadOnline.Net;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace CupheadOnline.Sync
+{
+    internal static class NativeMenus
+    {
+        private static byte remote_context;
+        private static readonly Dictionary<TMPro.TextMeshProUGUI,Text> shop_texts=new Dictionary<TMPro.TextMeshProUGUI,Text>();
+        private sealed class ShopLabel {public Text text;public UiState state;public int frame;}
+        private static readonly Dictionary<int,ShopLabel> shop_labels=new Dictionary<int,ShopLabel>();
+        internal static void RecordShopText(Graphic graphic,UiState state)
+        {
+            Text text=graphic as Text;if(text==null || ShopScene.Current==null)return;
+            bool owned=false;foreach(var candidate in shop_texts.Values)if(candidate==text){owned=true;break;}
+            if(!owned)return;
+            shop_labels[text.GetInstanceID()]=new ShopLabel {text=text,state=state,frame=Time.frameCount};
+        }
+        private static void ReadableShop(ShopScenePlayer player)
+        {
+            foreach(string field in new[]{"displayNameText","subText","descriptionText"}) {
+                var source=(TMPro.TextMeshProUGUI)AccessTools.Field(typeof(ShopScenePlayer),field).GetValue(player);
+                if(source==null || source.font==null)continue;
+                Text text;
+                if(!shop_texts.TryGetValue(source,out text) || text==null) {
+                    var go=new GameObject("Readable "+field,typeof(RectTransform));
+                    go.layer=source.gameObject.layer;
+                    var rect=(RectTransform)go.transform;rect.SetParent(source.transform,false);
+                    rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;
+                    rect.offsetMin=rect.offsetMax=Vector2.zero;
+                    text=go.AddComponent<Text>();text.raycastTarget=false;
+                    text.horizontalOverflow=HorizontalWrapMode.Overflow;text.verticalOverflow=VerticalWrapMode.Overflow;
+                    shop_texts[source]=text;
+                }
+                source.enabled=false;
+                text.font=ClientMirror.FontForSdf(source.font.name);
+                text.fontSize=Mathf.Max(1,Mathf.RoundToInt(source.fontSize));
+                text.text=source.text.Replace("\\n","\n");
+                text.supportRichText=source.richText;
+                int align=(int)source.alignment,row=align/4,col=align%4;
+                text.alignment=(TextAnchor)((row==0?0:row==2?2:1)*3+Mathf.Min(col,2));
+                Color color=source.color;
+                if(source.fontSharedMaterial!=null && source.fontSharedMaterial.HasProperty("_FaceColor"))color*=source.fontSharedMaterial.GetColor("_FaceColor");
+                text.color=color;text.lineSpacing=1f;
+            }
+        }
+        private static string last_payload, item_title="", item_description="";
+        private static float last_sent;
+        internal static bool Equipment { get { return Session.Role==Role.Client ? remote_context==2 :
+            AbstractEquipUI.Current!=null && AbstractEquipUI.Current.state!=AbstractPauseGUI.State.Unpaused; } }
+        internal static bool BackContext
+        {
+            get {
+                if(Session.Role==Role.Client)return remote_context!=0 || SceneManager.GetActiveScene().name.StartsWith("scene_shop");
+                if(ShopScene.Current!=null || Equipment)return true;
+                // Map dialogs/start cards own their Back action, including the transition frame.
+                if(Map.Current!=null && Map.Current.CurrentState!=Map.State.Ready)return true;
+                return false;
+            }
+        }
+        internal static void Send(Connection connection)
+        {
+            byte context=(byte)(Equipment?2:BackContext?1:0);
+            string title="", description="";
+            ShopScene shop=ShopScene.Current;
+            if(shop!=null) {
+                int seat=(int)AccessTools.Field(typeof(ShopScene),"activeShopper").GetValue(shop);
+                var players=(ShopScenePlayer[])AccessTools.Field(typeof(ShopScene),"eightPlayers").GetValue(shop);
+                if(seat>=0 && seat<3 && players!=null && players[seat]!=null && players[seat].items!=null && players[seat].items.Count>0) {
+                    ReadableShop(players[seat]);
+                    var item=(ShopSceneItem)AccessTools.PropertyGetter(typeof(ShopScenePlayer),"CurrentItem").Invoke(players[seat],null);
+                    if(item!=null){title=item.DisplayName+" - "+item.Subtext;description=item.Description.Replace("\\n","\n");}
+                }
+            }
+            if(shop==null && shop_texts.Count>0){shop_texts.Clear();shop_labels.Clear();}
+            item_title=title;item_description=description;
+            string payload=context+"|"+title+"|"+description;
+            if(payload==last_payload && Time.unscaledTime-last_sent<1f)return;
+            last_payload=payload;last_sent=Time.unscaledTime;
+            var w=new NetWriter();w.U8(context);w.Str(title);w.Str(description);
+            connection.SendReliable(MsgType.NativeMenu,w);
+        }
+        internal static void Receive(NetReader r)
+        {
+            byte context=r.U8();string title=r.Str(),description=r.Str();
+            if(r.Remaining!=0 || context>2)return;
+            remote_context=context;item_title=title;item_description=description;
+        }
+        internal static void Reset() {remote_context=0;last_payload=null;item_title=item_description="";}
+        internal static void Draw()
+        {
+            if(Session.Role!=Role.Host || item_title.Length==0 ||
+                !SceneManager.GetActiveScene().name.StartsWith("scene_shop") || UI.LocalSettings.Open || UI.Overlay.Visible)return;
+            // Draw P1's shop lettering using the same screen-space rectangles sent to guests.
+            // This bypasses the inherited shop canvas's alpha-mask occlusion without touching input.
+            Rect box=Letterbox.Pixels();int drawn=0;
+            foreach(var label in shop_labels.Values) {
+                if(label.text==null || !label.text.gameObject.activeInHierarchy || Time.frameCount-label.frame>2)continue;
+                UiState state=label.state;
+                var label_style=new GUIStyle(GUI.skin.label) {font=label.text.font,
+                    fontSize=Mathf.Max(1,Mathf.RoundToInt(state.FontSize*box.height)),
+                    alignment=(TextAnchor)state.Alignment,wordWrap=false,richText=state.RichText};
+                label_style.normal.textColor=state.Color;
+                GUI.Label(new Rect(box.x+state.CX*box.width-state.W*box.width/2,
+                    Screen.height-(box.y+state.CY*box.height)-state.H*box.height/2,
+                    state.W*box.width,state.H*box.height),state.Text,label_style);
+                drawn++;
+            }
+            if(drawn>0)return;
+            float width=Mathf.Min(780,Screen.width-48),height=Mathf.Clamp(Screen.height*.13f,78,130);
+            var style=new GUIStyle(GUI.skin.box) {wordWrap=true, alignment=TextAnchor.MiddleCenter,fontSize=Mathf.Clamp(Screen.height/45,14,24)};
+            style.normal.textColor=Color.white;
+            GUI.Box(new Rect((Screen.width-width)/2,Screen.height-height-70,width,height),item_title+"\n"+item_description,style);
+        }
+    }
+
+    // Keep the three-player implementation and DLC paths; remove its inherited eight-player controls.
+    [HarmonyPatch]
+    internal static class RemoveEightPlayerPanels
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(Cuphead8Mod),"EnsureDebugOverlay");
+            yield return AccessTools.Method(typeof(Cuphead8Debug),"Update");
+            yield return AccessTools.Method(typeof(Cuphead8Debug),"OnGUI");
+            yield return AccessTools.Method(typeof(OptionsGUI),"AddDifficultyOption");
+            yield return AccessTools.Method(typeof(OptionsGUI),"AddKeyboardPlayerOption");
+        }
+        private static bool Prefix() {return false;}
+    }
+    [HarmonyPatch(typeof(Cuphead8Mod),"IsPlayable")]
+    internal static class ThreeSeats
+    {
+        private static bool Prefix(PlayerId id,ref bool __result) {__result=(int)id>=0 && (int)id<3;return false;}
+    }
+    [HarmonyPatch(typeof(MapUICoins),"Update")]
+    internal static class ThreeCoinCounters
+    {
+        private static bool Prefix(MapUICoins __instance)
+        {
+            if((int)__instance.playerId<3)return true;
+            __instance.gameObject.SetActive(false);return false;
+        }
+    }
+    [HarmonyPatch(typeof(PlayerManager),"SetPlayerCanJoin")]
+    internal static class ThreeJoinSlots
+    {
+        private static void Postfix()
+        {
+            var slots=AccessTools.Field(typeof(PlayerManager),"playerSlots").GetValue(null) as Array;
+            if(slots==null)return;
+            for(int i=3;i<slots.Length;i++) {
+                object slot=slots.GetValue(i);
+                AccessTools.Field(slot.GetType(),"canJoin").SetValue(slot,false);
+            }
+        }
+    }
+}

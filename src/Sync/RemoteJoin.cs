@@ -21,6 +21,25 @@ namespace CupheadOnline.Sync
             if (slot == 3) joinedP3 = false;
         }
 
+        private static int joining_slot = -1;
+        private static bool JoinSlot(int seat)
+        {
+            joining_slot = seat - 1;
+            try { return PlayerManager.AddNextSharedKeyboardPlayer(); }
+            finally { joining_slot = -1; }
+        }
+        [HarmonyPatch(typeof(PlayerManager), "GetNextSharedKeyboardSlot")]
+        private static class ExactSlot
+        {
+            private static bool Prefix(ref int __result)
+            {
+                if (joining_slot >= 1) { __result = joining_slot; return false; }
+                for (int i=1;i<3;i++) if (!PlayerManager.IsPlayerJoined((PlayerId)i))
+                { __result=i;return false; }
+                __result=-1;return false;
+            }
+        }
+
         public static void Tick()
         {
             if (Session.Role != Role.Host || Time.unscaledTime < nextAttempt) return;
@@ -33,23 +52,26 @@ namespace CupheadOnline.Sync
             }
             if (!scene.StartsWith("scene_map", StringComparison.Ordinal) &&
                 !scene.StartsWith("scene_level_", StringComparison.Ordinal)) return;
-            if (!PlayerData.Initialized || !PlayerManager.DoesPlayerExist(PlayerId.PlayerOne)) return;
+            if (!PlayerData.Initialized || SceneLoader.CurrentlyLoading) return;
+            bool on_map = Map.Current != null && Map.Current.players != null &&
+                Map.Current.players.Length > 0 && Map.Current.players[0] != null;
+            if (!on_map && !PlayerManager.DoesPlayerExist(PlayerId.PlayerOne)) return;
             try
             {
                 if (PlayerManager.IsPlayerJoined(PlayerId.PlayerTwo)) joinedP2 = true;
                 if (PlayerManager.IsPlayerJoined(PlayerId.PlayerThree)) joinedP3 = true;
                 if (Session.SecondConnected && !joinedP2)
                 {
-                    if (PlayerManager.AddNextSharedKeyboardPlayer())
+                    if (JoinSlot(2))
                     {
                         joinedP2 = true;
                         Plugin.Log.LogInfo("Network guest P2 joined the playable scene");
                     }
                     nextAttempt = Time.unscaledTime + 1f;
                 }
-                else if (Session.ThirdConnected && joinedP2 && !joinedP3)
+                else if (Session.ThirdConnected && !joinedP3)
                 {
-                    if (PlayerManager.AddNextSharedKeyboardPlayer())
+                    if (JoinSlot(3))
                     {
                         joinedP3 = true;
                         Plugin.Log.LogInfo("Network guest P3 joined the playable scene");
@@ -71,12 +93,13 @@ namespace CupheadOnline.Sync
         [HarmonyPostfix]
         private static void Postfix(ref bool __result)
         {
-            if (__result || Session.Role != Role.Host ||
+            if (Session.Role != Role.Host ||
                 (!Session.SecondConnected && !Session.ThirdConnected)) return;
             string scene = SceneManager.GetActiveScene().name;
             if (scene.StartsWith("scene_level_", StringComparison.Ordinal) &&
                 PlayerData.Initialized && PlayerManager.DoesPlayerExist(PlayerId.PlayerOne))
                 __result = true;
+            if (PlayerManager.IsPlayerJoined(PlayerId.PlayerTwo) && PlayerManager.IsPlayerJoined(PlayerId.PlayerThree)) __result=false;
         }
     }
 }

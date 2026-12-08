@@ -1,6 +1,6 @@
 # Third-party notices
 
-This repository contains only the mod's own source code. Nothing from Cuphead is included.
+This source repository contains the online mod source, compatibility-plugin source, and custom artwork. It excludes the game's assemblies and decompiled source. Copy-paste release archives are described separately below.
 
 ## Used at build time (downloaded by NuGet, not stored in this repository)
 
@@ -28,5 +28,4 @@ assets are part of this source repository. The screenshots in `docs/images` show
 
 ## Copy-paste release contents
 
-The v0.7.3 copy-paste archives include the mod loader, both plugins, custom textures and modified compatibility files under Cuphead_Data. The archives require an existing Cuphead installation. The original source licenses and bundled loader license notices are retained.
-
+The v0.7.4 copy-paste archives include the mod loader, both plugins, custom textures and modified compatibility files under Cuphead_Data. The archives require an existing Cuphead installation. The original source licenses and bundled loader license notices are retained.

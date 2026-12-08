@@ -28,6 +28,20 @@ namespace CupheadOnline.Sync
             angle = Mathf.Atan2(delta.y,delta.x) * Mathf.Rad2Deg;
             return true;
         }
+        [HarmonyPatch(typeof(LevelPlayerWeaponManager), "GetBulletPosition")]
+        private static class GroundMuzzle
+        {
+            private static void Postfix(LevelPlayerWeaponManager __instance,ref Vector2 __result)
+            {
+                if(__instance.player==null)return;
+                Vector3 origin=__instance.player.center;float angle;
+                if(!Angle(__instance.player.id,origin,out angle))return;
+                // Place the muzzle along the same ray as the pointer, even while moving the other way.
+                // The original eight-direction offset always used the walking direction.
+                float radians=angle*Mathf.Deg2Rad;
+                __result=(Vector2)origin+new Vector2(Mathf.Cos(radians),Mathf.Sin(radians))*35f;
+            }
+        }
         [HarmonyPatch(typeof(LevelPlayerWeaponManager), "GetBulletRotation")]
         private static class GroundShot
         {
@@ -43,8 +57,18 @@ namespace CupheadOnline.Sync
             private static void Postfix(LevelPlayerWeaponManager __instance, Transform ___aim)
             {
                 float angle;
-                if (__instance.player != null && ___aim != null && Angle(__instance.player.id,__instance.GetBulletPosition(),out angle))
+                if (__instance.player != null && ___aim != null && Angle(__instance.player.id,__instance.player.center,out angle))
                     ___aim.rotation=Quaternion.Euler(0f,0f,angle);
+            }
+        }
+        [HarmonyPatch(typeof(WeaponPeashot), "fireBasic")]
+        private static class GroundPeashot
+        {
+            private static void Postfix(AbstractProjectile __result)
+            {
+                float angle;
+                if(__result!=null && Angle(__result.PlayerId,__result.transform.position,out angle))
+                    __result.transform.rotation=Quaternion.Euler(0,0,angle);
             }
         }
         [HarmonyPatch(typeof(PlaneWeaponPeashot), "fireBasic")]
