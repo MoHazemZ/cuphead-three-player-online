@@ -17,6 +17,7 @@ namespace CupheadOnline.Sync
         internal static Sprite FrontArtwork {get;private set;}
         internal static void Load()
         {
+            if(FrontArtwork!=null && FrontArtwork.texture!=null)return;
             string path=Path.Combine(Path.Combine(Paths.PluginPath,"CupheadOnline3P"),"rose-equipment-front.png");
             if(!File.Exists(path)){Plugin.Log.LogWarning("Rose equipment artwork is missing: "+path);return;}
             Texture2D texture=null;
@@ -25,6 +26,8 @@ namespace CupheadOnline.Sync
                 if(!texture.LoadImage(File.ReadAllBytes(path)))throw new IOException("PNG could not be decoded");
                 FrontArtwork=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect);
                 FrontArtwork.name="RoseEquipmentFront";
+                texture.hideFlags=HideFlags.HideAndDontSave;
+                FrontArtwork.hideFlags=HideFlags.HideAndDontSave;
             } catch(Exception error) {
                 if(texture!=null)UnityEngine.Object.Destroy(texture);
                 Plugin.Log.LogWarning("Could not load Rose equipment artwork: "+error.Message);
@@ -153,13 +156,14 @@ namespace CupheadOnline.Sync
         private AbstractMapEquipUICardSide side;
         private GameObject artwork;
         private bool themed;
-        private struct Plate {public Image image;public Sprite original;public bool enabled,background;}
+        private struct Plate {public Image image;public Sprite originalOverride;public bool enabled,background;}
         private readonly List<Plate> plates=new List<Plate>();
         internal void Initialize(AbstractMapEquipUICardSide owner)
         {
             side=owner;
             if(artwork==null)Build();
-            themed=RoseEquipmentCard.Themed(side);Apply(themed);
+            themed=RoseEquipmentCard.Themed(side);
+            Apply(themed);
         }
         private RectTransform Element(string name,Transform parent,Vector2 min,Vector2 max)
         {
@@ -176,10 +180,14 @@ namespace CupheadOnline.Sync
             var rect=Element("Rose arsenal artwork",transform,Vector2.zero,Vector2.one);artwork=rect.gameObject;
             if(side is MapEquipUICardFront) {
                 foreach(var image in side.GetComponentsInChildren<Image>(true)) {
-                    if(image.sprite==null)continue;string name=image.sprite.name;
-                    bool background=name=="ch_equip_front" || name=="mm_equip_front";
-                    if(background || name.StartsWith("ch_equip_front_",StringComparison.Ordinal) || name.StartsWith("mm_equip_front_",StringComparison.Ordinal) || name=="generic_equip_front_title_noise")
-                        plates.Add(new Plate{image=image,original=image.sprite,enabled=image.enabled,background=background});
+                    string name=image.sprite==null?"":image.sprite.name.Replace("(Clone)","").TrimEnd();
+                    // Atlas binding can happen after Init. The two native background objects are stable.
+                    bool background=image.name=="Back_Cuphead" || image.name=="Back_Mugman" ||
+                        name=="ch_equip_front" || name=="mm_equip_front";
+                    if(background || name.StartsWith("ch_equip_front_",StringComparison.Ordinal) || name.StartsWith("mm_equip_front_",StringComparison.Ordinal) ||
+                        name=="generic_equip_front_title_noise" || image.name=="Cuphead2POverlay" || image.name=="Mugman1POverlay" ||
+                        image.name=="ChaosCuphead" || image.name=="ChaosMugman" || image.name=="Noise")
+                        plates.Add(new Plate{image=image,background=background});
                 }
                 return;
             }
@@ -192,19 +200,38 @@ namespace CupheadOnline.Sync
             var portrait=Element("Rose portrait",rect,new Vector2(.795f,.83f),new Vector2(.935f,.95f)).gameObject.AddComponent<Image>();
             portrait.sprite=CustomP1Selector.Portrait;portrait.preserveAspect=true;portrait.raycastTarget=false;
         }
+        private bool replacing;
         private void Apply(bool active)
         {
-            artwork.SetActive(active);
-            foreach(var plate in plates) {
+            if(artwork.activeSelf!=active)artwork.SetActive(active);
+            if(!(side is MapEquipUICardFront))return;
+            if(active && !replacing)RoseEquipmentCard.Load();
+            bool replace=active && RoseEquipmentCard.FrontArtwork!=null;
+            if(!replace && !replacing)return;
+            for(int i=0;i<plates.Count;i++) {
+                var plate=plates[i];
                 if(plate.image==null)continue;
-                if(plate.background)plate.image.sprite=active && RoseEquipmentCard.FrontArtwork!=null?RoseEquipmentCard.FrontArtwork:plate.original;
-                else plate.image.enabled=active && RoseEquipmentCard.FrontArtwork!=null?false:plate.enabled;
+                if(!replacing) {
+                    plate.enabled=plate.image.enabled;
+                    plate.originalOverride=plate.image.overrideSprite==plate.image.sprite?null:plate.image.overrideSprite;
+                    plates[i]=plate;
+                }
+                if(plate.background) {
+                    if(replace) {
+                        if(plate.image.overrideSprite!=RoseEquipmentCard.FrontArtwork)plate.image.overrideSprite=RoseEquipmentCard.FrontArtwork;
+                    } else plate.image.overrideSprite=plate.originalOverride;
+                } else if(plate.image.enabled!=(!replace && plate.enabled))plate.image.enabled=!replace && plate.enabled;
             }
+            replacing=replace;
         }
         private void LateUpdate()
         {
             if(side==null || artwork==null)return;
-            bool next=RoseEquipmentCard.Themed(side);if(next==themed)return;
+            bool next=RoseEquipmentCard.Themed(side);
+            if(next==themed) {
+                if(replacing)Apply(true);
+                return;
+            }
             themed=next;Apply(next);
             var front=side as MapEquipUICardFront;
             if(front!=null)front.ChangeSelection(0);

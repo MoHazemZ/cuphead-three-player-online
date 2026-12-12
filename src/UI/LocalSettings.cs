@@ -13,7 +13,7 @@ namespace CupheadOnline.UI
 {
     internal static class LocalSettings
     {
-        private enum Page { Closed, Pause, Controls, Display }
+        private enum Page { Closed, Controls, Display }
         private sealed class Binding
         {
             public string label;
@@ -29,6 +29,7 @@ namespace CupheadOnline.UI
         private static ConfigEntry<bool> custom, mouseAim, showCursor;
         internal static ConfigEntry<float> TeammateOpacity;
         internal static ConfigEntry<bool> LocalArrow;
+        internal static ConfigEntry<int> ArrowSize, CrosshairSize;
         internal static ConfigEntry<bool> HideTeammates, HideTeammateShots, ShowRevive;
         internal static ConfigEntry<float> TeammateShotOpacity;
         private static string teammatePercent, shotPercent;
@@ -44,10 +45,13 @@ namespace CupheadOnline.UI
         private static bool fullscreen, vsync;
         internal static bool Capturing { get { return capture != null || captureFrame == Time.frameCount; } }
         internal static bool Open { get { return page != Page.Closed; } }
-        internal static bool AimCursor { get { return !Open && !Overlay.Visible && mouseAim!=null && mouseAim.Value && showCursor.Value && !NativeMenus.BackContext && CupheadLevelCamera.Current!=null && Application.isFocused; } }
-        internal static bool ShowCursor { get { return Open || (showCursor != null && showCursor.Value && mouseAim.Value); } }
+        internal static bool Aiming { get { return mouseAim!=null && mouseAim.Value && !Blocked &&
+            NativeMenus.InLevel && !NativeMenus.BackContext && !SceneLoader.CurrentlyLoading; } }
+        internal static bool AimCursor { get { return Aiming && showCursor.Value; } }
         internal static bool EscapeDown {get {return Input.GetKeyDown(KeyCode.Escape);}}
         internal static bool EscapeHeld {get {return Input.GetKey(KeyCode.Escape);}}
+        internal static bool NativePauseDown {get {return EscapeDown && custom!=null && !custom.Value && !Blocked &&
+            NativeMenus.InLevel && !NativeMenus.BackContext && NativeMenus.AllowPause;}}
         internal static bool BlocksNativePause {get {return Open || mask!=0 || Capturing || suppressUntilRelease;}}
         internal static bool NativeBackDown {get {return EscapeDown && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
         internal static bool NativeBackHeld {get {return EscapeHeld && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
@@ -73,6 +77,8 @@ namespace CupheadOnline.UI
             mouseAim = config.Bind("Local controls", "Aim at cursor", false, "Point ground weapons and plane peashots at the cursor.");
             TeammateOpacity=config.Bind("Local display","Teammate opacity",.4f,"Other characters opacity on this computer, from 0 to 1.");
             LocalArrow=config.Bind("Local display","Arrow below my character",true,"Mark the character controlled on this computer.");
+            ArrowSize=config.Bind("Local display","Player marker size",52,"Arrow height in pixels (24 to 120).");
+            CrosshairSize=config.Bind("Local display","Crosshair size",44,"Crosshair diameter in pixels (16 to 120).");
             HideTeammates=config.Bind("Local display","Hide teammates",false,"Hide other living characters on this computer only. Your own character stays visible.");
             HideTeammateShots=config.Bind("Local display","Hide teammate shots",false,"Hide friends' bullets and owned weapon effects on this computer. Your own shots and enemy attacks stay visible.");
             TeammateShotOpacity=config.Bind("Local display","Teammate shot opacity",1f,"Other players' bullets opacity on this computer, from 0 to 1.");
@@ -100,15 +106,21 @@ namespace CupheadOnline.UI
             { Screen.SetResolution(w,h,parts[2]=="1"); QualitySettings.vSyncCount = parts[3]=="1" ? 1 : 0; }
         }
         private static bool ValidSize(int w,int h) { return w >= 640 && w <= 16384 && h >= 360 && h <= 16384; }
+        internal static Vector2 AimPoint(out Rect area)
+        {
+            area=Letterbox.Pixels();
+            if(Session.Role!=Role.Client && CupheadLevelCamera.Current!=null && CupheadLevelCamera.Current.camera!=null)
+                area=CupheadLevelCamera.Current.camera.pixelRect;
+            Vector2 point=Input.mousePosition;
+            return new Vector2(Mathf.Clamp(point.x,area.xMin,area.xMax),Mathf.Clamp(point.y,area.yMin,area.yMax));
+        }
         internal static void SampleAim(PadState pad)
         {
             pad.MouseAim = false;
-            if (!mouseAim.Value || Blocked || Screen.width < 1 || Screen.height < 1) return;
-            Rect area = Letterbox.Pixels();
-            if(Session.Role!=Role.Client && CupheadLevelCamera.Current!=null && CupheadLevelCamera.Current.camera!=null)
-                area=CupheadLevelCamera.Current.camera.pixelRect;
-            Vector2 point = Input.mousePosition;
-            if (!area.Contains(point)) return;
+            if (!Aiming || Screen.width < 1 || Screen.height < 1) return;
+            Rect area;
+            Vector2 point=AimPoint(out area);
+            if(area.width<=0 || area.height<=0)return;
             pad.MouseViewport = new Vector2((point.x-area.x)/area.width,(point.y-area.y)/area.height);
             pad.MouseAim = true;
         }
@@ -120,7 +132,7 @@ namespace CupheadOnline.UI
             pad.Held = 0;
             foreach (var b in bindings)
             {
-                if (b.action < 0 || (b.action == 8 && Session.Role != Role.None && !NativeMenus.AllowMapPause)) continue;
+                if (b.action < 0 || (b.action == 8 && Session.Role != Role.None && !NativeMenus.AllowPause)) continue;
                 if (b.Held) pad.Held |= 1u << b.action;
                 if (b.Down) pad.Presses[b.action]++;
             }
@@ -214,7 +226,7 @@ namespace CupheadOnline.UI
         }
         internal static void Tick()
         {
-            if (suppressUntilRelease && !Input.anyKey) suppressUntilRelease = false;
+            if (suppressUntilRelease && !EscapeHeld && !controls.Held && !display.Held && !Input.GetMouseButton(0)) suppressUntilRelease = false;
             if (Capturing || !Application.isFocused) return;
             if(EscapeDown) {
                 if(Open){SetPage(Page.Closed);return;}
@@ -227,15 +239,8 @@ namespace CupheadOnline.UI
                 if(zoomIn.Down)Cuphead8Mod.ChangeCameraScale(-.1f);
                 if(zoomReset.Down)Cuphead8Mod.ResetCameraScale();
             }
-            if (!Open && (Session.Role == Role.None || Overlay.Visible || NativeOnlineMenu.IsOpen || NativeMenus.BackContext || SceneLoader.CurrentlyLoading || ClientMirror.Loading)) return;
-            bool pressed = pause.Down;
-            if (!custom.Value && Rewired.ReInput.isReady)
-            {
-                RemoteInput.Sampling = true;
-                try { pressed |= Rewired.ReInput.players.GetPlayer(0).GetButtonDown((int)CupheadButton.Pause); }
-                finally { RemoteInput.Sampling = false; }
-            }
-            if (pressed) SetPage(Open ? Page.Closed : Page.Pause);
+            // Native level and map menus consume Pause through Rewired, including guest input.
+            if (Open && pause.Down) SetPage(Page.Closed);
         }
         internal static void Draw()
         {
@@ -287,6 +292,7 @@ namespace CupheadOnline.UI
                     mouseAim.Value=GUILayout.Toggle(mouseAim.Value,"Aim weapons at cursor");
                     showCursor.Value=GUILayout.Toggle(showCursor.Value,"Show aim cursor");
                     scroll=GUILayout.BeginScrollView(scroll);
+                    SizeSlider("Crosshair",CrosshairSize,16);
                     foreach (var b in bindings)
                     {
                         GUILayout.BeginHorizontal(); GUILayout.Label(b.label,GUILayout.Width(151));
@@ -298,6 +304,9 @@ namespace CupheadOnline.UI
                 else if (page==Page.Display)
                 {
                     displayScroll=GUILayout.BeginScrollView(displayScroll);
+                    LocalArrow.Value=GUILayout.Toggle(LocalArrow.Value,"Arrow below my character");
+                    SizeSlider("Player marker",ArrowSize,24);
+                    SizeSlider("Crosshair",CrosshairSize,16);
                     GUILayout.BeginHorizontal(); GUILayout.Label("Resolution"); width=GUILayout.TextField(width,5); GUILayout.Label("×"); height=GUILayout.TextField(height,5); GUILayout.EndHorizontal();
                     GUILayout.Label("Other players - only on your screen");
                     HideTeammates.Value=GUILayout.Toggle(HideTeammates.Value,"Hide teammates");
@@ -306,7 +315,6 @@ namespace CupheadOnline.UI
                     HideTeammateShots.Value=GUILayout.Toggle(HideTeammateShots.Value,"Hide friends' bullets and weapon effects");
                     OpacityField("Friends' bullet opacity",TeammateShotOpacity,ref shotPercent);
                     GUILayout.Label("Your own character, shots and enemy attacks stay visible.");
-                    LocalArrow.Value=GUILayout.Toggle(LocalArrow.Value,"Arrow below my character");
                     fullscreen=GUILayout.Toggle(fullscreen,"Fullscreen"); vsync=GUILayout.Toggle(vsync,"VSync");
                     if (GUILayout.Button("Apply display settings"))
                     {
@@ -318,9 +326,17 @@ namespace CupheadOnline.UI
                     if (graphicsError!=null) GUILayout.Label(graphicsError);
                     GUILayout.EndScrollView();
                 }
-                else if (page==Page.Pause) GUILayout.Label("Gameplay resumes when everyone closes their menu.");
             }
             GUILayout.EndArea();
+        }
+        private static void SizeSlider(string label,ConfigEntry<int> setting,int min)
+        {
+            int size=Mathf.Clamp(setting.Value,min,120);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label+"  "+size+" px",GUILayout.Width(200));
+            int next=Mathf.RoundToInt(GUILayout.HorizontalSlider(size,min,120));
+            GUILayout.EndHorizontal();
+            if(next!=setting.Value)setting.Value=next;
         }
         private static string Percent(float value) {return (Mathf.Clamp01(value)*100f).ToString("0.####",CultureInfo.InvariantCulture);}
         private static void OpacityField(string label,ConfigEntry<float> setting,ref string text)

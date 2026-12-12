@@ -66,14 +66,16 @@ namespace CupheadOnline.UI
         /// </summary>
         public static void SetGameCursorVisible(bool visible)
         {
-            Cursor.visible = visible || Visible || LocalSettings.ShowCursor || NativeOnlineMenu.IsOpen;
+            bool aiming=LocalSettings.Aiming;
+            bool show=!aiming && (visible || Visible || LocalSettings.Open || NativeOnlineMenu.IsOpen || !Application.isFocused);
+            if(Cursor.visible!=show)Cursor.visible=show;
+            if(aiming && Cursor.lockState!=CursorLockMode.None)Cursor.lockState=CursorLockMode.None;
         }
 
-        /// <summary>Fallback for game builds the patch does not match: re-show the cursor after the game hid it.</summary>
+        /// <summary>Use the same visibility decision after a menu or focus change in this frame.</summary>
         public static void UpdateCursor()
         {
-            if(LocalSettings.AimCursor) {Cursor.visible=false;Cursor.lockState=CursorLockMode.None;}
-            else if ((Visible || LocalSettings.ShowCursor || NativeOnlineMenu.IsOpen) && !Cursor.visible) Cursor.visible = true;
+            SetGameCursorVisible(!Screen.fullScreen);
         }
 
         public static void Draw()

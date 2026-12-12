@@ -1,8 +1,18 @@
-Cuphead 3P 0.8.1 • Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.8.2 • Windows GOG 1.3.4 + The Delicious Last Course
 
-NEW IN 0.8.1 - CONNECTION RELIABILITY AND DIAGNOSTICS
+NEW IN 0.8.2 - AIM, PLAYER MARKER, PAUSE AND ROSE
 
-Install 0.8.1 on EVERY participating PC. This release uses NETWORK PROTOCOL 8. Builds using protocol 7 cannot join. Historical notes below describe earlier releases; the current protocol is 8.
+Close Cuphead and extract ONE full Copy-Paste archive (ZIP or RAR) into the folder containing Cuphead.exe. Allow folders to merge. Use the same version on every PC. The mod targets the Windows x64 GOG 1.3.4 build with DLC. Keep a backup of your original game folder.
+
+- Press Esc during a level to open the game's shared pause menu. Use Back to return. F8 opens the lobby. F10 and F11 open your private settings.
+- In F10, enable Aim weapons at cursor. Show aim cursor controls the reticle separately. Use the Crosshair slider in F10 or F11 to choose 16 to 120 pixels. The default is 44.
+- Ground characters face the mouse and use the nearest available aiming pose. Standard shots follow the exact direction from the character toward the pointer. Movement stays independent. Weapon-specific arcs, homing, dash and special animations still apply.
+- F11 lets you show or hide the arrow and set Player marker from 24 to 120 pixels. The default is 52. The gold arrow points at your own feet and has a numbered label. Each PC keeps its own settings.
+- Rose's equipment turn uses the plum Rose illustration on the front. The original unlocks, inventory and power behavior stay intact.
+
+RETAINED FROM 0.8.1 - CONNECTION RELIABILITY AND DIAGNOSTICS
+
+This release uses network protocol 8. Builds using protocol 7 or earlier cannot join.
 
 - Update notifications and download links now use MoHazemZ/cuphead-three-player-online.
 - F8 shows separate P2/P3 traffic rates, RTT and reliable backlog, plus total sampled traffic. Replaced/disconnected links reset their measurement; P3 rates remain available when P2 leaves.
@@ -27,27 +37,27 @@ ROSE EQUIPMENT CARD: When Rose's equipment turn opens, the front becomes a full 
 
 Host capture now uses reusable lists scoped to the current scene, refreshing every capture so new/pooled bullets and effects appear immediately. CanvasGroup alpha and camera classification reuse per-capture results. Client UI skips unchanged layout and clipping writes and groups dirty-canvas sorting in one pass. UDP receive reuses its endpoint placeholder while keeping each peer address independent. These changes reduce avoidable work; they do not guarantee a particular FPS or remove Wi-Fi/internet lag.
 
-Close Cuphead and copy every archive item into the game folder, allowing folders to merge and files to be replaced. Install 0.8.1 on every participating PC. The full package retains the custom character, original HUD, three-player limit, local visibility settings, GOG DLC compatibility and earlier network fixes. Protocol remains 7; existing local controls/display preferences remain in the local configuration file.
+The full package includes the custom character, original HUD, three-player limit, local visibility settings, GOG DLC compatibility and network fixes. Existing controls and display preferences remain in the local configuration file.
 
 RETAINED FROM 0.7.9 - PERFORMANCE CLEANUP
 
 
 This update reduces temporary managed-memory allocations during network serialization and local rendering. It reuses input/camera writers and per-connection snapshot storage, avoids temporary float/text byte arrays, caches fixed menu/projectile reflection metadata, and reuses visibility/arrow scratch data. Shop labels reuse their bookkeeping too.
 
-Controls, player count, gameplay, animation timing, send frequency, protocol 7, dynamic bullet/effect discovery and periodic packet-loss recovery remain as before. The original health HUD, custom Rose art, GOG DLC compatibility, all local visibility options and the 0.7.8 Escape fixes are included. No new setting needs to be enabled for these changes.
+Controls, player count, gameplay, animation timing, send frequency, dynamic bullet/effect discovery and periodic packet-loss recovery remain as before. The original health HUD, custom Rose art, GOG DLC compatibility, all local visibility options and the 0.7.8 Escape fixes are included. No new setting needs to be enabled for these changes.
 
 Close Cuphead and copy the complete archive into the game folder. Install the same release on every participating PC. Existing per-PC preferences remain in the local configuration file. This cleanup does not guarantee a particular FPS or remove internet/Wi-Fi latency; the same F8 world-update controls remain available if upload bandwidth is limited.
 
 RETAINED FROM 0.7.8 - ESC / BACK MENU FIX
 
-Esc now belongs to the current screen before custom pause:
+Esc follows the active screen.
 - Title ONLINE CO-OP / JOIN GAME / PLAYER 2 or PLAYER 3 / IP entry: Esc backs through the online pages to the native main menu. During IP editing the first Back finishes editing.
 - Save/player selection: Esc uses the native Back action, including a connected guest's Back input.
 - World map: Esc opens the original map pause menu when no card/dialog is open. On an open native menu, equipment card, shop or map dialog, Esc uses Back instead of opening YOUR SETTINGS. Equipment still advances through the connected players' turns as the native three-player equipment flow requires.
-- F8 lobby or YOUR SETTINGS already open: Esc closes that local overlay/settings page. The same key press is consumed until release so it cannot also open another menu underneath.
-- During a level, the private pause menu remains available. F10 (My controls) and F11 (My display) remain local shortcuts on maps and in levels. Native map menus are shared; private F10/F11 pages stay on your computer.
+- F8, F10 or F11 open. Esc closes that page first. The same key press cannot open another menu underneath.
+- In a level, Esc opens the original pause menu. F10 and F11 remain private settings shortcuts.
 
-Install the current release on every PC to get the fixes on each seat. Protocol remains 7. The complete archive retains the three-seat limit, custom character/art, original HUD, local visibility controls and DLC compatibility.
+Install the current release on every PC to get the fixes on each seat. The complete archive retains the three-seat limit, custom character art, original HUD, local visibility controls and DLC compatibility.
 
 RETAINED FROM 0.7.7 - LOCAL VISIBILITY OPTIONS
 
@@ -63,7 +73,7 @@ Hide toggles override the matching percentage while enabled. The revive option o
 
 Each computer saves its own preferences. Your friend can choose entirely different values. Visibility changes affect camera rendering only, preserving collisions, damage, parrying/revival, and the state streamed to other players. Defaults retain the prior behavior: 40% teammate opacity, 100% friend-shot opacity, hide toggles off, revive visibility on.
 
-IMPORTANT: Everyone should install 0.8.1 together. It uses NETWORK PROTOCOL 8; protocol 7 and older builds cannot join. Protocol 7 originally added explicit shot ownership and revive flags, which are retained. Install the complete archive with Cuphead closed; the custom character, original health HUD, native online menu and DLC compatibility files remain included.
+Use the current release on every PC. Protocol 8 retains the explicit shot ownership and revive flags introduced in protocol 7.
 
 RETAINED FROM 0.7.6 - PACKET-LOSS RECOVERY AND BANDWIDTH CONTROL
 
@@ -91,11 +101,11 @@ FIXES RETAINED FROM 0.7.4
 
 Three playable seats only. The inherited eight-player debug panel, difficulty entry, extra keyboard-player option and unused map coin counters are removed. Three-player support and GOG DLC initialization are retained.
 
-Guests connecting while the host is on the map join automatically, including P3 when P2 is absent. Esc stays Back in the shop, equipment and map dialogs instead of opening the private pause menu. With custom bindings enabled, Shift is an equipment-only Unequip shortcut; rebind it under Unequip item in F10. Dash still uses Shift during gameplay.
+Guests connecting while the host is on the map join automatically, including P3 when P2 is absent. Esc stays Back in the shop, equipment and map dialogs. With custom bindings enabled, Shift is an equipment-only Unequip shortcut; rebind it under Unequip item in F10. Dash still uses Shift during gameplay.
 
-Each computer fades the other players to 40% while keeping its own character at its native opacity, including invulnerability flashes. A yellow arrow and your player number appear below your character. F11 lets you change teammate opacity and turn the arrow off. These are visual settings only.
+Each computer fades the other players to 40% while keeping its own character at its native opacity, including invulnerability flashes. A yellow arrow and your player number appear below your character. F11 lets you change teammate opacity and adjust the arrow size or turn it off. These are visual settings only.
 
-Mouse aiming uses the actual gameplay camera viewport and moves the ground muzzle along the aiming ray. Peashot also corrects its per-shot vertical offset before aiming. A small rose-pink crosshair replaces the OS cursor while cursor aiming is active in a level. Friendly character and firing-hitbox collisions are filtered for player projectiles; normal walls and enemies still stop shots.
+Mouse aiming uses the actual gameplay camera viewport and moves the ground muzzle along the aiming ray. Peashot also corrects its per-shot vertical offset before aiming. An adjustable pink and white crosshair replaces the OS cursor while cursor aiming is active in a level. Friendly character and firing-hitbox collisions are filtered for player projectiles; normal walls and enemies still stop shots.
 
 Guest text uses the game's matching TrueType fonts to avoid broken SDF atlas rendering. World-space text, including tutorial instructions, is also mirrored. Shop names and descriptions use the matching TrueType faces on the host too. Sprite lookup includes atlas/texture identity, canvas draw order is preserved, and unresolved icons no longer turn into white blocks. Scene transitions wait for pending asset loads before unloading their bundles.
 
@@ -161,11 +171,11 @@ Default custom bindings
 
 Click a binding, then press the desired keyboard key or mouse button. The two columns are primary and alternate inputs. Clear this binding empties that slot. Cancel rebinding keeps its previous value. Function keys and side mouse buttons are supported when Unity receives them. You can also change the F8, F10 and F11 shortcuts here. These preferences are saved on your PC.
 
-PRIVATE PAUSE AND DISPLAY
+GAME PAUSE AND PRIVATE SETTINGS
 
-During an online level, press your Pause binding or your controller's pause button for private pause. On the world map, Esc uses the original map pause/Back flow. F10 and F11 open private settings on either screen. Other players see who paused and can open their own menus. Control changes and display settings stay on the PC that changed them. Gameplay resumes once everyone has selected Resume or closed their menu. Leaving the session releases that player's pause.
+Press Esc or your Pause binding in a level to open Cuphead's original shared menu. On the world map Esc opens the map pause menu or backs out of the active page. F10 and F11 open private pages on either screen. Other players see who paused and can open their own settings. Close all private pages to release their pause. If the game was already paused, resume from its own menu.
 
-Press F11 or click My display in F8. Enter a width and height, choose fullscreen or windowed mode, toggle VSync, and select Apply display settings. In solo play, the normal game pause menu is also available.
+Press F11 or click My display in F8. Enter a width and height, choose fullscreen or windowed mode, toggle VSync, and select Apply display settings.
 
 CAMERA AND THREE-PLAYER MODE
 

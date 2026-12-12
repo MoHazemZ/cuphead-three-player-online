@@ -78,6 +78,7 @@ namespace CupheadOnline.Sync
                 AbstractEquipUI.Current.AlternativeEquipmentOpen || AbstractEquipUI.Current.state!=AbstractPauseGUI.State.Unpaused);}}
         private static bool NativePage {get {
             if(Session.Role==Role.Client)return remote_context!=0;
+            if(Level.Current!=null && PauseManager.state==PauseManager.State.Paused)return true;
             if(ShopScene.Current!=null || Equipment)return true;
             if(Map.Current!=null) {
                 if(Map.Current.CurrentState!=Map.State.Ready)return true;
@@ -93,6 +94,14 @@ namespace CupheadOnline.Sync
             return false;
         }}
         internal static bool BackContext {get {return MenuScene || NativePage || previousBackPage;}}
+        internal static bool InLevel {get {return Session.Role==Role.Client
+            ? ClientMirror.Mirroring && !ClientMirror.Loading && DisplayScene.StartsWith("scene_level",StringComparison.Ordinal)
+            : Level.Current!=null && CupheadLevelCamera.Current!=null;}}
+        internal static bool AllowPause {get {
+            if(!InLevel)return AllowMapPause;
+            return !UI.LocalSettings.BlocksNativePause && !UI.Overlay.Visible && !UI.NativeOnlineMenu.IsOpen &&
+                !SceneLoader.CurrentlyLoading && !ClientMirror.Loading;
+        }}
         internal static bool AllowMapPause {get {
             return DisplayScene.StartsWith("scene_map",StringComparison.Ordinal) && !NativePage && !previousBackPage &&
                 !UI.LocalSettings.BlocksNativePause && !UI.Overlay.Visible && !UI.NativeOnlineMenu.IsOpen && !SceneLoader.CurrentlyLoading;

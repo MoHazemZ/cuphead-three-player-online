@@ -22,6 +22,7 @@ namespace CupheadOnline.Sync
         }
         private static readonly List<Owner> owners = new List<Owner>();
         private static readonly List<Swap> swaps = new List<Swap>();
+        private static readonly List<SpriteRenderer> flippedPlanes=new List<SpriteRenderer>(3);
         private static readonly List<SpriteRenderer> renderers = new List<SpriteRenderer>();
         private static readonly bool trace = !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("CUPHEAD_ROSE_TRACE"));
         private static readonly Dictionary<int, string> previous = new Dictionary<int, string>();
@@ -46,6 +47,8 @@ namespace CupheadOnline.Sync
 
         public static void Restore()
         {
+            foreach(var sprite in flippedPlanes)if(sprite!=null)sprite.flipX=!sprite.flipX;
+            flippedPlanes.Clear();
             foreach (Swap swap in swaps)
             {
                 if (swap.renderer == null) continue;
@@ -69,7 +72,17 @@ namespace CupheadOnline.Sync
             {
                 Owner owner = owners[i];
                 if (owner.root == null) { owners.RemoveAt(i); continue; }
-                if (Session.Role == Role.Client || !CharacterSelection.Custom(owner.slot)) continue;
+                if (Session.Role == Role.Client)continue;
+                var plane=owner.root as PlanePlayerController;
+                if(plane!=null && plane.levelStarted && !plane.IsDead && plane.gameObject.activeInHierarchy) {
+                    float angle;
+                    var sprite=plane.animationController.spriteRenderer;
+                    if(sprite!=null && MouseAim.Angle(owner.slot,plane.center,out angle) && Mathf.Abs(angle)>90f) {
+                        sprite.flipX=!sprite.flipX;
+                        flippedPlanes.Add(sprite);
+                    }
+                }
+                if (!CharacterSelection.Custom(owner.slot)) continue;
                 owner.root.GetComponentsInChildren<SpriteRenderer>(false, renderers);
                 Sprite blink = null;
                 if (owner.results)

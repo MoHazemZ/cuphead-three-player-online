@@ -1,14 +1,23 @@
 # Cuphead three-player online
 
-Version 0.8.1 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.8.2 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
-Download the [v0.8.1 release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.1). The release's `Cuphead-3P-0.8.1-Plugin-Update.zip` contains mod and loader files, not Cuphead game data. Each player needs their own Windows x64 GOG Cuphead 1.3.4 installation with DLC; close the game and extract the ZIP into the folder containing `Cuphead.exe`.
+Download the full v0.8.2 Copy-Paste package as a [ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.2/Cuphead-3P-0.8.2-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.2/Cuphead-3P-0.8.2-Copy-Paste.rar). Both contain the same files. Each player needs Windows x64 GOG Cuphead 1.3.4 with DLC.
 
 The cumulative update adds native online menus and original health sprites, packet-loss recovery and network controls, local teammate/bullet visibility options, and corrected Esc/Back routing. [Every feature and change since v0.7.4](CHANGELOG.md).
 
 ![Three-player gameplay with local-player marker and faded teammates](docs/images/three-player-0.7.4.png)
+
+## 0.8.2 controls and artwork
+
+- **Esc** opens the original in-level pause menu. It backs out of open cards and menus. **F8** stays the lobby, **F10** opens your controls and **F11** opens your display settings.
+- Turn on **Aim weapons at cursor** in F10. The character turns with the pointer while movement stays independent. Close targets use the same direction for the muzzle and shot. A single cursor rule prevents the game and mod from alternating pointer visibility.
+- **F10 or F11** adjusts the crosshair from 16 to 120 pixels. **F11** adjusts the outlined gold arrow and player badge from 24 to 120 pixels. The defaults are 44 and 52 pixels respectively.
+- Rose's turn uses the plum equipment front with the normal power selection and unlocks.
+
+[Build checks and test coverage](docs/RELEASE-0.8.2-CHECKS.md)
 
 ## 0.8.1 reliability update
 
@@ -34,7 +43,7 @@ Reduces float/text/packet allocations, reuses input/camera writers and local vis
 
 ## Retained from 0.7.8
 
-Esc now backs out of native ONLINE CO-OP/Join-P2/P3 pages and save selection, including guest input. It opens the native pause menu on the root world map and acts as Back in equipment, shop and map dialogs. An open F8 lobby or private settings page closes first and consumes the key until release. F10/F11 remain private settings shortcuts; private level pause is retained. Equipment ownership now checks its independent active state, and guests distinguish a root map from an open native page. All PCs should update together; protocol remains 7.
+Esc now backs out of native ONLINE CO-OP/Join-P2/P3 pages and save selection, including guest input. It opens the native pause menu on the root world map and acts as Back in equipment, shop and map dialogs. An open F8 lobby or private settings page closes first and consumes the key until release. F10/F11 remain private settings shortcuts. Equipment ownership now checks its independent active state, and guests distinguish a root map from an open native page. All PCs should update together.
 
 ## Retained from 0.7.7
 
@@ -56,14 +65,14 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ## Download and install
 
-Download the [v0.8.1 GitHub release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.1) and use `Cuphead-3P-0.8.1-Plugin-Update.zip`. It contains mod and loader files, not Cuphead game data; each player needs their own Windows x64 GOG Cuphead 1.3.4 installation with DLC. The complete local copy-paste archives in the workspace contain game files and are not part of the GitHub release.
+Choose one **Copy-Paste** archive from the [v0.8.2 GitHub release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.2). Back up your game folder before merging.
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
 3. Launch that copy of Cuphead.exe. Everyone playing together should install the same release.
 4. Press F8 to host or join, choose your character, and optionally enable Require everyone Ready. F10 opens controls and F11 opens display settings.
 
-The Plugin-Update archive includes the mod plugins, loader files, custom sprite textures, GOG compatibility plugin and a README. It does not include game data. Use it with your own Windows x64 GOG Cuphead 1.3.4 installation and DLC.
+Copy-Paste includes the loader, multiplayer assembly, matching resources, GOG compatibility plugin, online mod, Rose art, licenses and user guide. Keep your own installation, DLC and saves. Use the same release on all three PCs.
 
 ## Features
 
@@ -73,7 +82,7 @@ The Plugin-Update archive includes the mod plugins, loader files, custom sprite 
 - Original animated health sprites and full-size three-player HUD positioning.
 - F10 keyboard and mouse bindings, cursor aiming and alternate keys.
 - F11 local display settings, independent teammate/friend-shot opacity (typed 0-100% and sliders), hide toggles, a revival-visibility exception, and a local-player arrow. Your own shots and enemy attacks remain visible.
-- Private settings and level pause with shared gameplay pause; native world-map pause/Back routing.
+- Native level and world-map pause, contextual Back and private F10/F11 settings.
 - Periodic sprite/UI/material refresh after packet loss; F8 host update-frequency controls, latest/smoothed RTT and P3/backlog statistics.
 - Reconnection with character and Ready-state retention when the character is available.
 - Esc/Back routing for shop and equipment, configurable Unequip, readable host shop descriptions and guest text/icons.
@@ -81,7 +90,7 @@ The Plugin-Update archive includes the mod plugins, loader files, custom sprite 
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,181 alternate sprite bindings.
 
-Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4-v0.8.1 history. All PCs should install v0.8.1; the network protocol is 8.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4–v0.8.2 history. All PCs should install v0.8.2. The network protocol is 8.
 
 ## Build on Windows
 
@@ -95,7 +104,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.1-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.2-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 

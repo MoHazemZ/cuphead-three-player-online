@@ -239,9 +239,9 @@ namespace CupheadOnline.Sync
                 for (int i = 0; i < PadState.ActionCount; i++)
                 {
                     if (i == 9 || i == 10 || i == 17 || i == 24 || i == 25) continue; // unused ids
-                    if(i==(int)CupheadButton.Pause && !NativeMenus.AllowMapPause)continue;
+                    if(i==(int)CupheadButton.Pause && !NativeMenus.AllowPause)continue;
                     if (player.GetButton(i)) held |= 1u << i;
-                    if (player.GetButtonDown(i)) local.Presses[i]++;
+                    if (player.GetButtonDown(i) || (i==(int)CupheadButton.Pause && UI.LocalSettings.NativePauseDown)) local.Presses[i]++;
                 }
                 if(UI.LocalSettings.NativeBackHeld)held|=1u<<(int)CupheadButton.Cancel;
                 if(UI.LocalSettings.NativeBackDown && !player.GetButtonDown((int)CupheadButton.Cancel))local.Presses[(int)CupheadButton.Cancel]++;
@@ -249,7 +249,7 @@ namespace CupheadOnline.Sync
                     if(UI.LocalSettings.NativeMenuDirection(direction,false))held|=1u<<direction;
                     if(UI.LocalSettings.NativeMenuDirection(direction,true) && !player.GetButtonDown(direction))local.Presses[direction]++;
                 }
-                local.Held = NativeMenus.AllowMapPause?held:held & ~(1u << (int)CupheadButton.Pause);
+                local.Held = NativeMenus.AllowPause?held:held & ~(1u << (int)CupheadButton.Pause);
                 UI.LocalSettings.SampleAim(local);
                 for (int i = 0; i < PadState.AxisActions.Length; i++)
                 {
@@ -379,7 +379,8 @@ namespace CupheadOnline.Sync
         private static bool GetButtonDown(Rewired.Player __instance, int actionId, ref bool __result)
         {
             if (RemoteInput.Sampling) return true;
-            if (Session.Role != Role.None && actionId == (int)CupheadButton.Pause && !NativeMenus.AllowMapPause) { __result = false; return false; }
+            if (Session.Role != Role.None && actionId == (int)CupheadButton.Pause && !NativeMenus.AllowPause) { __result = false; return false; }
+            if(__instance.id==0 && !RemoteInput.BlockLocalGame && actionId==(int)CupheadButton.Pause && UI.LocalSettings.NativePauseDown) {__result=true;return false;}
             if(__instance.id==0 && !RemoteInput.BlockLocalGame && actionId==(int)CupheadButton.Cancel && UI.LocalSettings.NativeBackDown) {__result=true;return false;}
             VirtualPad pad = RemoteInput.PadFor(__instance); if (pad != null) { __result = pad.ButtonDown(actionId); return false; }
             if (Block(__instance)) { __result = false; return false; }

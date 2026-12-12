@@ -87,6 +87,8 @@ namespace CupheadOnline.Sync
         internal static void Uninstall()
         {
             Restore();Camera.onPreCull-=BeforeCamera;Camera.onPostRender-=AfterCamera;guests.Clear();guest_anchors.Clear();guest_kinds.Clear();ShotOwnership.Roots.Clear();
+            if(cursor!=null)Object.Destroy(cursor);
+            if(arrow!=null)Object.Destroy(arrow);
         }
         private static void Restore()
         {
@@ -154,7 +156,9 @@ namespace CupheadOnline.Sync
             Vector3 anchor;
             if(Session.Role!=Role.Client || !guest_anchors.TryGetValue(sprite,out anchor))anchor=Anchor(sprite,owner);
             Vector3 point=camera.WorldToScreenPoint(anchor);
-            if(float.IsNaN(point.x)||float.IsNaN(point.y)||point.x<0||point.x>Screen.width)return;
+            // Cuphead uses orthographic cameras with a negative near clip. A visible player can have z == 0.
+            if(float.IsNaN(point.x)||float.IsNaN(point.y)||(!camera.orthographic && point.z<=0) ||
+                point.x< -64 || point.x>Screen.width+64 || point.y< -64 || point.y>Screen.height+64)return;
             if(!has_local || point.y<local_bottom.y){local_bottom=point;has_local=true;}
         }
         internal static void BeginFrame()
@@ -165,23 +169,40 @@ namespace CupheadOnline.Sync
         }
         private static Texture2D Shape(bool is_cursor)
         {
-            int size=is_cursor?24:18;var pixels=new Color32[size*size];
+            const int size=96;
+            var pixels=new Color32[size*size];
+            Color32 ink=new Color32(30,13,32,255),paper=new Color32(255,255,235,255);
+            Color32 gold=new Color32(255,215,36,255),pink=new Color32(255,69,144,255);
             for(int y=0;y<size;y++)for(int x=0;x<size;x++) {
-                bool ink=is_cursor? ((Mathf.Abs(x-11)<=1 && Mathf.Abs(y-11)>=4 && Mathf.Abs(y-11)<=9) ||
-                    (Mathf.Abs(y-11)<=1 && Mathf.Abs(x-11)>=4 && Mathf.Abs(x-11)<=9) ||
-                    (Mathf.Abs(x-11)<=1 && Mathf.Abs(y-11)<=1)) : y>=4 && y<=14 && Mathf.Abs(x-8)<=14-y;
-                if(ink)pixels[y*size+x]=is_cursor?new Color32(255,125,180,255):new Color32(255,220,70,255);
+                float dx=Mathf.Abs(x-47.5f),dy=Mathf.Abs(y-47.5f);
+                int i=y*size+x;
+                if(is_cursor) {
+                    float radius=Mathf.Sqrt(dx*dx+dy*dy),a=Mathf.Min(dx,dy),b=Mathf.Max(dx,dy);
+                    float ring=Mathf.Abs(radius-29);
+                    if(ring<7 || (a<7 && b>12 && b<47) || radius<9)pixels[i]=ink;
+                    if(ring<3 || (a<3 && b>16 && b<44) || radius<5)pixels[i]=paper;
+                    if((a<3 && b>20 && b<44) || radius<4)pixels[i]=pink;
+                } else {
+                    // Unity texture rows start at the bottom. The arrow tip meets the player's feet.
+                    float top=95-y;
+                    if((top>=0 && top<=49 && dx<=top*.91f+2) || (top>=41 && top<=94 && dx<=15))pixels[i]=ink;
+                    if((top>=9 && top<=43 && dx<=(top-8)*.91f) || (top>=39 && top<=88 && dx<=9))pixels[i]=gold;
+                    if(top>=14 && top<=39 && dx<=(top-13)*.91f && dx>=(top-20)*.91f)pixels[i]=paper;
+                    if(top>=41 && top<=84 && dx<3)pixels[i]=paper;
+                }
             }
             var texture=new Texture2D(size,size,TextureFormat.RGBA32,false);
-            texture.name=is_cursor?"Rose aim cursor":"Local player arrow";texture.filterMode=FilterMode.Point;
-            texture.SetPixels32(pixels);texture.Apply();return texture;
+            texture.name=is_cursor?"Rose aim cursor":"Local player arrow";texture.filterMode=FilterMode.Bilinear;
+            texture.wrapMode=TextureWrapMode.Clamp;texture.hideFlags=HideFlags.HideAndDontSave;
+            texture.SetPixels32(pixels);texture.Apply(false,true);return texture;
         }
         internal static void Draw()
         {
             if(Event.current.type!=EventType.Repaint)return;
             GUI.depth=-200;
             has_local=false;
-            bool show_arrow=Session.Role!=Role.None && LocalSettings.LocalArrow.Value && !NativeMenus.BackContext && !LocalSettings.Open && !Overlay.Visible;
+            bool show_arrow=Session.Role!=Role.None && LocalSettings.LocalArrow.Value && NativeMenus.InLevel &&
+                !NativeMenus.BackContext && !LocalSettings.Open && !Overlay.Visible;
             if(show_arrow && Session.Role==Role.Client) {
                 foreach(var pair in guests)Locate(pair.Key,pair.Value);
             } else if(show_arrow && Session.Role==Role.Host) {
@@ -191,23 +212,31 @@ namespace CupheadOnline.Sync
                 }
             }
             arrowSprites.Clear();
-            if(LocalSettings.AimCursor) {
-                if(cursor==null)cursor=Shape(true);
-                Vector3 pos=Input.mousePosition;
-                GUI.DrawTexture(new Rect(pos.x-10,Screen.height-pos.y-10,20,20),cursor);
-            }
+            Color old=GUI.color;GUI.color=Color.white;
             if(show_arrow && has_local) {
                 if(arrow==null)arrow=Shape(false);
-                float x=Mathf.Clamp(local_bottom.x,14,Screen.width-14);
-                float y=Mathf.Clamp(Screen.height-local_bottom.y+5,6,Screen.height-28);
-                GUI.DrawTexture(new Rect(x-9,y,18,18),arrow);
+                float y=Mathf.Round(Mathf.Clamp(Screen.height-local_bottom.y,0,Screen.height-36));
+                float size=Mathf.Min(Mathf.Clamp(LocalSettings.ArrowSize.Value,24,120),Screen.height-y-12);
+                float x=Mathf.Round(Mathf.Clamp(local_bottom.x,size*.46f,Screen.width-size*.46f));
+                GUI.DrawTexture(new Rect(x-size*.5f,y,size,size),arrow);
                 if(arrowStyle==null || arrowSkin!=GUI.skin) {
-                    arrowSkin=GUI.skin;arrowStyle=new GUIStyle(arrowSkin.label) {alignment=TextAnchor.MiddleCenter,fontSize=11};
+                    arrowSkin=GUI.skin;arrowStyle=new GUIStyle(arrowSkin.label) {alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,padding=new RectOffset()};
                     arrowStyle.normal.textColor=new Color(1f,.87f,.27f);
                 }
+                int font=Mathf.Clamp(Mathf.RoundToInt(size*.34f),12,26);
+                arrowStyle.fontSize=font;
                 int local=Session.Role==Role.Client?Session.ClientSlot:1;
-                GUI.Label(new Rect(x-21,y+17,42,16),playerLabels[Mathf.Clamp(local-1,0,2)],arrowStyle);
+                Rect badge=new Rect(x-font,Mathf.Min(y+size-5,Screen.height-font-6),font*2,font+6);
+                GUI.color=new Color32(30,13,32,255);GUI.DrawTexture(badge,Texture2D.whiteTexture);GUI.color=Color.white;
+                GUI.Label(badge,playerLabels[Mathf.Clamp(local-1,0,2)],arrowStyle);
             }
+            if(LocalSettings.AimCursor) {
+                if(cursor==null)cursor=Shape(true);
+                Rect area;Vector2 pos=LocalSettings.AimPoint(out area);
+                float size=Mathf.Clamp(LocalSettings.CrosshairSize.Value,16,120);
+                GUI.DrawTexture(new Rect(pos.x-size*.5f,Screen.height-pos.y-size*.5f,size,size),cursor);
+            }
+            GUI.color=old;
         }
     }
 }

@@ -1,6 +1,15 @@
-# Changes from v0.7.4 to v0.8.1
+# Changes from v0.7.4 to v0.8.2
 
-v0.8.1 is the cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+v0.8.2 is the cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+
+## v0.8.2 — Aiming, player marker, pause and Rose
+
+- Esc and Pause use the game's original level menu. F10 and F11 remain private. Esc closes an open mod page before it can reach the game.
+- A single cursor visibility rule handles fullscreen, windowed mode and private settings. The pink and white crosshair is adjustable in F10 and F11.
+- Ground aiming uses the player's center for facing, native pose and shot direction. The muzzle stays between the player and close targets. Plane peashots and basic lasers follow the cursor, with leftward plane facing.
+- The adjustable F11 marker has a high-contrast arrowhead, shaft and numbered badge under the local player.
+- Rose's equipment front uses the active UI sprite and restores the original plate when another character takes a turn.
+- Full Copy-Paste ZIP and RAR with the multiplayer base, loader, GOG compatibility, Rose animations and updated guide. Protocol 8 and the three-seat limit are unchanged.
 
 ## v0.8.1 — Connection generations, diagnostics and build checks
 
