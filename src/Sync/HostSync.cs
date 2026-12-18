@@ -88,7 +88,7 @@ namespace CupheadOnline.Sync
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (scene.name == LoadHelperScene) return;
+            if (scene.name == LoadHelperScene || UI.NativeShop.Loaded(scene,mode)) return;
             // Bump now (not at end of frame) so audio from the new scene's Awake/Start carries the new serial.
             sceneSerial++;
             sceneDirty = true;
@@ -439,10 +439,9 @@ namespace CupheadOnline.Sync
                 for (int gi = 0; gi < graphicBuffer.Count; gi++)
                 {
                     Graphic g = graphicBuffer[gi];
-                    if (!g.enabled) continue;
+                    if (!g.enabled || UI.PrivatePause.IsPrivate(g.transform)) continue;
                     UiState st;
                     if (!CaptureGraphic(g, canvas, cam, box, out st)) continue;
-                    NativeMenus.RecordShopText(g,st);
                     EmitGraphic(connection,g.GetInstanceID(),ref st,seen,ref refreshBudget,ref inChunk,max);
                 }
             }

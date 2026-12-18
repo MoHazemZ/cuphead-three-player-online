@@ -32,6 +32,10 @@ namespace CupheadOnline.Net
         Characters = 35,
         ReadyRequest = 36,
         NativeMenu = 37,
+        MenuTurn = 38,    // optional host -> guests, shop/equipment player (legacy receivers ignore it)
+        MapActivity = 39, // host -> party, public map activity flags only
+        PersonalCard = 40, // host -> individual visitor, private equipment and shop data
+        CardAction = 41,   // visitor -> host, visit token, slot and item
         MaterialProps = 32,  // host -> client (unreliable) material property values chunk
     }
 
@@ -39,7 +43,7 @@ namespace CupheadOnline.Net
     {
         public const byte Magic0 = 0xC0;
         public const byte Magic1 = 0x9E;
-        public const byte Version = 8;
+        public const byte Version = 9;
         public const int HeaderSize = 13; // magic(2) version(1) ack(2) sack(4) generation(4)
         public const int DefaultPort = 27960;
 

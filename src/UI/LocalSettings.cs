@@ -46,16 +46,36 @@ namespace CupheadOnline.UI
         internal static bool Capturing { get { return capture != null || captureFrame == Time.frameCount; } }
         internal static bool Open { get { return page != Page.Closed; } }
         internal static bool Aiming { get { return mouseAim!=null && mouseAim.Value && !Blocked &&
-            NativeMenus.InLevel && !NativeMenus.BackContext && !SceneLoader.CurrentlyLoading; } }
+            NativeMenus.InLevel && Level.Current!=null && Level.Current.playerMode==PlayerMode.Level &&
+            !NativeMenus.BackContext && !SceneLoader.CurrentlyLoading; } }
         internal static bool AimCursor { get { return Aiming && showCursor.Value; } }
         internal static bool EscapeDown {get {return Input.GetKeyDown(KeyCode.Escape);}}
         internal static bool EscapeHeld {get {return Input.GetKey(KeyCode.Escape);}}
         internal static bool NativePauseDown {get {return EscapeDown && custom!=null && !custom.Value && !Blocked &&
             NativeMenus.InLevel && !NativeMenus.BackContext && NativeMenus.AllowPause;}}
-        internal static bool BlocksNativePause {get {return Open || mask!=0 || Capturing || suppressUntilRelease;}}
+        internal static bool BlocksNativePause {get {return Open || PrivatePause.Open || mask!=0 || Capturing || suppressUntilRelease;}}
+        internal static bool CanUseMenu {get {return !Open && !Capturing && !Overlay.Visible && !suppressUntilRelease && !NativeOnlineMenu.IsOpen;}}
+        internal static bool OtherPause {get {return (mask & ~(1<<((Session.Role==Role.Client?Session.ClientSlot:1)-1)))!=0;}}
+        internal static bool MenuButton(CupheadButton button,bool down)
+        {
+            if(!CanUseMenu || !Application.isFocused)return false;
+            if(button==CupheadButton.Cancel && (down?EscapeDown:EscapeHeld))return true;
+            if(button==CupheadButton.Pause && !custom.Value && (down?EscapeDown:EscapeHeld))return true;
+            if(custom.Value) {
+                foreach(var binding in bindings)if(binding.action==(int)button)return down?binding.Down:binding.Held;
+                return false;
+            }
+            if(!Rewired.ReInput.isReady)return false;
+            bool before=RemoteInput.Sampling;
+            try {
+                RemoteInput.Sampling=true;
+                var local=Rewired.ReInput.players.GetPlayer(0);
+                return local!=null && (down?local.GetButtonDown((int)button):local.GetButton((int)button));
+            } finally {RemoteInput.Sampling=before;}
+        }
         internal static bool NativeBackDown {get {return EscapeDown && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
         internal static bool NativeBackHeld {get {return EscapeHeld && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
-        private static bool Blocked { get { return Open || mask != 0 || Overlay.Visible || !Application.isFocused || suppressUntilRelease; } }
+        private static bool Blocked { get { return Open || PrivatePause.Open || mask != 0 || Overlay.Visible || !Application.isFocused || suppressUntilRelease; } }
         internal static bool NativeMenuDirection(int action,bool down)
         {
             if(custom==null || custom.Value || Blocked || !NativeMenus.BackContext)return false;
@@ -74,7 +94,7 @@ namespace CupheadOnline.UI
         {
             var config = Plugin.Instance.Config;
             custom = config.Bind("Local controls", "Use custom keyboard", false, "Use the F10 bindings for the local seat.");
-            mouseAim = config.Bind("Local controls", "Aim at cursor", false, "Point ground weapons and plane peashots at the cursor.");
+            mouseAim = config.Bind("Local controls", "Aim at cursor", false, "Choose a shooting direction on foot. Planes use the original controls.");
             TeammateOpacity=config.Bind("Local display","Teammate opacity",.4f,"Other characters opacity on this computer, from 0 to 1.");
             LocalArrow=config.Bind("Local display","Arrow below my character",true,"Mark the character controlled on this computer.");
             ArrowSize=config.Bind("Local display","Player marker size",52,"Arrow height in pixels (24 to 120).");
@@ -171,9 +191,37 @@ namespace CupheadOnline.UI
         }
         internal static PadState GuestInput()
         {
+            if(PersonalMenus.LocalOpen || ClientMirror.Loading || SceneLoader.CurrentlyLoading)return blocked.Latest;
             var pad = LocalPad();
             return pad == null ? null : pad.Latest;
         }
+        internal static bool ClearEquipmentDown {get {return custom.Value ? unequip.Down : MenuButton(CupheadButton.EquipMenu,true);}}
+        internal static bool CustomKeys {get {return custom.Value;}}
+        internal static string PromptKey(CupheadButton action) {
+            string key=null;
+            if(custom.Value) {
+                var binding=action==CupheadButton.EquipMenu?unequip:bindings.Find(b=>b.action==(int)action);
+                if(binding!=null) {
+                    var code=binding.first.Value!=KeyCode.None?binding.first.Value:binding.second.Value;
+                    if(code!=KeyCode.None)key=code.ToString().ToUpperInvariant();
+                }
+            } else if(Rewired.ReInput.isReady) {
+                // Guests send local player zero's input even when assigned to P2 or P3.
+                key=CupheadInput.InputDisplayForButton(action,0).text;
+            }
+            if(string.IsNullOrEmpty(key))return action==CupheadButton.Cancel?"ESC":"UNBOUND";
+            switch(key) {
+                case "RETURN":return "ENTER";
+                case "ESCAPE":return "ESC";
+                case "LEFTSHIFT":return "L SHIFT";
+                case "RIGHTSHIFT":return "R SHIFT";
+                case "MOUSE0":return "LMB";
+                case "MOUSE1":return "RMB";
+                case "MOUSE2":return "MMB";
+                default:return key;
+            }
+        }
+        internal static bool PartyPaused {get {return mask!=0 || PrivatePause.Open || Open;}}
         private static void Freeze(bool value)
         {
             if (value && !ownsFreeze && PauseManager.state == PauseManager.State.Unpaused)
@@ -196,7 +244,7 @@ namespace CupheadOnline.UI
         internal static void ReceiveMask(int value) { mask = value & 7; }
         internal static void ClientConnected()
         {
-            if (!Open) return;
+            if (!Open && !PrivatePause.Open) return;
             var request=new NetWriter(1); request.Bool(true);
             Session.Connection.SendReliable(MsgType.PrivatePause,request);
         }
@@ -204,6 +252,7 @@ namespace CupheadOnline.UI
         internal static void OpenDisplay() { SetPage(Page.Display); }
         internal static void EndSession()
         {
+            PrivatePause.Reset();
             mask = 0; page = Page.Closed; capture = null; Freeze(false); NativeMenus.Reset();
         }
         private static void SetPage(Page next)
@@ -219,14 +268,21 @@ namespace CupheadOnline.UI
             if (before == Open) return;
             if (Open) { Overlay.Visible = false; keyboard.Reset(); }
             else suppressUntilRelease = true;
-            if (Session.Role == Role.Host) SetSlotPaused(1,Open);
-            else if (Session.Role == Role.None) Freeze(Open);
+            UpdatePause();
+        }
+        internal static void UpdatePause()
+        {
+            bool paused=Open || PrivatePause.Open;
+            if(!paused)suppressUntilRelease=true;
+            if (Session.Role == Role.Host) SetSlotPaused(1,paused);
+            else if (Session.Role == Role.None) Freeze(paused);
             else if (Session.State == LinkState.Connected)
-            { var w = new NetWriter(1); w.Bool(Open); Session.Connection.SendReliable(MsgType.PrivatePause,w); }
+            { var w = new NetWriter(1); w.Bool(paused); Session.Connection.SendReliable(MsgType.PrivatePause,w); }
         }
         internal static void Tick()
         {
             if (suppressUntilRelease && !EscapeHeld && !controls.Held && !display.Held && !Input.GetMouseButton(0)) suppressUntilRelease = false;
+            PrivatePause.CheckScene();
             if (Capturing || !Application.isFocused) return;
             if(EscapeDown) {
                 if(Open){SetPage(Page.Closed);return;}
@@ -234,19 +290,20 @@ namespace CupheadOnline.UI
             }
             if (controls.Down) { SetPage(page == Page.Controls ? Page.Closed : Page.Controls); return; }
             if (display.Down) { SetPage(page == Page.Display ? Page.Closed : Page.Display); return; }
+            PrivatePause.Tick();
             if(!Blocked && Session.Role!=Role.Client) {
                 if(zoomOut.Down)Cuphead8Mod.ChangeCameraScale(.1f);
                 if(zoomIn.Down)Cuphead8Mod.ChangeCameraScale(-.1f);
                 if(zoomReset.Down)Cuphead8Mod.ResetCameraScale();
             }
-            // Native level and map menus consume Pause through Rewired, including guest input.
+            // A settings shortcut never toggles a second menu underneath it.
             if (Open && pause.Down) SetPage(Page.Closed);
         }
         internal static void Draw()
         {
             if (!Open)
             {
-                if (mask != 0)
+                if (mask != 0 && (!PrivatePause.Open || OtherPause))
                 {
                     string who = "";
                     for (int i=0;i<3;i++) if ((mask & (1<<i))!=0) who += (who.Length==0?"":", ")+"P"+(i+1);
@@ -290,6 +347,7 @@ namespace CupheadOnline.UI
                 {
                     custom.Value=GUILayout.Toggle(custom.Value,"Use custom keyboard and mouse bindings");
                     mouseAim.Value=GUILayout.Toggle(mouseAim.Value,"Aim weapons at cursor");
+                    GUILayout.Label("On foot only. Stop or hold Lock to fire behind you.");
                     showCursor.Value=GUILayout.Toggle(showCursor.Value,"Show aim cursor");
                     scroll=GUILayout.BeginScrollView(scroll);
                     SizeSlider("Crosshair",CrosshairSize,16);

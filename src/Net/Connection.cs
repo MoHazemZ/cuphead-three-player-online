@@ -131,7 +131,8 @@ namespace CupheadOnline.Net
 
         private static bool IsWorldMessage(MsgType type)
         {
-            return type != MsgType.Hello && type != MsgType.Welcome && type != MsgType.Reject &&
+            return type != MsgType.PersonalCard && type != MsgType.CardAction &&
+                type != MsgType.Hello && type != MsgType.Welcome && type != MsgType.Reject &&
                 type != MsgType.Bye && type != MsgType.Input && type != MsgType.SceneReady &&
                 type != MsgType.Ping && type != MsgType.Pong && type != MsgType.PrivatePause;
         }

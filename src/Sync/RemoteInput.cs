@@ -345,6 +345,7 @@ namespace CupheadOnline.Sync
         internal static VirtualPad PadFor(Rewired.Player p)
         {
             if (p == null) return null;
+            if (PersonalMenus.Block(p.id)) return PersonalMenus.EmptyPad;
             if (DriveHostPlayerTwo && p.id == 1) return Remote;
             if (DriveHostPlayerThree && p.id == 2) return RemoteThree;
             if (TestDriver.HostPad != null && p.id == 0) return TestDriver.HostPad;
@@ -379,6 +380,7 @@ namespace CupheadOnline.Sync
         private static bool GetButtonDown(Rewired.Player __instance, int actionId, ref bool __result)
         {
             if (RemoteInput.Sampling) return true;
+            if (PersonalMenus.Block(__instance.id)) {__result=false;return false;}
             if (Session.Role != Role.None && actionId == (int)CupheadButton.Pause && !NativeMenus.AllowPause) { __result = false; return false; }
             if(__instance.id==0 && !RemoteInput.BlockLocalGame && actionId==(int)CupheadButton.Pause && UI.LocalSettings.NativePauseDown) {__result=true;return false;}
             if(__instance.id==0 && !RemoteInput.BlockLocalGame && actionId==(int)CupheadButton.Cancel && UI.LocalSettings.NativeBackDown) {__result=true;return false;}

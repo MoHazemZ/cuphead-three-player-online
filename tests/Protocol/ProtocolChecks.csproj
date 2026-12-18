@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../../src/Net/Protocol.cs" Link="Production/Protocol.cs" />
     <Compile Include="../../src/Net/Connection.cs" Link="Production/Connection.cs" />
+    <Compile Include="../../src/Net/RoomDiscovery.cs" Link="Production/RoomDiscovery.cs" />
     <Compile Include="ProtocolChecks.cs" />
     <Compile Include="Stubs.cs" />
   </ItemGroup>

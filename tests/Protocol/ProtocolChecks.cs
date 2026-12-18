@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -89,16 +90,16 @@ internal static class TestSuite
     }
     static void HeaderGolden()
     {
-        Require(Protocol.Version==8 && Protocol.HeaderSize==13,"update golden packet tests when intentionally changing the protocol");
+        Require(Protocol.Version==9 && Protocol.HeaderSize==13,"update golden packet tests when intentionally changing the protocol");
         byte[] header=Ack(0x1234,0x89ABCDEF,0x13579BDF);
-        Equal(header,new byte[]{0xC0,0x9E,8,0x34,0x12,0xEF,0xCD,0xAB,0x89,0xDF,0x9B,0x57,0x13},"v8 header endian/layout");
-        Require(Protocol.IsHello(header,header.Length) && !Protocol.IsHello(header,header.Length-1),"v8 minimum header length");
-        byte[] older=(byte[])header.Clone();older[2]=7;Require(!Protocol.IsHello(older,older.Length),"older protocol accepted");
+        Equal(header,new byte[]{0xC0,0x9E,9,0x34,0x12,0xEF,0xCD,0xAB,0x89,0xDF,0x9B,0x57,0x13},"v9 header endian/layout");
+        Require(Protocol.IsHello(header,header.Length) && !Protocol.IsHello(header,header.Length-1),"v9 minimum header length");
+        byte[] older=(byte[])header.Clone();older[2]=8;Require(!Protocol.IsHello(older,older.Length),"older protocol accepted");
         byte[] opener=ReliablePacket(0,(byte)MsgType.Hello,new byte[]{42,0,0,0},42);
         Require(Protocol.IsConnectRequest(opener,opener.Length),"valid reliable sequence-zero opener not classified");
         byte[] nonzero=ReliablePacket(1,(byte)MsgType.Hello,new byte[]{42,0,0,0},42);Require(!Protocol.IsConnectRequest(nonzero,nonzero.Length),"nonzero sequence classified as opener");
         opener[Protocol.HeaderSize]=0;Require(!Protocol.IsConnectRequest(opener,opener.Length),"unreliable Hello classified as opener");
-        Pass("protocol v8 13-byte header golden endian layout, generation field, older-version rejection and opener framing");
+        Pass("protocol v9 13-byte header golden endian layout, generation field, older-version rejection and opener framing");
     }
     static void UnreliableLifetime()
     {
@@ -114,7 +115,7 @@ internal static class TestSuite
             for(int i=0;i<expected.Count;i++)Equal(messages[i].Payload,expected[i],"arena growth/cross-message corruption "+i);
             t.Outgoing.Clear();c.SendUnreliable(MsgType.Input,Writer(new byte[]{91,92}));c.Flush();messages=Decode(t);Require(messages.Count==1,"queue not reset after flush");Equal(messages[0].Payload,new byte[]{91,92},"queue reset payload");
             t.Outgoing.Clear();int boundary=t.MaxDatagramSize-Protocol.HeaderSize-4;byte[] edge=Payload(boundary,0x22);
-            Require(c.MaxUnreliablePayload+Protocol.HeaderSize+6==t.MaxDatagramSize,"caller payload budget did not account for v8 header");
+            Require(c.MaxUnreliablePayload+Protocol.HeaderSize+6==t.MaxDatagramSize,"caller payload budget did not account for v9 header");
             c.SendUnreliable(MsgType.Input,Writer(edge));c.SendUnreliable(MsgType.Input,Writer(Payload(boundary+1,0x44)));c.Flush();messages=Decode(t);
             Require(messages.Count==1 && t.Outgoing.Count==1 && t.Outgoing[0].Length==t.MaxDatagramSize,"MTU boundary or one-byte oversize handling changed");Equal(messages[0].Payload,edge,"MTU boundary payload corrupted");
         }
@@ -134,6 +135,24 @@ internal static class TestSuite
             Equal(Decode(t1)[0].Payload,original,"opposite flush order P2");Equal(Decode(t2)[0].Payload,original,"opposite flush order P3");
         }
         Pass("independent P2/P3 world queues and both flush orders");
+    }
+    static void PrivateCards()
+    {
+        var a=new MemoryTransport();var b=new MemoryTransport();
+        using(var second=new Connection(a))using(var third=new Connection(b)) {
+            second.MirrorWorldTo=third;
+            second.SendReliable(MsgType.PersonalCard,Writer(new byte[]{2,11}));
+            third.SendReliable(MsgType.PersonalCard,Writer(new byte[]{3,22}));
+            second.SendReliable(MsgType.MapActivity,Writer(new byte[]{0,5,9}));
+            third.Flush();second.Flush();
+            foreach(var t in new[]{a,b}) {
+                var messages=Decode(t);
+                Require(messages.Count==2 && messages[0].Type==(byte)MsgType.PersonalCard,"private card leaked between seats");
+                Equal(messages[0].Payload,t==a?new byte[]{2,11}:new byte[]{3,22},"personal inventory routed to wrong seat");
+                Require(messages[1].Type==(byte)MsgType.MapActivity && messages[1].Sequence==1,"missing shared map activity");
+            }
+        }
+        Pass("personal cards stay on their own connection and both guests see map activity");
     }
     static void ReliableLifetime()
     {
@@ -210,12 +229,52 @@ internal static class TestSuite
         var disposed=new Connection(new MemoryTransport());disposed.Dispose();bool disposed_rejected=false;try{disposed.BeginHandshake(42);}catch(ObjectDisposedException){disposed_rejected=true;}Require(disposed_rejected,"disposed connection accepted handshake");
         Pass("client handshake rejects stale ACK/data until callback accepts Welcome, preserves other requests, isolates trailing data, and delivers Reject");
     }
+    static void Discovery()
+    {
+        var query=new byte[RoomDiscovery.Size];
+        RoomDiscovery.MakeQuery(query);
+        var reply=(byte[])query.Clone();
+        Require(!Protocol.IsConnectRequest(query,query.Length),"search claimed a gameplay slot");
+        Require(!RoomDiscovery.Answer(reply,23,17,29830,true,3),"short search");
+        Require(!RoomDiscovery.Answer(reply,24,17,65535,true,3),"overflowing P3");
+        Require(RoomDiscovery.Answer(reply,24,17,29830,true,3),"no search response");
+        Require(!RoomDiscovery.Answer(reply,24,17,29830,true,3),"reply loop");
+        var lan=new IPEndPoint(IPAddress.Parse("192.168.2.10"),RoomDiscovery.Port);
+        var vpn=new IPEndPoint(IPAddress.Parse("26.1.2.3"),RoomDiscovery.Port);
+        var rooms=new List<RoomDiscovery.Room>();
+        foreach(int bad in new[]{0,3,4,5,8,11,15,22,23}) {
+            var invalid=(byte[])reply.Clone();invalid[bad]^=128;
+            RoomDiscovery.Record(rooms,query,invalid,24,lan,0);
+        }
+        RoomDiscovery.Record(rooms,query,reply,23,lan,0);
+        RoomDiscovery.Record(rooms,query,reply,24,new IPEndPoint(lan.Address,27960),0);
+        Require(rooms.Count==0,"invalid discovery response accepted");
+        RoomDiscovery.Record(rooms,query,reply,24,lan,1);
+        RoomDiscovery.Record(rooms,query,reply,24,vpn,1);
+        RoomDiscovery.Record(rooms,query,reply,24,lan,2);
+        Require(rooms.Count==1 && rooms[0].Network=="RADMIN" && rooms[0].Endpoint.Port==29830 && rooms[0].Seats==3,"multi-adapter room");
+        reply[23]=2;RoomDiscovery.Record(rooms,query,reply,24,vpn,3);
+        Require(rooms.Count==1 && rooms[0].Seats==2,"P2 seat incorrectly open");
+        reply=(byte[])query.Clone();
+        Require(RoomDiscovery.Answer(reply,24,18,65535,false,3),"2P room");
+        RoomDiscovery.Record(rooms,query,reply,24,lan,1);
+        Require(rooms.Count==2 && rooms[1].Seats==1 && !rooms[1].Three,"P3 advertised for a 2P room");
+        for(int id=19;id<70;id++) {
+            reply=(byte[])query.Clone();
+            RoomDiscovery.Answer(reply,24,(uint)id,2000,true,0);
+            RoomDiscovery.Record(rooms,query,reply,24,lan,1);
+        }
+        Require(rooms.Count==32,"room limit");
+        Pass("LAN and Radmin search, challenge, seats, deduplication and bounds");
+    }
     public static int Main(string[] args)
     {
         string output=args.Length>0?args[0]:null;
         try {
+            Discovery();
+            PrivateCards();
             Codecs();HeaderGolden();UnreliableLifetime();MirroredLifetime();ReliableLifetime();RestartOwnership();ClientHandshakeIsolation();Require(CupheadOnline.Plugin.Log.Errors.Count==0,"unexpected production protocol logs: "+string.Join(";",CupheadOnline.Plugin.Log.Errors));
-            var result=new{status="PASS",runtime=System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),assembly=Assembly.GetExecutingAssembly().GetName().Name,scope="Links actual src/Net/Protocol.cs and Connection.cs; stubs only for Plugin.Log and IDatagramTransport. No Unity/game binaries or session simulation.",protocol_version=Protocol.Version,gates=passed,float_cases=floatCases,string_cases=stringCases,packet_messages_checked=packetCases,codec_sha256=Convert.ToHexString(SHA256.HashData(codecBytes.ToArray())).ToLowerInvariant(),packet_sha256=Convert.ToHexString(SHA256.HashData(packetBytes.ToArray())).ToLowerInvariant()};
+            var result=new{status="PASS",runtime=System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),assembly=Assembly.GetExecutingAssembly().GetName().Name,scope="Links production Protocol.cs, Connection.cs and RoomDiscovery.cs; stubs only for Plugin.Log and IDatagramTransport. No Unity/game binaries or session simulation.",protocol_version=Protocol.Version,gates=passed,float_cases=floatCases,string_cases=stringCases,packet_messages_checked=packetCases,codec_sha256=Convert.ToHexString(SHA256.HashData(codecBytes.ToArray())).ToLowerInvariant(),packet_sha256=Convert.ToHexString(SHA256.HashData(packetBytes.ToArray())).ToLowerInvariant()};
             string json=JsonSerializer.Serialize(result,new JsonSerializerOptions{WriteIndented=true});if(output!=null){Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));File.WriteAllText(output,json);}Console.WriteLine(json);return 0;
         } catch(Exception error) {string json=JsonSerializer.Serialize(new{status="FAIL",error=error.ToString(),gates_passed=passed},new JsonSerializerOptions{WriteIndented=true});if(output!=null){Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));File.WriteAllText(output,json);}Console.Error.WriteLine(json);return 1;}
     }

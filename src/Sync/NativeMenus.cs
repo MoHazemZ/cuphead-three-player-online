@@ -15,21 +15,54 @@ namespace CupheadOnline.Sync
         private static byte remote_context;
         private static readonly FieldInfo pause_field=AccessTools.Field(typeof(MapUI),"pauseUI");
         private static readonly FieldInfo shopper_field=AccessTools.Field(typeof(ShopScene),"activeShopper");
+        private static readonly FieldInfo equipmentSeat=AccessTools.Field(typeof(AbstractEquipUI),"activeEquipmentPlayer");
+        private static int lastTurn;
+        private static byte turnContext,turnSeat;
+        private static GUIStyle turnStyle;
+        private static GUISkin turnSkin;
+        private static string turnLabel;
         private static readonly FieldInfo players_field=AccessTools.Field(typeof(ShopScene),"eightPlayers");
         private static readonly MethodInfo item_getter=AccessTools.PropertyGetter(typeof(ShopScenePlayer),"CurrentItem");
         private static readonly string[] text_fields={"displayNameText","subText","descriptionText"};
         private static readonly FieldInfo[] text_members={AccessTools.Field(typeof(ShopScenePlayer),"displayNameText"),AccessTools.Field(typeof(ShopScenePlayer),"subText"),AccessTools.Field(typeof(ShopScenePlayer),"descriptionText")};
         private static readonly Dictionary<TMPro.TextMeshProUGUI,Text> shop_texts=new Dictionary<TMPro.TextMeshProUGUI,Text>();
-        private sealed class ShopLabel {public Text text;public UiState state;public int frame;}
-        private static readonly Dictionary<int,ShopLabel> shop_labels=new Dictionary<int,ShopLabel>();
-        internal static void RecordShopText(Graphic graphic,UiState state)
+        private static string shopName,shopSub,shopPrice,shopDescription,shopHeading;
+        private static ShopScenePlayer displayedShopper;
+        private static ShopSceneItem displayedItem;
+        private static bool displayedPurchased;
+        private static int displayedLanguage=-1;
+        private static GUIStyle titleStyle,subStyle,descStyle,priceStyle;
+        private static GUISkin shopSkin;
+
+        // P1's sliding door can hide all or part of the canvas. Read the live selection
+        // even before the first world snapshot, and independently of UI masks, join order or N.
+        private static void ReadSelection(ShopScenePlayer player)
         {
-            Text text=graphic as Text;if(text==null || ShopScene.Current==null)return;
-            bool owned=false;foreach(var candidate in shop_texts.Values)if(candidate==text){owned=true;break;}
-            if(!owned)return;
-            ShopLabel label;int id=text.GetInstanceID();
-            if(!shop_labels.TryGetValue(id,out label)){label=new ShopLabel();shop_labels[id]=label;}
-            label.text=text;label.state=state;label.frame=Time.frameCount;
+            var item=player.items!=null && player.items.Count>0?(ShopSceneItem)item_getter.Invoke(player,null):null;
+            bool purchased=item!=null && item.Purchased;
+            if(player==displayedShopper && ReferenceEquals(item,displayedItem) && displayedPurchased==purchased &&
+                displayedLanguage==(int)Localization.language && !string.IsNullOrEmpty(shopName))return;
+            displayedShopper=player;displayedItem=item;displayedPurchased=purchased;displayedLanguage=(int)Localization.language;
+            shopPrice="";
+            if(item==null || purchased) {
+                string key=item==null?"out_of_stock_":"item_purchased_";
+                shopName=Localization.Translate(key+"name").text;
+                shopSub=Localization.Translate(key+"subtext").text;
+                shopDescription=Localization.Translate(key+"description").text;
+            } else {
+                shopPrice=item.Value+" "+(item.Value==1?"COIN":"COINS");
+                if(item.charm==Charm.charm_curse) {
+                    shopName=Localization.Translate("charm_broken_name").text;
+                    shopSub=Localization.Translate("charm_broken_subtext").text;
+                    shopDescription=Localization.Translate("charm_broken_description").text;
+                } else {
+                    shopName=item.DisplayName;shopSub=item.Subtext;shopDescription=item.Description;
+                }
+            }
+            shopName=(shopName??"").ToUpper().Replace("\n"," ");
+            shopSub=(shopSub??"").Replace("\\n","\n");
+            shopDescription=(shopDescription??"").Replace("\\n","\n");
+            shopHeading=shopName+"\n"+shopPrice+"\n"+shopSub;
         }
         private static void ReadableShop(ShopScenePlayer player)
         {
@@ -78,7 +111,7 @@ namespace CupheadOnline.Sync
                 AbstractEquipUI.Current.AlternativeEquipmentOpen || AbstractEquipUI.Current.state!=AbstractPauseGUI.State.Unpaused);}}
         private static bool NativePage {get {
             if(Session.Role==Role.Client)return remote_context!=0;
-            if(Level.Current!=null && PauseManager.state==PauseManager.State.Paused)return true;
+            if(Level.Current!=null && PauseManager.state==PauseManager.State.Paused && !UI.LocalSettings.BlocksNativePause)return true;
             if(ShopScene.Current!=null || Equipment)return true;
             if(Map.Current!=null) {
                 if(Map.Current.CurrentState!=Map.State.Ready)return true;
@@ -88,12 +121,17 @@ namespace CupheadOnline.Sync
                 if(SpeechBubble.Instance!=null && SpeechBubble.Instance.displayState==SpeechBubble.DisplayState.WaitForSelection)return true;
                 if(MapUI.Current!=null) {
                     var pause=pause_field.GetValue(MapUI.Current) as MapPauseUI;
-                    if(pause!=null && pause.state!=AbstractPauseGUI.State.Unpaused)return true;
+                    if(pause!=null && pause.state!=AbstractPauseGUI.State.Unpaused && !UI.PrivatePause.Open)return true;
                 }
             }
             return false;
         }}
         internal static bool BackContext {get {return MenuScene || NativePage || previousBackPage;}}
+        internal static bool CanOpenLocalPause {get {
+            if(SceneLoader.CurrentlyLoading || ClientMirror.Loading || NativePage || previousBackPage)return false;
+            if(DisplayScene.StartsWith("scene_map",StringComparison.Ordinal))return Map.Current!=null;
+            return InLevel && (Session.Role==Role.Client || (Level.Current.Started && !Level.Current.Ending));
+        }}
         internal static bool InLevel {get {return Session.Role==Role.Client
             ? ClientMirror.Mirroring && !ClientMirror.Loading && DisplayScene.StartsWith("scene_level",StringComparison.Ordinal)
             : Level.Current!=null && CupheadLevelCamera.Current!=null;}}
@@ -111,20 +149,31 @@ namespace CupheadOnline.Sync
         internal static void Send(Connection connection)
         {
             byte context=(byte)(Equipment?2:NativePage?1:0);
+            int turn=context==2 && AbstractEquipUI.Current!=null?(int)equipmentSeat.GetValue(AbstractEquipUI.Current)+1:0;
             string title="", description="";
             ShopScene shop=ShopScene.Current;
             if(shop!=null) {
                 int seat=(int)shopper_field.GetValue(shop);
+                turn=seat+1;
                 var players=(ShopScenePlayer[])players_field.GetValue(shop);
-                if(seat>=0 && seat<3 && players!=null && players[seat]!=null && players[seat].items!=null && players[seat].items.Count>0) {
+                if(seat>=0 && seat<3 && players!=null && seat<players.Length && players[seat]!=null && players[seat].items!=null) {
+                    ReadSelection(players[seat]);
                     ReadableShop(players[seat]);
-                    var item=(ShopSceneItem)item_getter.Invoke(players[seat],null);
-                    if(item!=null){title=item.DisplayName+" - "+item.Subtext;description=item.Description.Replace("\\n","\n");}
+                    title=shopHeading;description=shopDescription;
                 }
             }
-            if(shop==null && shop_texts.Count>0){shop_texts.Clear();shop_labels.Clear();}
+            if(shop==null && displayedShopper is object){shop_texts.Clear();displayedShopper=null;displayedItem=null;}
             item_title=title;item_description=description;
-            if(context==last_context && title==last_title && description==last_description && Time.unscaledTime-last_sent<1f)return;
+            if(turn<1 || turn>3)turn=0;
+            bool refresh=Time.unscaledTime-last_sent>=1f;
+            if(turn==lastTurn && context==last_context && title==last_title && description==last_description && !refresh)return;
+            // The original host draws its turn banner with OnGUI. It never appears in the captured canvas.
+            // Keep the old NativeMenu packet intact so earlier readers still handle Back.
+            if(turn!=lastTurn || (turn!=0 && (context!=last_context || refresh))) {
+                var owner=new NetWriter(2);owner.U8(context);owner.U8((byte)turn);
+                connection.SendReliable(MsgType.MenuTurn,owner);
+                lastTurn=turn;
+            }
             last_context=context;last_title=title;last_description=description;last_sent=Time.unscaledTime;
             var w=new NetWriter();w.U8(context);w.Str(title);w.Str(description);
             connection.SendReliable(MsgType.NativeMenu,w);
@@ -134,32 +183,105 @@ namespace CupheadOnline.Sync
             byte context=r.U8();string title=r.Str(),description=r.Str();
             if(r.Remaining!=0 || context>2)return;
             remote_context=context;item_title=title;item_description=description;
+            // Three lines keep the wire shape of the existing heading and description intact.
+            // Older hosts send a single line, so leave their original card visible.
+            int first=title.IndexOf('\n'),second=title.IndexOf('\n',first+1);
+            shopName=null;
+            if(context==1 && first>0 && second>first) {
+                shopName=title.Substring(0,first);
+                shopPrice=title.Substring(first+1,second-first-1);
+                shopSub=title.Substring(second+1);
+                shopDescription=description;
+            }
         }
-        internal static void Reset() {previousBackPage=false;remote_context=0;last_title=last_description=null;item_title=item_description="";}
+        internal static void ReceiveTurn(NetReader r)
+        {
+            if(r.Remaining!=2)return;
+            byte context=r.U8(),seat=r.U8();
+            if(context>2 || seat>3)return;
+            turnContext=context;turnSeat=seat;
+            if(seat==0 || context==0){turnLabel=null;return;}
+            turnLabel=(seat==Session.ClientSlot?"YOUR TURN    |    ":"")+CharacterSelection.SeatLabel(seat)+
+                (context==2?"    EQUIPMENT":"    SHOP");
+        }
+        internal static void Reset()
+        {
+            previousBackPage=false;remote_context=turnContext=turnSeat=0;lastTurn=0;turnLabel=null;
+            last_title=last_description=null;item_title=item_description="";
+            shopName=null;displayedItem=null;displayedShopper=null;shop_texts.Clear();
+        }
+        private static void DrawGuestTurn()
+        {
+            if(turnLabel==null || turnContext!=remote_context || ClientMirror.Loading || !ClientMirror.Mirroring ||
+                UI.LocalSettings.BlocksNativePause || UI.Overlay.Visible || Event.current.type!=EventType.Repaint)return;
+            if(!DisplayScene.StartsWith(turnContext==2?"scene_map":"scene_shop",StringComparison.Ordinal))return;
+            if(turnStyle==null || turnSkin!=GUI.skin) {
+                turnSkin=GUI.skin;
+                turnStyle=new GUIStyle(GUI.skin.box) {alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
+            }
+            turnStyle.fontSize=Mathf.Clamp(Screen.height/55,12,20);
+            turnStyle.normal.textColor=turnSeat==Session.ClientSlot?new Color(1f,.86f,.36f):Color.white;
+            float width=Mathf.Min(Screen.width-16,turnStyle.fontSize*23),height=turnStyle.fontSize+13;
+            GUI.Box(new Rect((Screen.width-width)*.5f,4,width,height),turnLabel,turnStyle);
+        }
         internal static void Draw()
         {
-            if(Session.Role!=Role.Host || item_title.Length==0 ||
-                !SceneManager.GetActiveScene().name.StartsWith("scene_shop") || UI.LocalSettings.Open || UI.Overlay.Visible)return;
-            // Draw P1's shop lettering using the same screen-space rectangles sent to guests.
-            // This bypasses the inherited shop canvas's alpha-mask occlusion without touching input.
-            Rect box=Letterbox.Pixels();int drawn=0;
-            foreach(var label in shop_labels.Values) {
-                if(label.text==null || !label.text.gameObject.activeInHierarchy || Time.frameCount-label.frame>2)continue;
-                UiState state=label.state;
-                var label_style=new GUIStyle(GUI.skin.label) {font=label.text.font,
-                    fontSize=Mathf.Max(1,Mathf.RoundToInt(state.FontSize*box.height)),
-                    alignment=(TextAnchor)state.Alignment,wordWrap=false,richText=state.RichText};
-                label_style.normal.textColor=state.Color;
-                GUI.Label(new Rect(box.x+state.CX*box.width-state.W*box.width/2,
-                    Screen.height-(box.y+state.CY*box.height)-state.H*box.height/2,
-                    state.W*box.width,state.H*box.height),state.Text,label_style);
-                drawn++;
+            if(Session.Role==Role.Client) {
+                if(Event.current.type!=EventType.Repaint || UI.LocalSettings.Open || UI.Overlay.Visible || ClientMirror.Loading || !ClientMirror.Mirroring)return;
+                DrawGuestTurn();
+                if(remote_context==1 && DisplayScene.StartsWith("scene_shop",StringComparison.Ordinal))DrawShopPanel();
+                return;
             }
-            if(drawn>0)return;
-            float width=Mathf.Min(780,Screen.width-48),height=Mathf.Clamp(Screen.height*.13f,78,130);
-            var style=new GUIStyle(GUI.skin.box) {wordWrap=true, alignment=TextAnchor.MiddleCenter,fontSize=Mathf.Clamp(Screen.height/45,14,24)};
-            style.normal.textColor=Color.white;
-            GUI.Box(new Rect((Screen.width-width)/2,Screen.height-height-70,width,height),item_title+"\n"+item_description,style);
+            if(Event.current.type!=EventType.Repaint || UI.LocalSettings.Open || UI.Overlay.Visible || SceneLoader.CurrentlyLoading)return;
+            ShopScene shop=ShopScene.Current;
+            if(shop==null)return;
+            int seat=(int)shopper_field.GetValue(shop);
+            var players=(ShopScenePlayer[])players_field.GetValue(shop);
+            if(seat<0 || seat>=3 || players==null || seat>=players.Length)return;
+            var player=players[seat];
+            if(player==null || !player.gameObject.activeInHierarchy || player.items==null)return;
+            ReadSelection(player);
+            DrawShopPanel();
+        }
+        private static void DrawShopPanel()
+        {
+            if(string.IsNullOrEmpty(shopName))return;
+            Rect box=Letterbox.Pixels();
+            float x=box.x+box.width*.047f, y=Screen.height-box.y-box.height*.316f;
+            float w=box.width*.425f,h=box.height*.236f;
+            if(w<1 || h<1)return;
+            if(shopSkin!=GUI.skin || titleStyle==null || titleStyle.font==null || descStyle.font==null) {
+                shopSkin=GUI.skin;
+                titleStyle=Chalk("CupheadVogue-ExtraBold",new Color(1f,.94f,.77f));
+                subStyle=Chalk("CupheadVogue-ExtraBold",Color.white);
+                descStyle=Chalk("CupheadMemphis-Medium",new Color(.97f,.96f,.9f));
+                priceStyle=Chalk("CupheadMemphis-Medium",new Color(1f,.81f,.32f));
+            }
+            var before=GUI.color;
+            GUI.color=new Color(.36f,.25f,.18f,1);GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);
+            GUI.color=new Color(.122f,.135f,.134f,1);GUI.DrawTexture(new Rect(x+2,y+2,w-4,h-4),Texture2D.whiteTexture);
+            GUI.color=Color.white;
+            ChalkLine(new Rect(x+w*.04f,y+h*.04f,w*.69f,h*.23f),shopName,titleStyle,h*.2f);
+            ChalkLine(new Rect(x+w*.73f,y+h*.04f,w*.24f,h*.23f),shopPrice,priceStyle,h*.15f);
+            ChalkLine(new Rect(x+w*.035f,y+h*.27f,w*.93f,h*.2f),shopSub,subStyle,h*.164f);
+            ChalkLine(new Rect(x+w*.03f,y+h*.48f,w*.94f,h*.475f),shopDescription,descStyle,h*.148f);
+            GUI.color=before;
+        }
+        private static GUIStyle Chalk(string face,Color color)
+        {
+            var style=new GUIStyle(GUI.skin.label){font=ClientMirror.FontForSdf(face+"-merged"),alignment=TextAnchor.MiddleCenter,
+                padding=new RectOffset(),wordWrap=true,richText=true,clipping=TextClipping.Clip};
+            style.normal.textColor=color;
+            return style;
+        }
+        private static readonly GUIContent shopLine=new GUIContent();
+        private static void ChalkLine(Rect rect,string value,GUIStyle style,float size)
+        {
+            if(string.IsNullOrEmpty(value))return;
+            style.fontSize=Mathf.Max(9,Mathf.RoundToInt(size));
+            shopLine.text=value;
+            while(style.fontSize>9 && style.CalcHeight(shopLine,rect.width)>rect.height)style.fontSize--;
+            GUI.Label(rect,shopLine,style);
         }
     }
 
@@ -197,6 +319,14 @@ namespace CupheadOnline.Sync
         }
         private static bool Prefix() {return false;}
     }
+    // ShopScene subscribes to the fade event in Awake. Unity still calls its delegate
+    // after Freeze disables the component, revealing the guest's own stock over the host's.
+    [HarmonyPatch(typeof(ShopScene),"OnLoaded")]
+    internal static class MirrorShopStock
+    {
+        private static bool Prefix() { return !ClientMirror.Mirroring; }
+    }
+
     [HarmonyPatch(typeof(Cuphead8Mod),"IsPlayable")]
     internal static class ThreeSeats
     {

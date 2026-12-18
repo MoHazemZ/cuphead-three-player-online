@@ -67,7 +67,7 @@ namespace CupheadOnline.UI
         public static void SetGameCursorVisible(bool visible)
         {
             bool aiming=LocalSettings.Aiming;
-            bool show=!aiming && (visible || Visible || LocalSettings.Open || NativeOnlineMenu.IsOpen || !Application.isFocused);
+            bool show=!aiming && (visible || Visible || LocalSettings.Open || PrivatePause.Open || NativeOnlineMenu.IsOpen || !Application.isFocused);
             if(Cursor.visible!=show)Cursor.visible=show;
             if(aiming && Cursor.lockState!=CursorLockMode.None)Cursor.lockState=CursorLockMode.None;
         }
@@ -289,7 +289,11 @@ namespace CupheadOnline.UI
                     GUILayout.EndHorizontal();
                     GUILayout.Label("Fewer updates reduce upload use but can make motion less smooth.");
                     EnsureHostAddresses();
-                    if(hostAddresses!=null)hostAddresses.Draw();
+                    if(hostAddresses!=null) {
+                        RoomBrowser.ToggleListing();
+                        GUILayout.Label(RoomBrowser.HostStatus);
+                        hostAddresses.Draw();
+                    }
                     GUILayout.Label(Session.ThirdMode ?
                         "You are P1. P2 uses the first UDP port; P3 uses the next port.\nGuests join the map automatically after connecting." :
                         "You are P1. Your friend joins as P2; each player chooses a character.\nThey join the map automatically once connected.");
@@ -326,6 +330,7 @@ namespace CupheadOnline.UI
 
             GUILayout.Space(4);
             GUILayout.Label("<b>Host</b> — you keep your save; each player chooses their character.", Rich());
+            RoomBrowser.ToggleListing();
             GUILayout.BeginHorizontal();
             if (SteamSupport.Available && GUILayout.Button("Host via Steam (no port forwarding)", GUILayout.Height(28)))
             {
@@ -363,6 +368,7 @@ namespace CupheadOnline.UI
 
             GUILayout.Space(8);
             GUILayout.Label("<b>Join</b> — your screen mirrors the host's game.", Rich());
+            RoomBrowser.DrawSearch();
             if (!PlayerData.Initialized)
             {
                 GUILayout.Label("<color=#ffd080>Tip: pick any save slot first so the game finishes loading.</color>", Rich());

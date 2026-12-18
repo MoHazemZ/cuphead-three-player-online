@@ -77,6 +77,16 @@ namespace CupheadOnline.Sync
         public static void OnThirdInputMessage(NetReader reader,double now){ThirdInputs++;LastThird=reader.U32();}
     }
     public static class NativeMenus {public static void Receive(NetReader reader){}}
+    public static class PersonalMenus
+    {
+        public static void Ready(int seat,ushort serial){}
+        public static void Reset(){}
+        public static void ResetSeat(int seat){}
+        public static int LastSender;
+        public static void ReceiveAction(int seat,NetReader reader){LastSender=seat;}
+        public static void ReceiveCard(NetReader reader){}
+        public static void ReceiveActivity(NetReader reader){}
+    }
     public static class ClientMirror
     {
         public static bool Mirroring;

@@ -43,6 +43,11 @@ namespace CupheadOnline.Sync
         }
         private static bool Active(int seat) { return Session.Role==Role.Client ? (activeMask & (1<<(seat-1)))!=0 : seat==1 || seat==2 && Session.SecondConnected || seat==3 && Session.ThirdConnected; }
         public static int Choice(int seat) { return choices[seat-1]; }
+        internal static string SeatLabel(int seat)
+        {
+            int pick=Choice(seat);
+            return "P"+seat+(pick>=0 && pick<names.Length?"   "+names[pick].ToUpperInvariant():"");
+        }
         public static bool Custom(PlayerId id)
         {
             return Session.Role==Role.None ? id==PlayerId.PlayerOne && CustomP1Selector.Selected : (int)id>=0 && (int)id<3 && Choice((int)id+1)==2;

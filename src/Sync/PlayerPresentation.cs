@@ -29,6 +29,25 @@ namespace CupheadOnline.Sync
         private static Vector3 local_bottom;
         private static bool has_local;
         private static int last_camera_frame=-10;
+        private static readonly LevelPlayerController[] groundPlayers=new LevelPlayerController[3];
+        private static readonly float[] lastGround=new float[3];
+
+        // Reuse the motor's floor cast, including moving platforms. Over a gap keep the last valid floor.
+        [HarmonyPatch(typeof(LevelPlayerMotor),"HandleRaycasts")]
+        private static class TrackFloor
+        {
+            private static void Postfix(LevelPlayerMotor __instance,LevelPlayerMotor.DirectionManager ___directionManager)
+            {
+                if(Session.Role!=Role.Host || ___directionManager==null)return;
+                var player=__instance.player;
+                if(player==null || (uint)player.id>=3)return;
+                int i=(int)player.id;
+                var hit=___directionManager.down;
+                if(groundPlayers[i]!=player || __instance.Grounded)lastGround[i]=player.transform.position.y;
+                if(hit!=null && hit.gameObject!=null && hit.distance>=0 && !__instance.GravityReversed)lastGround[i]=hit.pos.y;
+                groundPlayers[i]=player;
+            }
+        }
         internal static void Track(Component root,PlayerId id)
         {
             if(root!=null && (int)id>=0 && (int)id<3)roots.Add(new PlayerRoot {root=root,owner=(byte)((int)id+1)});
@@ -69,6 +88,11 @@ namespace CupheadOnline.Sync
                 var item=roots[i];
                 if(item.owner!=owner || item.root==null)continue;
                 var player=item.root as AbstractPlayerController;
+                var walking=player as LevelPlayerController;
+                if(walking!=null && owner>=1 && owner<=3) {
+                    float floor=groundPlayers[owner-1]==walking?lastGround[owner-1]:walking.transform.position.y;
+                    return new Vector3(walking.center.x,floor,walking.center.z);
+                }
                 if(player!=null)return new Vector3(player.center.x,player.bottom,player.center.z);
                 var map=item.root as MapPlayerController;
                 if(map!=null)return map.transform.position;
@@ -202,7 +226,7 @@ namespace CupheadOnline.Sync
             GUI.depth=-200;
             has_local=false;
             bool show_arrow=Session.Role!=Role.None && LocalSettings.LocalArrow.Value && NativeMenus.InLevel &&
-                !NativeMenus.BackContext && !LocalSettings.Open && !Overlay.Visible;
+                !NativeMenus.BackContext && !LocalSettings.BlocksNativePause && !Overlay.Visible;
             if(show_arrow && Session.Role==Role.Client) {
                 foreach(var pair in guests)Locate(pair.Key,pair.Value);
             } else if(show_arrow && Session.Role==Role.Host) {

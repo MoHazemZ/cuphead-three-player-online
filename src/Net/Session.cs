@@ -75,6 +75,7 @@ namespace CupheadOnline.Net
             localName = playerName;
             Role = Role.Host;
             CharacterSelection.ResetHost();
+            PersonalMenus.Reset();
             Listen(transport);
             Status = "Hosting — waiting for a player to join";
             KeepRunningInBackground(true);
@@ -165,7 +166,8 @@ namespace CupheadOnline.Net
                 return;
             }
             if (Role == Role.Host) UI.LocalSettings.SetSlotPaused(2, false);
-            if (Role == Role.Client) UI.LocalSettings.EndSession();
+            if (Role == Role.Client) { UI.LocalSettings.EndSession();PersonalMenus.Reset(); }
+            else PersonalMenus.ResetSeat(2);
             Plugin.Log.LogInfo("Connection lost (" + why + "); reconnecting for up to " + ReconnectWindow + " s");
             Connection.Dispose(); // no goodbye: the other side should keep waiting for us
             Connection = null;
@@ -195,6 +197,7 @@ namespace CupheadOnline.Net
         private static void DropSecond(string reason, bool reconnecting)
         {
             UI.LocalSettings.SetSlotPaused(2, false);
+            PersonalMenus.ResetSeat(2);
             Plugin.Log.LogInfo("Player 2 disconnected: " + reason);
             if (Connection != null) { Connection.Dispose(); Connection = null; }
             SecondConnected = false;
@@ -218,6 +221,7 @@ namespace CupheadOnline.Net
         private static void DropThird(string reason, bool reconnecting)
         {
             UI.LocalSettings.SetSlotPaused(3, false);
+            PersonalMenus.ResetSeat(3);
             Plugin.Log.LogInfo("Player 3 disconnected: " + reason);
             if (ThirdConnection != null) { ThirdConnection.Dispose(); ThirdConnection = null; }
             ThirdConnected = false;
@@ -260,6 +264,7 @@ namespace CupheadOnline.Net
         public static void Stop(string reason)
         {
             UI.LocalSettings.EndSession();
+            PersonalMenus.Reset();
             if (ThirdConnection != null)
             {
                 try { ThirdConnection.SendBye(); } catch { }
@@ -434,6 +439,7 @@ namespace CupheadOnline.Net
                     if(rejoined)UI.LocalSettings.SetSlotPaused(2,false);
                     UI.LocalSettings.SendMask(Connection);
                     CharacterSelection.Join(2,rejoined);
+                    PersonalMenus.ResetSeat(2);
                     RefreshBroadcast();
                     HostSync.OnClientJoined(Connection);
                     SteamSupport.RememberPartner(Connection.Transport);
@@ -450,11 +456,16 @@ namespace CupheadOnline.Net
                 case MsgType.Input:
                     if (SecondConnected) RemoteInput.OnInputMessage(r, Connection.Now);
                     break;
+                case MsgType.CardAction:
+                    if(SecondConnected)PersonalMenus.ReceiveAction(2,r);
+                    break;
                 case MsgType.PrivatePause:
                     if (SecondConnected && r.Remaining == 1) UI.LocalSettings.SetSlotPaused(2, r.Bool());
                     break;
                 case MsgType.SceneReady:
-                    if (SecondConnected) HostSync.OnClientSceneReady(r.U16());
+                    if (SecondConnected && r.Remaining==2) {
+                        ushort serial=r.U16();HostSync.OnClientSceneReady(serial);PersonalMenus.Ready(2,serial);
+                    }
                     break;
                 case MsgType.Bye:
                     if (!SecondConnected) return;
@@ -499,6 +510,7 @@ namespace CupheadOnline.Net
                     if(rejoined)UI.LocalSettings.SetSlotPaused(3,false);
                     UI.LocalSettings.SendMask(ThirdConnection);
                     CharacterSelection.Join(3,rejoined);
+                    PersonalMenus.ResetSeat(3);
                     HostSync.OnThirdClientJoined();
                     if (!rejoined) SaveBackups.BackUp();
                     Plugin.Log.LogInfo("Player 3 " + (rejoined ? "rejoined: " : "joined: ") + ThirdName + " from " + ThirdConnection.Transport.PeerDescription);
@@ -513,11 +525,16 @@ namespace CupheadOnline.Net
                 case MsgType.Input:
                     if (ThirdConnected) RemoteInput.OnThirdInputMessage(r, ThirdConnection.Now);
                     break;
+                case MsgType.CardAction:
+                    if(ThirdConnected)PersonalMenus.ReceiveAction(3,r);
+                    break;
                 case MsgType.PrivatePause:
                     if (ThirdConnected && r.Remaining == 1) UI.LocalSettings.SetSlotPaused(3, r.Bool());
                     break;
                 case MsgType.SceneReady:
-                    if (ThirdConnected) HostSync.OnClientSceneReady(r.U16());
+                    if (ThirdConnected && r.Remaining==2) {
+                        ushort serial=r.U16();HostSync.OnClientSceneReady(serial);PersonalMenus.Ready(3,serial);
+                    }
                     break;
                 case MsgType.Bye:
                     if (ThirdConnected) DropThird("left", false);
@@ -531,6 +548,12 @@ namespace CupheadOnline.Net
             {
                 case MsgType.NativeMenu:
                     if(State==LinkState.Connected) NativeMenus.Receive(r);
+                    break;
+                case MsgType.PersonalCard:
+                    if(State==LinkState.Connected)PersonalMenus.ReceiveCard(r);
+                    break;
+                case MsgType.MapActivity:
+                    if(State==LinkState.Connected)PersonalMenus.ReceiveActivity(r);
                     break;
                 case MsgType.Characters:
                     if(State==LinkState.Connected) CharacterSelection.Receive(r);

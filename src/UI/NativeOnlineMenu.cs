@@ -12,7 +12,9 @@ namespace CupheadOnline.UI
 {
     internal static class NativeOnlineMenu
     {
-        private enum Page { Closed, Root, Host, Join, Address, Guest }
+        private enum Page { Closed, Root, Host, Join, Address, Guest, Search }
+        internal static bool Browsing {get {return IsOpen && page==Page.Search;}}
+        private static RoomDiscovery.Room room;
         private sealed class Entry
         {
             internal string Label; internal Action Action; internal bool Small;
@@ -114,7 +116,7 @@ namespace CupheadOnline.UI
             bool waiting=Session.Role==Role.Host && (nativeState==SlotSelectScreen.State.SlotSelect || nativeState==SlotSelectScreen.State.PlayerSelect);
             header.gameObject.SetActive(waiting);
             if(waiting) {
-                header.text=(Session.ThirdMode?"ONLINE CO-OP - 3 PLAYERS":"ONLINE CO-OP - 2 PLAYERS")+"\n"+
+                header.text=(Session.ThirdMode?"3 PLAYERS":"2 PLAYERS")+"   "+RoomBrowser.HostStatus+"\n"+
                     Session.Status+"\nLAN / VPN: "+Overlay.HostEndpoint+"   "+(Time.unscaledTime<copiedUntil?"COPIED!":"[C] COPY IP")+"   [F8] LOBBY";
                 if(Application.isFocused && !Overlay.Visible && !LocalSettings.Open && Input.GetKeyDown(KeyCode.C)) {
                     Overlay.CopyHostEndpoint(); copiedUntil=Time.unscaledTime+2;
@@ -164,6 +166,8 @@ namespace CupheadOnline.UI
         }
         private static void Open(Page next)
         {
+            if(next==Page.Search){room=null;RoomBrowser.Search();}
+            else RoomBrowser.EndSearch();
             Measure(); page=next; selected=0; editing=false; error="";
             foreach(Text text in Native)text.gameObject.SetActive(false);
             online.gameObject.SetActive(false); Overlay.Visible=false;
@@ -171,6 +175,7 @@ namespace CupheadOnline.UI
         }
         private static void Close()
         {
+            RoomBrowser.EndSearch();
             page=Page.Closed;editing=false;
             foreach(Text row in rows)row.gameObject.SetActive(false);
             foreach(Text text in Native)text.gameObject.SetActive(true);
@@ -186,10 +191,18 @@ namespace CupheadOnline.UI
                 Add("MORE ONLINE OPTIONS",()=>{Close();Overlay.Visible=true;},true);
                 Add("BACK",Close);
             } else if(page==Page.Host) {
-                Add("HOST - 2 PLAYERS",()=>Host(false));Add("HOST - 3 PLAYERS",()=>Host(true));Add("BACK",()=>Open(Page.Root));
+                Add("HOST - 2 PLAYERS",()=>Host(false));Add("HOST - 3 PLAYERS",()=>Host(true));
+                Add("",()=>Plugin.ListRoom.Value=!Plugin.ListRoom.Value,true);
+                Add("BACK",()=>Open(Page.Root));
             } else if(page==Page.Join) {
-                Add("JOIN AS PLAYER 2",()=>{joinSlot=2;Open(Page.Address);});
-                Add("JOIN AS PLAYER 3",()=>{joinSlot=3;Open(Page.Address);});Add("BACK",()=>Open(Page.Root));
+                Add("FIND SESSIONS",()=>Open(Page.Search));
+                Add("IP - PLAYER 2",()=>{joinSlot=2;Open(Page.Address);});
+                Add("IP - PLAYER 3",()=>{joinSlot=3;Open(Page.Address);});Add("BACK",()=>Open(Page.Root));
+            } else if(page==Page.Search) {
+                Add("",CycleRoom,true);
+                Add("",JoinSecond);Add("",JoinThird);
+                Add("REFRESH",()=>{room=null;RoomBrowser.Search();},true);
+                Add("BACK",()=>Open(Page.Join),true);
             } else if(page==Page.Address) {
                 Add("",()=>editing=!editing,true);
                 Add("PASTE IP",()=>{string pasted=(GUIUtility.systemCopyBuffer??"").Trim();Overlay.ValidateEndpoint(pasted);address=pasted;});
@@ -207,8 +220,49 @@ namespace CupheadOnline.UI
                 foreach(Text row in rows)row.transform.SetAsLastSibling();
             }
         }
+        private static int RoomIndex()
+        {
+            for(int i=0;i<RoomBrowser.Count;i++)if(RoomBrowser.At(i)==room)return i;
+            return -1;
+        }
+        private static void CycleRoom()
+        {
+            int count=RoomBrowser.Count;
+            if(count>0)room=RoomBrowser.At((RoomIndex()+1)%count);
+        }
+        private static void JoinRoom(int slot)
+        {
+            RoomBrowser.Join(room,slot);
+            joinSlot=slot;Open(Page.Guest);
+        }
+        private static void JoinSecond(){JoinRoom(2);}
+        private static void JoinThird(){JoinRoom(3);}
         private static void Render()
         {
+            if(page==Page.Host)entries[2].Label="LIST ON LAN / RADMIN - "+(Plugin.ListRoom.Value?"ON":"OFF");
+            if(page==Page.Search) {
+                int index=RoomIndex();
+                if(index<0) {
+                    bool firstResult=room==null && RoomBrowser.Count>0;
+                    room=RoomBrowser.At(0);index=0;
+                    if(selected==1 || selected==2 || (firstResult && selected==3))selected=0;
+                }
+                int count=RoomBrowser.Count;
+                if(count<=1)entries[0].Action=null;
+                else if(entries[0].Action==null)entries[0].Action=CycleRoom;
+                entries[0].Label=room==null?RoomBrowser.Status:room.Network+"  "+room.Code+
+                    (count>1?"  "+(index+1)+"/"+count+"  NEXT >":"  "+(room.Three?"3P":"2P"));
+                for(int i=1;i<=2;i++) {
+                    bool show=room!=null && (i==1 || room.Three);
+                    bool available=show && (room.Seats&i)!=0;
+                    entries[i].Label=!show?"":available?"JOIN AS P"+(i+1):"P"+(i+1)+" UNAVAILABLE";
+                    entries[i].Small=!available;
+                    if(!available)entries[i].Action=null;
+                    else if(entries[i].Action==null)entries[i].Action=i==1?(Action)JoinSecond:JoinThird;
+                    if(!available && selected==i)selected=0;
+                }
+                if(entries[selected].Action==null)MoveSilently();
+            }
             if(page==Page.Address)entries[0].Label=(editing?"> ":"IP: ")+(address.Length==0?"ENTER ADDRESS":address)+(editing && (Time.unscaledTime%1)<.5f?"_":"");
             if(page==Page.Guest)entries[0].Label=Session.Status;
             for(int i=0;i<rows.Count;i++) {
@@ -226,7 +280,7 @@ namespace CupheadOnline.UI
         {
             Sound(false);
             if(editing){editing=false;return;}
-            if(page==Page.Root)Close();else if(page==Page.Address)Open(Page.Join);
+            if(page==Page.Root)Close();else if(page==Page.Address || page==Page.Search)Open(Page.Join);
             else if(page==Page.Guest){Session.Stop("you disconnected");Open(Page.Join);}else Open(Page.Root);
         }
         private static void UpdatePage()
@@ -253,6 +307,10 @@ namespace CupheadOnline.UI
             RenderIfOpen();
         }
         private static void RenderIfOpen() {if(page!=Page.Closed)Render();}
+        private static void MoveSilently()
+        {
+            for(int i=0;i<entries.Count;i++)if(entries[i].Action!=null){selected=i;return;}
+        }
         private static void Move(int direction)
         {
             for(int i=0;i<entries.Count;i++) {selected=(selected+direction+entries.Count)%entries.Count;if(entries[selected].Action!=null)break;}

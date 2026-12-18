@@ -1,18 +1,34 @@
-Cuphead 3P 0.8.2 • Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.8.4 - Windows GOG 1.3.4 + The Delicious Last Course
 
-NEW IN 0.8.2 - AIM, PLAYER MARKER, PAUSE AND ROSE
+INSTALL
 
-Close Cuphead and extract ONE full Copy-Paste archive (ZIP or RAR) into the folder containing Cuphead.exe. Allow folders to merge. Use the same version on every PC. The mod targets the Windows x64 GOG 1.3.4 build with DLC. Keep a backup of your original game folder.
+Close Cuphead and extract ONE full Copy-Paste archive (ZIP or RAR) into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced. Use the same version on every PC. Keep a backup of your original game folder and saves. This update keeps your existing control and display preferences.
 
-- Press Esc during a level to open the game's shared pause menu. Use Back to return. F8 opens the lobby. F10 and F11 open your private settings.
-- In F10, enable Aim weapons at cursor. Show aim cursor controls the reticle separately. Use the Crosshair slider in F10 or F11 to choose 16 to 120 pixels. The default is 44.
-- Ground characters face the mouse and use the nearest available aiming pose. Standard shots follow the exact direction from the character toward the pointer. Movement stays independent. Weapon-specific arcs, homing, dash and special animations still apply.
-- F11 lets you show or hide the arrow and set Player marker from 24 to 120 pixels. The default is 52. The gold arrow points at your own feet and has a numbered label. Each PC keeps its own settings.
-- Rose's equipment turn uses the plum Rose illustration on the front. The original unlocks, inventory and power behavior stay intact.
+FIND A FRIEND ON LAN OR RADMIN VPN
+
+1. Join the same Radmin VPN network or local network before starting the game.
+2. The host opens ONLINE CO-OP > HOST GAME. Leave LIST ON LAN / RADMIN on and choose 2 or 3 players. Continue to the save screen or the map. Find your five-character room code on the save screen or in F8.
+3. Friends open ONLINE CO-OP > JOIN GAME > FIND SESSIONS. Match the code. If several rooms appear, select the room line to cycle through them. Choose JOIN AS P2 or JOIN AS P3. Unavailable seats cannot be selected. You can also use Find sessions in the F8 lobby.
+4. If the host is missing, check the listing switch, then use Refresh. A room disappears after about five seconds without a reply. If broadcasts are blocked, use F8 > Next network on the host, choose the Radmin address, copy it and use Paste IP on the other PC. Search uses UDP 27959 separately from the game ports. Keep that port free for discovery. No internet directory or router setup is needed for local search.
+5. The code identifies a room. It is not a password. Other people on the same networks can see the listing and try to join. The listing is on by default only while hosting by IP. It sends a temporary room code, version, game port and seat status. Disable List IP game on LAN / Radmin for direct IP only. The switch does not restrict who can connect by address.
+
+AIM, PLAYER MARKER AND PAUSE
+
+- Esc opens your own game menu on the map or in a level. On a card, dialog or submenu it goes Back. Friends see who paused and can open their own menu. Play resumes when everyone closes their menus. The host can retry or exit to the map once the guests have closed theirs. Guests can leave individually.
+- F10 opens your controls. Aim weapons at cursor is optional. While shooting or holding Lock on foot, point in one of eight directions. Running right and pointing left still shoots right. Stop or hold Lock to shoot behind you. Point up and right while running right for a diagonal shot. Moving the mouse alone does not turn your character.
+- Planes keep the original firing directions and have no aiming crosshair. Mouse buttons still work if bound.
+- F10 and F11 adjust the crosshair from 16 to 120 pixels. The default is 44. F11 adjusts the numbered arrow from 24 to 120 pixels. The default is 52. The arrow follows your horizontal position along the floor when you jump. In a plane it follows both axes.
+- The card follows your chosen character even when you swap slots. Rose keeps the plum illustration. The game supplies all power names and descriptions.
+- On the map, use Equip to open your own card. Choose a slot and press Confirm. Use the directions to select an unlocked power, then Confirm to equip it. Use Next Page or Previous Page to switch slots on the back. Unequip clears Shot B, Super or Charm. The List tab opens the game checklist.
+- The bar below the equipment card shows local button bindings. With F10 custom controls enabled, it shows the primary key or the alternate key if the primary is empty.
+- P3 uses the chosen character’s original colors. The automatic green tint is off.
+- Walk up to Porkrind and press Confirm. Left and Right select an item. Confirm buys it immediately with your own coins. Esc or Back leaves the shop.
+- Friends see a short activity notice. They can keep walking or open their own equipment, shop or pause menu. You can all shop at once. Purchases and equipment are saved to your player slot on the host computer.
+- If someone pauses, press Esc to open your own pause menu. Choose Resume to release your pause. The map and open cards return once everyone continues.
 
 RETAINED FROM 0.8.1 - CONNECTION RELIABILITY AND DIAGNOSTICS
 
-This release uses network protocol 8. Builds using protocol 7 or earlier cannot join.
+This release uses network protocol 9. Builds using protocol 8 or earlier cannot join.
 
 - Update notifications and download links now use MoHazemZ/cuphead-three-player-online.
 - F8 shows separate P2/P3 traffic rates, RTT and reliable backlog, plus total sampled traffic. Replaced/disconnected links reset their measurement; P3 rates remain available when P2 leaves.
@@ -33,7 +49,8 @@ Native equipment power names and EX labels using zero-size overflow text boxes a
 
 P2/P3 boss cards now resolve atlas-generated sprite clones using the original asset name, restoring the boss name and level title.
 
-ROSE EQUIPMENT CARD: When Rose's equipment turn opens, the front becomes a full custom Rose EQUIP CARD illustration, replacing the stock Cuphead picture and lettering. The power-selection back has a rose portrait, rose trim and an arsenal heading. Existing weapons, charms and supers have Rose-themed names; descriptions retain the original item name and effect. For example Peashooter = Rose Shot, Smoke Bomb = Shadow Step, Whetstone = Rose Scythe. Inventory ownership, unlocks, prices, damage and controls remain native. Esc backs out and Shift/the configured Unequip action still unequips. Other characters keep their normal cards.
+The equipment card follows your character selection. All three characters use the game's original names and descriptions for weapons, charms and supers. Rose keeps the plum card, portrait and trim. Changes to artwork leave the seat's inventory, unlocks and power effects intact. Use Esc for Back and Shift or the configured Unequip key to remove an item.
+
 
 Host capture now uses reusable lists scoped to the current scene, refreshing every capture so new/pooled bullets and effects appear immediately. CanvasGroup alpha and camera classification reuse per-capture results. Client UI skips unchanged layout and clipping writes and groups dirty-canvas sorting in one pass. UDP receive reuses its endpoint placeholder while keeping each peer address independent. These changes reduce avoidable work; they do not guarantee a particular FPS or remove Wi-Fi/internet lag.
 
@@ -53,7 +70,7 @@ RETAINED FROM 0.7.8 - ESC / BACK MENU FIX
 Esc follows the active screen.
 - Title ONLINE CO-OP / JOIN GAME / PLAYER 2 or PLAYER 3 / IP entry: Esc backs through the online pages to the native main menu. During IP editing the first Back finishes editing.
 - Save/player selection: Esc uses the native Back action, including a connected guest's Back input.
-- World map: Esc opens the original map pause menu when no card/dialog is open. On an open native menu, equipment card, shop or map dialog, Esc uses Back instead of opening YOUR SETTINGS. Equipment still advances through the connected players' turns as the native three-player equipment flow requires.
+- World map: Esc opens the original map pause menu when no card/dialog is open. On an open native menu, equipment card, shop or map dialog, Esc uses Back instead of opening YOUR SETTINGS. Each player can use their own card.
 - F8, F10 or F11 open. Esc closes that page first. The same key press cannot open another menu underneath.
 - In a level, Esc opens the original pause menu. F10 and F11 remain private settings shortcuts.
 
@@ -73,7 +90,7 @@ Hide toggles override the matching percentage while enabled. The revive option o
 
 Each computer saves its own preferences. Your friend can choose entirely different values. Visibility changes affect camera rendering only, preserving collisions, damage, parrying/revival, and the state streamed to other players. Defaults retain the prior behavior: 40% teammate opacity, 100% friend-shot opacity, hide toggles off, revive visibility on.
 
-Use the current release on every PC. Protocol 8 retains the explicit shot ownership and revive flags introduced in protocol 7.
+Use the current release on every PC. Protocol 9 retains the explicit shot ownership and revive flags introduced in protocol 7.
 
 RETAINED FROM 0.7.6 - PACKET-LOSS RECOVERY AND BANDWIDTH CONTROL
 
@@ -89,7 +106,7 @@ The title menu now has ONLINE CO-OP directly below START. It uses Cuphead's nati
 
 HOST GAME: choose 2 PLAYERS or 3 PLAYERS, then choose your save and P1 character normally. The save screen shows session status and the host's LAN/VPN address. C copies that base IP:port; F8 opens the lobby for other adapters or public IP lookup.
 
-JOIN GAME: choose PLAYER 2 or PLAYER 3, select the IP row to type the host's base address, press Enter to finish editing, then select CONNECT. PASTE IP accepts clipboard addresses. P3 automatically uses the next UDP port. A gamepad can navigate every action; use the keyboard or Paste IP to enter an address. Esc/Back leaves each submenu, and while editing it first finishes editing. There is no automatic LAN search or router port forwarding.
+JOIN GAME offers FIND SESSIONS or manual IP entry for PLAYER 2 and PLAYER 3. To use an address, select the IP row, type or paste the base address, press Enter, then select CONNECT. P3 automatically uses the next UDP port. Esc finishes editing or backs out one menu.
 
 F8 opens/closes the native online submenu on the title menu. On save screens, maps and levels it opens the paper-style lobby: unique character picks, Ready states, host/join controls, copy/paste IP and Steam options where available. The old grey save-screen sidebar is hidden when the native menu is available. P1 still cycles Cuphead/Mugman/Rose with Left/Right on the original character selector.
 
@@ -105,7 +122,7 @@ Guests connecting while the host is on the map join automatically, including P3 
 
 Each computer fades the other players to 40% while keeping its own character at its native opacity, including invulnerability flashes. A yellow arrow and your player number appear below your character. F11 lets you change teammate opacity and adjust the arrow size or turn it off. These are visual settings only.
 
-Mouse aiming uses the actual gameplay camera viewport and moves the ground muzzle along the aiming ray. Peashot also corrects its per-shot vertical offset before aiming. An adjustable pink and white crosshair replaces the OS cursor while cursor aiming is active in a level. Friendly character and firing-hitbox collisions are filtered for player projectiles; normal walls and enemies still stop shots.
+Mouse aiming uses the gameplay viewport and the original muzzle positions. Friendly character collisions are filtered for player projectiles. Walls and enemies still stop shots.
 
 Guest text uses the game's matching TrueType fonts to avoid broken SDF atlas rendering. World-space text, including tutorial instructions, is also mirrored. Shop names and descriptions use the matching TrueType faces on the host too. Sprite lookup includes atlas/texture identity, canvas draw order is preserved, and unresolved icons no longer turn into white blocks. Scene transitions wait for pending asset loads before unloading their bundles.
 
@@ -144,7 +161,7 @@ MOUSE AIM AND INPUTS
 
 Press F10 or choose My controls in F8. Enable Use custom keyboard and mouse bindings to use the table below. Leave it off to use the game's existing controller and keyboard mappings. Aim weapons at cursor and Show aim cursor are independent toggles. To play with mouse aiming and mouse buttons, enable the custom bindings and cursor aiming together.
 
-Cursor aim points standard ground shots toward the pointer while you move independently. The plane peashot, peashot EX and basic laser also follow the pointer. Weapon-specific behavior such as bomb arcs, homing, spread and special attacks still applies. Each guest aims on their own screen.
+Cursor aim picks a normal on-foot firing direction. Each player aims on their own screen. Plane weapons, bomb arcs, homing, spread and special attacks retain their own behavior.
 
 Default custom bindings
 
@@ -173,7 +190,7 @@ Click a binding, then press the desired keyboard key or mouse button. The two co
 
 GAME PAUSE AND PRIVATE SETTINGS
 
-Press Esc or your Pause binding in a level to open Cuphead's original shared menu. On the world map Esc opens the map pause menu or backs out of the active page. F10 and F11 open private pages on either screen. Other players see who paused and can open their own settings. Close all private pages to release their pause. If the game was already paused, resume from its own menu.
+Press Esc or your Pause binding to open your personal game menu. Esc backs out of the current page. F10 and F11 are private settings shortcuts. Everyone who has a menu open must close it to resume play.
 
 Press F11 or click My display in F8. Enter a width and height, choose fullscreen or windowed mode, toggle VSync, and select Apply display settings.
 

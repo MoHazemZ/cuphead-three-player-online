@@ -1,6 +1,24 @@
-# Changes from v0.7.4 to v0.8.2
+# Changes from v0.7.4 to v0.8.4
 
-v0.8.2 is the cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+v0.8.4 is the cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+
+## v0.8.4 — Independent map menus
+
+- Open the game’s equipment card, item grid and checklist privately. The card follows your selected character.
+- Enter Porkrind’s store independently, including the DLC store. Other players can shop at the same time or keep moving on the map.
+- See when a teammate is shopping or equipping. Only the host validates and saves changes to each player’s inventory.
+- Each PC has its own in-game pause menu. The party stays paused until all players continue.
+- Keep original colors for P3, align prompts with local input and restore missing letters in descriptions.
+- All PCs need the new version for protocol 9.
+
+## v0.8.3 - Find sessions, private game menus and movement
+
+- Find IP sessions on LAN and Radmin VPN in Join Game or F8. Each listing shows a temporary code and open seats. P3 uses the host's second port. Stale listings expire, and hosts can turn off listing.
+- Open a separate native game menu on each computer. Friends see a pause notice. Play resumes when everyone closes their pages. Guests can leave individually. Only the host can retry or change the shared scene.
+- Mouse aim uses native eight-way directions and muzzle positions on foot. Running keeps shots facing forward. Stop or hold Lock to turn. Planes retain original firing and facing.
+- The marker tracks the floor during jumps and follows the aircraft in flight. It hides while a game menu is open.
+- Equipment cards follow the character each player picked. Rose keeps the illustrated card and uses the game's original weapon, charm and Super names and descriptions.
+- P1 gets a shop description and price as soon as an item is selected. Everyone sees item changes during that first turn. Guests also see whose turn it is in the shop and equipment menu.
 
 ## v0.8.2 — Aiming, player marker, pause and Rose
 

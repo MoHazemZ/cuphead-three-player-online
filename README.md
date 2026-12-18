@@ -1,27 +1,41 @@
 # Cuphead three-player online
 
-Version 0.8.2 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.8.4 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
-Download the full v0.8.2 Copy-Paste package as a [ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.2/Cuphead-3P-0.8.2-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.2/Cuphead-3P-0.8.2-Copy-Paste.rar). Both contain the same files. Each player needs Windows x64 GOG Cuphead 1.3.4 with DLC.
+**Download [v0.8.4](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.4)** as a [ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.4/Cuphead-3P-0.8.4-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.4/Cuphead-3P-0.8.4-Copy-Paste.rar). Choose one archive and install it on every PC. Both contain the same files and require Windows x64 GOG Cuphead 1.3.4 with DLC.
 
 The cumulative update adds native online menus and original health sprites, packet-loss recovery and network controls, local teammate/bullet visibility options, and corrected Esc/Back routing. [Every feature and change since v0.7.4](CHANGELOG.md).
 
 ![Three-player gameplay with local-player marker and faded teammates](docs/images/three-player-0.7.4.png)
 
-## 0.8.2 controls and artwork
+## 0.8.4 independent in-game menus
 
-- **Esc** opens the original in-level pause menu. It backs out of open cards and menus. **F8** stays the lobby, **F10** opens your controls and **F11** opens your display settings.
-- Turn on **Aim weapons at cursor** in F10. The character turns with the pointer while movement stays independent. Close targets use the same direction for the muzzle and shot. A single cursor rule prevents the game and mod from alternating pointer visibility.
+Open your equipment card on the map or interact with Porkrind at the shop. Each PC shows its own Cuphead menu. Friends can walk, shop or equip at the same time. The host checks and saves each purchase and loadout for the player who requested it.
+
+P3 keeps the chosen character’s colors without the green player tint. Everyone needs v0.8.4 (protocol 9).
+
+Esc goes back inside a menu. Pausing stops the party, and each player can open Options privately. Play resumes when the last player continues.
+
+[Menu checks and limitations](docs/RELEASE-0.8.4-CHECKS.md)
+
+## 0.8.3 room search and controls
+
+- The host chooses **Online Co-op > Host Game** and leaves **List on LAN / Radmin** enabled. Match the five-character code on the save screen or in F8 with **Join Game > Find Sessions**. Select the room line to cycle through matches, then pick an available seat. Manual IP and Steam options remain available.
+- Search is local to the network and uses UDP 27959. Other people on the network can see listed rooms. The code identifies the room and provides no authentication. Turn off listing for direct IP only. If a VPN blocks discovery broadcasts, paste the host's VPN address in the IP join page.
+- After jumping, the local arrow tracks the floor below you. In a plane the arrow follows your aircraft in both directions.
+
+- **Esc** opens a separate game menu on each PC. The game stays paused until everyone closes their menus. Only the host controls retry and shared exits. It backs out of open cards and menus. **F8** stays the lobby, **F10** opens your controls and **F11** opens your display settings.
+- Turn on **Aim weapons at cursor** in F10. On foot, shoot or hold Lock to use eight-way aim. You keep facing forward while running. Stop or lock to shoot behind you. Planes keep native weapons and have no reticle.
 - **F10 or F11** adjusts the crosshair from 16 to 120 pixels. **F11** adjusts the outlined gold arrow and player badge from 24 to 120 pixels. The defaults are 44 and 52 pixels respectively.
-- Rose's turn uses the plum equipment front with the normal power selection and unlocks.
+- All three seats show the selected character's card. Rose keeps the plum artwork. Weapons, supers and charms use the game's names.
 
-[Build checks and test coverage](docs/RELEASE-0.8.2-CHECKS.md)
+[Build checks and test coverage](docs/RELEASE-0.8.3-CHECKS.md)
 
 ## 0.8.1 reliability update
 
-Uses **protocol 8**: every participating PC must update. A connection-generation marker keeps old ACKs/input out of fresh connections; Hello/Welcome nonce correlation and same-peer handover preserve the first valid reconnect request. Returning P2/P3 state resets independently and stale-input release uses each peer's clock.
+A connection-generation marker keeps stale input out of fresh connections. The handshake preserves the first valid reconnect request. Returning P2/P3 state resets independently and stale-input release uses each peer's clock.
 
 F8 shows per-peer bandwidth and offers separate P2/P3 address copying. P3 invites use `p3://host:actual-port`; plain/base-port joining remains supported. F9 or the F8 Export button saves a bounded local diagnostics report under `BepInEx/CupheadOnline/Diagnostics`. Address/path/credential patterns are redacted; player names and other log content can remain. Nothing uploads automatically. Update checks now target this repository.
 
@@ -33,7 +47,7 @@ See [v0.8.1 verification results](docs/RELEASE-0.8.1-CHECKS.md) for exact-artifa
 
 The host can navigate difficulty and Esc/Back on cards opened by any seat. Ready validation runs before the native card enters Loading, preserving its start callback when blocked. F8 adds the host-only **Require everyone Ready before starting** setting, off by default. With it off, the host starts directly once all connected seats have a character; guests retain navigation/Back. With it on, every connected player must Ready.
 
-Guest boss/level titles resolve runtime atlas clones correctly. Native equipment overflow text with zero-size rectangles is mirrored too. Rose has a full custom printed front-card illustration replacing the stock Cuphead artwork, plus a themed native power-selection back and power names, while original item names/effects remain in descriptions and unlocks/gameplay remain native.
+Guest boss/level titles resolve runtime atlas clones correctly. Native equipment overflow text with zero-size rectangles is mirrored too. Rose has a full custom printed front-card illustration replacing the stock Cuphead artwork, plus a themed power-selection back. Version 0.8.4 restores the game's own item names and descriptions for every character.
 
 Scene capture uses reusable per-scene discovery lists, preserving same-capture dynamic spawns and instance ordering. Parent alpha and camera classification reuse per-capture results. Client UI skips stable layout/clipping updates and groups dirty-canvas sorting; UDP receive reuses its endpoint placeholder with independent peer ownership. See the [release checks](docs/RELEASE-0.8.0-CHECKS.md) for measured scope and limits.
 
@@ -65,7 +79,7 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ## Download and install
 
-Choose one **Copy-Paste** archive from the [v0.8.2 GitHub release](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.2). Back up your game folder before merging.
+Choose one v0.8.4 **Copy-Paste** archive, either ZIP or RAR. Back up your game folder before merging.
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
@@ -90,7 +104,7 @@ Copy-Paste includes the loader, multiplayer assembly, matching resources, GOG co
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,181 alternate sprite bindings.
 
-Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4–v0.8.2 history. All PCs should install v0.8.2. The network protocol is 8.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4–v0.8.4 history. All PCs should install v0.8.4. The network protocol is 9.
 
 ## Build on Windows
 
@@ -104,7 +118,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.2-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.4-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 

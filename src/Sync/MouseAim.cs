@@ -2,6 +2,7 @@
 using CupheadOnline.Net;
 using HarmonyLib;
 using UnityEngine;
+using DirectionPose = LevelPlayerWeaponManager.Pose;
 
 namespace CupheadOnline.Sync
 {
@@ -28,23 +29,24 @@ namespace CupheadOnline.Sync
             delta = target - origin;
             return delta.sqrMagnitude>=.01f;
         }
-        internal static bool Angle(PlayerId slot, Vector3 origin, out float angle)
-        {
-            Vector2 delta;
-            bool valid=Direction(slot,origin,out delta);
-            angle=valid?Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg:0;
-            return valid;
-        }
         private static bool Pose(LevelPlayerController player,out int x,out int y)
         {
             x=y=0;
             Vector2 d;
-            if(player==null || player.IsDead || !player.levelStarted || player.motor.Dashing ||
+            if(player==null || player.IsDead || !player.levelStarted || player.motor.Dashing || player.motor.Ducking ||
+                (!player.motor.Locked && !player.input.actions.GetButton((int)CupheadButton.Shoot) &&
+                 !player.input.actions.GetButton((int)CupheadButton.Super)) ||
                 !Direction(player.id,player.center,out d))return false;
             // Nearest native 45-degree pose. The motor still owns movement, duck and dash.
             float ax=Mathf.Abs(d.x),ay=Mathf.Abs(d.y);
             if(ax>=ay*.41421356f)x=d.x<0?-1:1;
             if(ay>=ax*.41421356f)y=(d.y<0?-1:1)*(player.motor.GravityReversed?-1:1);
+            int run=(int)player.motor.LookDirection.x;
+            // Never turn against the movement input. The grounded run has only forward and upper-diagonal poses.
+            if(!player.motor.Locked && run!=0) {
+                if(x*run<0 || (y<0 && player.motor.Grounded))y=0;
+                x=run;
+            }
             return true;
         }
         [HarmonyPatch(typeof(LevelPlayerAnimationController),"Update")]
@@ -63,12 +65,11 @@ namespace CupheadOnline.Sync
                     scale.x=Mathf.Abs(scale.x)*x;
                     __instance.transform.localScale=scale;
                 }
-                if(motor.Ducking)return;
-                bool stationary=motor.Grounded && (motor.Locked || (int)motor.MoveDirection.x==0);
+                bool stationary=motor.Grounded && (motor.Locked || (int)motor.LookDirection.x==0);
                 anim.SetInteger(lookX,x);
                 anim.SetInteger(lookY,y);
                 anim.SetBool(locked,stationary || motor.Locked);
-                anim.SetInteger(moveX,stationary?0:(int)motor.MoveDirection.x);
+                anim.SetInteger(moveX,stationary?0:(int)motor.LookDirection.x);
                 int layer=player.stats.isChalice?5:1;
                 anim.SetLayerWeight(layer+1,y>0?anim.GetLayerWeight(layer):0f);
             }
@@ -85,68 +86,34 @@ namespace CupheadOnline.Sync
                     (x==0?LevelPlayerWeaponManager.Pose.Down:LevelPlayerWeaponManager.Pose.Down_D);
             }
         }
-        private static Vector2 Muzzle(Vector3 origin,Vector2 delta,float reach)
-        {
-            // Keep the spawn between the player and even a very close pointer.
-            return (Vector2)origin+delta.normalized*Mathf.Min(reach,delta.magnitude*.7f);
-        }
-        [HarmonyPatch(typeof(LevelPlayerWeaponManager), "GetBulletPosition")]
+        [HarmonyPatch(typeof(LevelPlayerWeaponManager),"GetBulletPosition")]
         private static class GroundMuzzle
         {
             private static void Postfix(LevelPlayerWeaponManager __instance,ref Vector2 __result)
             {
-                if(__instance.player==null)return;
-                Vector3 origin=__instance.player.center;Vector2 delta;
-                if(Direction(__instance.player.id,origin,out delta))__result=Muzzle(origin,delta,35f);
+                int x,y;
+                var player=__instance.player;
+                if(!Pose(player,out x,out y))return;
+                var direction=y==0?DirectionPose.Forward:y>0?(x==0?DirectionPose.Up:DirectionPose.Up_D):
+                    (x==0?DirectionPose.Down:DirectionPose.Down_D);
+                var motor=player.motor;
+                var pose=!motor.Grounded?DirectionPose.Jump:!motor.Locked && (int)motor.LookDirection.x!=0?
+                    (y>0?DirectionPose.Up_D_R:DirectionPose.Forward_R):direction;
+                var offset=LevelPlayerWeaponManager.ProjectilePosition.Get(pose,direction,player.stats.isChalice);
+                var origin=__instance.transform.position;
+                int facing=x==0?(__instance.transform.localScale.x<0?-1:1):x;
+                __result=new Vector2(origin.x+offset.x*facing,origin.y+offset.y*motor.GravityReversalMultiplier);
             }
         }
-        [HarmonyPatch(typeof(LevelPlayerWeaponManager), "GetBulletRotation")]
+        [HarmonyPatch(typeof(LevelPlayerWeaponManager),"GetBulletRotation")]
         private static class GroundShot
         {
-            private static void Postfix(LevelPlayerWeaponManager __instance, ref float __result)
+            private static void Postfix(LevelPlayerWeaponManager __instance,ref float __result)
             {
-                float angle;
-                if (__instance.player != null && Angle(__instance.player.id,__instance.player.center,out angle)) __result=angle;
+                int x,y;
+                if(Pose(__instance.player,out x,out y))
+                    __result=Mathf.Atan2(y*__instance.player.motor.GravityReversalMultiplier,x)*Mathf.Rad2Deg;
             }
-        }
-        [HarmonyPatch(typeof(LevelPlayerWeaponManager), "UpdateAim")]
-        private static class GroundAim
-        {
-            private static void Postfix(LevelPlayerWeaponManager __instance, Transform ___aim)
-            {
-                float angle;
-                if (__instance.player != null && ___aim != null && Angle(__instance.player.id,__instance.player.center,out angle))
-                    ___aim.rotation=Quaternion.Euler(0f,0f,angle);
-            }
-        }
-        [HarmonyPatch(typeof(WeaponPeashot), "fireBasic")]
-        private static class GroundPeashot
-        {
-            private static void Postfix(AbstractProjectile __result)
-            {
-                // Peashot adds a cycling vertical offset after creation. Keep the mouse ray consistent.
-                if(__result!=null)Align(__result,35f);
-            }
-        }
-        [HarmonyPatch(typeof(PlaneWeaponPeashot), "fireBasic")]
-        private static class PlaneShot { private static void Postfix(AbstractProjectile __result) { AimPlane(__result); } }
-        [HarmonyPatch(typeof(PlaneWeaponPeashot), "fireEx")]
-        private static class PlaneEx { private static void Postfix(AbstractProjectile __result) { AimPlane(__result); } }
-        [HarmonyPatch(typeof(PlaneWeaponLaser), "fireBasic")]
-        private static class PlaneLaser { private static void Postfix(AbstractProjectile __result) { AimPlane(__result); } }
-        private static void AimPlane(AbstractProjectile shot)
-        {
-            if(shot!=null)Align(shot,55f);
-        }
-        private static void Align(AbstractProjectile shot,float reach)
-        {
-            if(Session.Role==Role.Client || (uint)shot.PlayerId>=3u)return;
-            var player=PlayerManager.GetPlayer(shot.PlayerId);
-            Vector2 delta;
-            if(player==null || !Direction(player.id,player.center,out delta))return;
-            Vector2 point=Muzzle(player.center,delta,reach);
-            shot.transform.position=new Vector3(point.x,point.y,shot.transform.position.z);
-            shot.transform.rotation=Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
         }
     }
 }

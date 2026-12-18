@@ -374,6 +374,7 @@ namespace CupheadOnline.Sync
             switch (type)
             {
                 case MsgType.Scene: OnScene(r); break;
+                case MsgType.MenuTurn: NativeMenus.ReceiveTurn(r); break;
                 case MsgType.SpriteDef: Sprites.ReadDefs(r); break;
                 case MsgType.MaterialDef: Materials.ReadDefs(r); break;
                 case MsgType.FontDef:
@@ -451,7 +452,7 @@ namespace CupheadOnline.Sync
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (!Mirroring || scene.name == HostSync.LoadHelperScene) return;
+            if (!Mirroring || scene.name == HostSync.LoadHelperScene || UI.NativeShop.IsPrivate(scene,mode)) return;
             // Every scene that loads while mirroring is frozen, even a stale one the host has already left.
             Freeze(scene);
             if (scene.name != targetScene) return;
@@ -499,12 +500,19 @@ namespace CupheadOnline.Sync
         /// </summary>
         private static void Freeze(Scene scene)
         {
+            // Keep the inactive card's authored flags. The private card is cloned from this
+            // template and enabling every graphic would also show the hidden animation layers.
+            Transform template=null;
+            if(AbstractEquipUI.Current!=null && AbstractEquipUI.Current.gameObject.scene==scene) {
+                var source=(MapEquipUICard)HarmonyLib.AccessTools.Field(typeof(AbstractEquipUI),"playerFour").GetValue(AbstractEquipUI.Current);
+                if(source!=null && !source.gameObject.activeSelf)template=source.transform;
+            }
             int behaviours = 0;
             foreach (GameObject go in scene.GetRootGameObjects())
             {
                 foreach (MonoBehaviour mb in go.GetComponentsInChildren<MonoBehaviour>(true))
                 {
-                    if (mb == null) continue;
+                    if (mb == null || (template!=null && mb.transform.IsChildOf(template))) continue;
                     Type t = mb.GetType();
                     if (KeepEnabled.Contains(t.Name)) continue;
                     if (IsImageEffect(t)) continue;
@@ -513,7 +521,7 @@ namespace CupheadOnline.Sync
                     behaviours++;
                 }
                 foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
-                foreach (Animator a in go.GetComponentsInChildren<Animator>(true)) a.enabled = false;
+                foreach (Animator a in go.GetComponentsInChildren<Animator>(true)) if(template==null || !a.transform.IsChildOf(template))a.enabled = false;
                 foreach (Camera c in go.GetComponentsInChildren<Camera>(true)) c.enabled = false;
                 foreach (Canvas c in go.GetComponentsInChildren<Canvas>(true)) c.enabled = false;
                 foreach (Collider2D c in go.GetComponentsInChildren<Collider2D>(true)) c.enabled = false;
