@@ -55,7 +55,7 @@ namespace CupheadOnline.UI
             NativeMenus.InLevel && !NativeMenus.BackContext && NativeMenus.AllowPause;}}
         internal static bool BlocksNativePause {get {return Open || PrivatePause.Open || mask!=0 || Capturing || suppressUntilRelease;}}
         internal static bool CanUseMenu {get {return !Open && !Capturing && !Overlay.Visible && !suppressUntilRelease && !NativeOnlineMenu.IsOpen;}}
-        internal static bool OtherPause {get {return (mask & ~(1<<((Session.Role==Role.Client?Session.ClientSlot:1)-1)))!=0;}}
+        internal static bool OtherPause {get {return (mask & ~(1<<((Session.Role==Role.Client?Session.NativeSlot:1)-1)))!=0;}}
         internal static bool MenuButton(CupheadButton button,bool down)
         {
             if(!CanUseMenu || !Application.isFocused)return false;
@@ -306,7 +306,7 @@ namespace CupheadOnline.UI
                 if (mask != 0 && (!PrivatePause.Open || OtherPause))
                 {
                     string who = "";
-                    for (int i=0;i<3;i++) if ((mask & (1<<i))!=0) who += (who.Length==0?"":", ")+"P"+(i+1);
+                    for (int i=0;i<3;i++) if ((mask & (1<<i))!=0) who += (who.Length==0?"":", ")+"P"+Session.Number(i+1);
                     GUI.Box(new Rect((Screen.width-235)/2,18,235,30),"Paused by " + who);
                 }
                 return;
@@ -362,6 +362,7 @@ namespace CupheadOnline.UI
                 else if (page==Page.Display)
                 {
                     displayScroll=GUILayout.BeginScrollView(displayScroll);
+                    PartyOptions.Draw();
                     LocalArrow.Value=GUILayout.Toggle(LocalArrow.Value,"Arrow below my character");
                     SizeSlider("Player marker",ArrowSize,24);
                     SizeSlider("Crosshair",CrosshairSize,16);

@@ -24,6 +24,58 @@ namespace CupheadOnline.Net
         public static bool ThirdConnected { get; private set; }
         public static string ThirdName { get; private set; }
         public static int ClientSlot { get; private set; }
+        // Public seats may change. Keep the live controller, input stream, inventory and
+        // in-flight world updates attached to their original game slot.
+        private static int initialSlot;
+        private static bool swapped;
+        internal static int Number(int slot) {return swapped && (slot==2 || slot==3)?5-slot:slot;}
+        internal static int NativeSlot {get {return Number(ClientSlot);}}
+        internal static Connection GuestLink(int seat) {return Number(seat)==2?Connection:ThirdConnection;}
+        internal static bool GuestConnected(int seat) {return (seat==2 || seat==3) && (Number(seat)==2?SecondConnected:ThirdConnected);}
+        internal static bool Reserved(int seat) {return Number(seat)==2?Reconnecting:ThirdReconnecting;}
+        internal static string GuestName(int seat) {return Number(seat)==2?RemoteName:ThirdName;}
+        private static string PartyStatus() {
+            return "P2 "+(GuestConnected(2)?"connected":"open")+(ThirdMode?" / P3 "+(GuestConnected(3)?"connected":"open"):"");
+        }
+        internal interface ISeatTransport {
+            void SwapPorts(ISeatTransport other);
+            void ReleasePendingPeer();
+            void SetSeat(int initial,int current);
+        }
+        private static void SendOrder(int native) {
+            var w=new NetWriter(2);
+            w.Bool(swapped); w.U8((byte)Number(native));
+            (native==2?Connection:ThirdConnection).SendReliable(MsgType.SeatOrder,w);
+        }
+
+        internal static bool RemoveGuest(int seat,Connection expected) {
+            if(!IsHost || (seat!=2 && seat!=3) || !GuestConnected(seat) ||
+               expected==null || GuestLink(seat)!=expected)return false;
+            int native=Number(seat);
+            bool promote=seat==2 && GuestConnected(3);
+            var w=new NetWriter(48);
+            w.Str("Removed by host"); w.U32(native==2?acceptedNonce:acceptedThirdNonce);
+            for(int i=0;i<3;i++) {expected.SendUnreliable(MsgType.Reject,w);expected.Flush();}
+            if(native==2)DropSecond("removed by host",false);
+            else DropThird("removed by host",false);
+            if(promote && IsHost && GuestConnected(3)) {
+                // Keep the advertised base port for P2. Only swap sockets and factories,
+                // never the remote endpoints or the reliable state of the surviving link.
+                var a=Connection.Transport as ISeatTransport;
+                var b=ThirdConnection.Transport as ISeatTransport;
+                var promoted=GuestLink(3);
+                swapped=!swapped;
+                SendOrder(Number(2));
+                // First send over the established route so a guest behind NAT can open
+                // the new route. Retransmissions then use the ordinary P2 socket.
+                promoted.Flush();
+                if(a!=null && b!=null)a.SwapPorts(b);
+                var open=openTransport;openTransport=openThirdTransport;openThirdTransport=open;
+                CharacterSelection.Broadcast();
+            }
+            if(Role==Role.Host)Status=PartyStatus();
+            return true;
+        }
         public static Connection BroadcastConnection
         {
             get { return Role == Role.Host && ThirdMode ? (SecondConnected ? Connection : ThirdConnected ? ThirdConnection : null) : Connection; }
@@ -112,7 +164,7 @@ namespace CupheadOnline.Net
             IDatagramTransport transport = dial();
             openTransport = dial;
             localName = playerName;
-            ClientSlot = slot;
+            ClientSlot = initialSlot = slot;
             Role = Role.Client;
             Dial(transport);
             Status = "Connecting to " + transport.PeerDescription + " ...";
@@ -130,6 +182,8 @@ namespace CupheadOnline.Net
         private static void Dial(IDatagramTransport transport)
         {
             State = LinkState.Connecting;
+            var route=transport as ISeatTransport;
+            if(route!=null)route.SetSeat(initialSlot,ClientSlot);
             Connection = new Connection(transport);
             Connection.OnMessage += ClientOnMessage;
             helloNonce=++nextNonce;if(helloNonce==0)helloNonce=++nextNonce;
@@ -209,7 +263,7 @@ namespace CupheadOnline.Net
             {
                 Listen(openTransport());
                 RefreshBroadcast();
-                Status = "P2 open; P3 " + (ThirdConnected ? "connected" : "open");
+                Status = PartyStatus();
             }
             catch (Exception ex)
             {
@@ -233,7 +287,7 @@ namespace CupheadOnline.Net
             {
                 ListenThird(openThirdTransport());
                 RefreshBroadcast();
-                Status = "P2 " + (SecondConnected ? "connected" : "open") + "; P3 open";
+                Status = PartyStatus();
             }
             catch (Exception ex)
             {
@@ -293,7 +347,8 @@ namespace CupheadOnline.Net
             acceptedThirdNonce = 0;
             secondNonces.Clear();thirdNonces.Clear();secondNonceOrder.Clear();thirdNonceOrder.Clear();
             pendingSecondReject = pendingThirdReject = false;
-            ClientSlot = 0;
+            ClientSlot = initialSlot = 0;
+            swapped = false;
             Reconnecting = false;
             openTransport = null;
             acceptedNonce = 0;
@@ -309,6 +364,14 @@ namespace CupheadOnline.Net
             if (Connection == null) return; // a message may have ended the session
             if (ThirdConnection != null) ThirdConnection.Receive();
             if (Connection == null) return;
+            // UDP tentatively adopts an endpoint before we validate its Hello. A
+            // stale or truncated opener must not hold a vacant slot indefinitely.
+            if(Role==Role.Host && pendingStop==null) {
+                if((!SecondConnected || State==LinkState.Waiting) && !pendingSecondReject)
+                    (Connection.Transport as ISeatTransport)?.ReleasePendingPeer();
+                if(ThirdConnection!=null && !ThirdConnected && !pendingThirdReject)
+                    (ThirdConnection.Transport as ISeatTransport)?.ReleasePendingPeer();
+            }
             if (pendingStop != null)
             {
                 string reason = pendingStop;
@@ -411,14 +474,14 @@ namespace CupheadOnline.Net
                     byte version=r.U8();string name=r.Str();string gameVersion=r.Str();
                     bool shape=r.Remaining==5;
                     uint nonce=shape?r.U32():0;int slot=shape?r.U8():0;
-                    bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==2 && nonce==Connection.ReceivingHelloGeneration;
-                    if(valid && nonce!=acceptedNonce && secondNonces.Contains(nonce))return;
+                    bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==Number(2) && nonce==Connection.ReceivingHelloGeneration;
+                    if(valid && secondNonces.Contains(nonce))return;
                     if(SecondConnected) {
                         // Invalid/same-generation openers cannot tear down or pollute a live peer's reliable stream.
                         if(!valid || nonce==acceptedNonce)return;
                     } else if(!valid) {
                         NetWriter reject=new NetWriter(64);
-                        reject.Str("Expected P2 and mod v"+Protocol.Version+", game "+Application.version);reject.U32(Connection.ReceivingHelloGeneration);
+                        reject.Str("Expected P"+Number(2)+" and protocol "+Protocol.Version+", game "+Application.version);reject.U32(Connection.ReceivingHelloGeneration);
                         Connection.RejectHello(reject);
                         if(ThirdMode)pendingSecondReject=true;else pendingStop="rejected a player with a different mod/game version";
                         return;
@@ -426,7 +489,7 @@ namespace CupheadOnline.Net
                     bool rejoined=SecondConnected || Reconnecting;
                     Connection=Connection.RestartAfterHello();
                     Connection.OnMessage+=HostOnMessage;
-                    RemoteName = string.IsNullOrEmpty(name) ? "Player 2" : name;
+                    RemoteName = string.IsNullOrEmpty(name) ? "Player "+Number(2) : name;
                     State = LinkState.Connected;
                     SecondConnected = true;
                     Reconnecting = false;
@@ -434,8 +497,9 @@ namespace CupheadOnline.Net
                     Status = rejoined ? RemoteName + " reconnected" : RemoteName + " joined - joining the map automatically";
                     NetWriter welcome = new NetWriter(64);
                     welcome.Str(localName);
-                    welcome.U8(2);welcome.U32(nonce);
+                    welcome.U8((byte)Number(2));welcome.U32(nonce);
                     Connection.SendReliable(MsgType.Welcome, welcome);
+                    if(swapped)SendOrder(2);
                     if(rejoined)UI.LocalSettings.SetSlotPaused(2,false);
                     UI.LocalSettings.SendMask(Connection);
                     CharacterSelection.Join(2,rejoined);
@@ -485,28 +549,29 @@ namespace CupheadOnline.Net
                     byte version=r.U8();string name=r.Str();string gameVersion=r.Str();
                     bool shape=r.Remaining==5;
                     uint nonce=shape?r.U32():0;int slot=shape?r.U8():0;
-                    bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==3 && nonce==ThirdConnection.ReceivingHelloGeneration;
-                    if(valid && nonce!=acceptedThirdNonce && thirdNonces.Contains(nonce))return;
+                    bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==Number(3) && nonce==ThirdConnection.ReceivingHelloGeneration;
+                    if(valid && thirdNonces.Contains(nonce))return;
                     if(ThirdConnected) {
                         if(!valid || nonce==acceptedThirdNonce)return;
                     } else if(!valid) {
                         NetWriter reject=new NetWriter(64);
-                        reject.Str("Expected P3 and mod v"+Protocol.Version+", game "+Application.version);reject.U32(ThirdConnection.ReceivingHelloGeneration);
+                        reject.Str("Expected P"+Number(3)+" and protocol "+Protocol.Version+", game "+Application.version);reject.U32(ThirdConnection.ReceivingHelloGeneration);
                         ThirdConnection.RejectHello(reject);pendingThirdReject=true;return;
                     }
                     bool rejoined=ThirdConnected || ThirdReconnecting;
                     ThirdConnection=ThirdConnection.RestartAfterHello();
                     ThirdConnection.OnMessage+=HostThirdOnMessage;
-                    ThirdName = string.IsNullOrEmpty(name) ? "Player 3" : name;
+                    ThirdName = string.IsNullOrEmpty(name) ? "Player "+Number(3) : name;
                     ThirdConnected = true;
                     ThirdReconnecting = false;
                     acceptedThirdNonce = nonce;RememberNonce(nonce,thirdNonceOrder,thirdNonces);
                     RefreshBroadcast();
-                    Status = "P2 " + (SecondConnected ? "connected" : "open") + "; P3 " + ThirdName + " connected";
+                    Status = PartyStatus();
                     NetWriter welcome = new NetWriter(64);
                     welcome.Str(localName);
-                    welcome.U8(3);welcome.U32(nonce);
+                    welcome.U8((byte)Number(3));welcome.U32(nonce);
                     ThirdConnection.SendReliable(MsgType.Welcome, welcome);
+                    if(swapped)SendOrder(3);
                     if(rejoined)UI.LocalSettings.SetSlotPaused(3,false);
                     UI.LocalSettings.SendMask(ThirdConnection);
                     CharacterSelection.Join(3,rejoined);
@@ -546,6 +611,15 @@ namespace CupheadOnline.Net
         {
             switch (type)
             {
+                case MsgType.SeatOrder:
+                    if(!IsClient || r.Remaining!=2)return;
+                    bool flip=r.Bool();int assigned=r.U8();
+                    if(assigned!=ClientSlot && !(ClientSlot==3 && assigned==2))return;
+                    swapped=flip;ClientSlot=assigned;
+                    var route=Connection.Transport as ISeatTransport;
+                    if(route!=null)route.SetSeat(initialSlot,ClientSlot);
+                    Status="Connected to "+RemoteName+" as P"+ClientSlot;
+                    break;
                 case MsgType.NativeMenu:
                     if(State==LinkState.Connected) NativeMenus.Receive(r);
                     break;

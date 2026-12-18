@@ -109,7 +109,7 @@ namespace CupheadOnline.UI
             text.AppendLine("Unity: "+Application.unityVersion+"; BepInEx: "+typeof(BaseUnityPlugin).Assembly.GetName().Version);
             text.AppendLine("Role: "+Session.Role+"; local seat: "+(Session.Role==Role.Host?1:Session.ClientSlot)+"; link: "+Session.State);
             text.AppendLine("Session: "+Redact(Session.Status));
-            text.AppendLine("Three seats: "+Session.ThirdMode+"; reconnecting P2/host: "+Session.Reconnecting+"; reconnecting P3: "+Session.ThirdReconnecting);
+            text.AppendLine("Three seats: "+Session.ThirdMode+"; reconnecting P2/host: "+(Session.Role==Role.Host?Session.Reserved(2):Session.Reconnecting)+"; reconnecting P3: "+(Session.Role==Role.Host && Session.Reserved(3)));
             text.AppendLine("Displayed scene: "+Redact(NativeMenus.DisplayScene));
             text.AppendLine("Scene loading: "+SceneLoader.CurrentlyLoading+"; mirror loading: "+ClientMirror.Loading+"; mirroring: "+ClientMirror.Mirroring);
             text.AppendLine("Hook failures: "+Plugin.HookFailures.Count);
@@ -120,8 +120,8 @@ namespace CupheadOnline.UI
             text.AppendLine("Local last-frame interval: "+(Time.unscaledDeltaTime*1000f).ToString("0.##",CultureInfo.InvariantCulture)+" ms.");
             if(Session.Role==Role.Host)
             {
-                AppendPeer(text,"P2",Session.Connection,Session.SecondConnected,Overlay.RatesForSeat(2));
-                if(Session.ThirdMode)AppendPeer(text,"P3",Session.ThirdConnection,Session.ThirdConnected,Overlay.RatesForSeat(3));
+                AppendPeer(text,"P2",Session.GuestLink(2),Session.GuestConnected(2),Overlay.RatesForSeat(2));
+                if(Session.ThirdMode)AppendPeer(text,"P3",Session.GuestLink(3),Session.GuestConnected(3),Overlay.RatesForSeat(3));
             }
             else if(Session.Role==Role.Client)AppendPeer(text,"Host link for P"+Session.ClientSlot,Session.Connection,Session.State==LinkState.Connected,Overlay.RatesForSeat(Session.ClientSlot));
             else text.AppendLine("No active session.");
@@ -140,6 +140,8 @@ namespace CupheadOnline.UI
             text.AppendLine("  Transport: "+connection.Transport.GetType().Name+"; peer present: "+connection.Transport.HasPeer);
             text.AppendLine(string.Format(CultureInfo.InvariantCulture,"  RTT: {0:0.##} ms; latest RTT: {1:0.##} ms; reliable backlog: {2}",
                 connection.RttSeconds*1000,connection.LatestRttSeconds*1000,connection.PendingReliableCount));
+            int missed=connection.MissedPercent;
+            text.AppendLine("  Recent ping checks missed: "+(missed<0?"waiting for a sample":missed+"%"));
             text.AppendLine("  Datagram bytes sent: "+connection.BytesSent+"; received: "+connection.BytesReceived);
             text.AppendLine(rates.Measured ? string.Format(CultureInfo.InvariantCulture,"  Up: {0:0.##} kbit/s; Down: {1:0.##} kbit/s",rates.UpKbps,rates.DownKbps) : "  Bandwidth: no complete sample for this connection yet.");
         }

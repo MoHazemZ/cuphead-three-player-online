@@ -55,7 +55,7 @@ namespace CupheadOnline.UI
         internal static void Tick()
         {
             var listener=Session.Role==Role.Host && Plugin.ListRoom.Value && Session.Connection!=null?
-                Session.Connection.Transport as UdpTransport:null;
+                Session.GuestLink(2).Transport as UdpTransport:null;
             if(listener!=null) {
                 if(!hosting || listener.LocalPort!=basePort)Start(true,listener.LocalPort);
             } else if(hosting || (searching && (Session.Role!=Role.None || (!NativeOnlineMenu.Browsing && !Overlay.Visible))))Stop();
@@ -63,8 +63,8 @@ namespace CupheadOnline.UI
             float now=Time.realtimeSinceStartup;
             if(now<nextPoll)return;
             nextPoll=now+.08f;
-            int seats=(Session.SecondConnected || Session.Reconnecting?0:1) |
-                (Session.ThirdMode && !Session.ThirdConnected && !Session.ThirdReconnecting?2:0);
+            int seats=(Session.GuestConnected(2) || Session.Reserved(2)?0:1) |
+                (Session.ThirdMode && !Session.GuestConnected(3) && !Session.Reserved(3)?2:0);
             try {service.Tick(now,basePort,Session.ThirdMode,seats);}
             catch(Exception e){Fail(e);}
         }

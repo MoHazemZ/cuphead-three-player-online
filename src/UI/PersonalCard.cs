@@ -127,7 +127,7 @@ namespace CupheadOnline.UI
                 if(s==Seat || page==Page.Map)continue;
                 float y=89+46*n++;
                 Fill(18,y,236,39,new Color(.07f,.045f,.05f,.89f));Fill(18,y,5,39,gold);
-                Text(29,y,216,39,"P"+s+(page==Page.Equip?" IS EQUIPPING":" IS SHOPPING"),18,chalk,true);
+                Text(29,y,216,39,"P"+Session.Number(s)+(page==Page.Equip?" IS EQUIPPING":" IS SHOPPING"),18,chalk,true);
             }
         }
         internal static void Draw() {

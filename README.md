@@ -1,14 +1,52 @@
 # Cuphead three-player online
 
-Version 0.8.5 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.8.7 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
-**Download [v0.8.5](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.5)** as a [ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.5/Cuphead-3P-0.8.5-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.5/Cuphead-3P-0.8.5-Copy-Paste.rar). Both archives contain the same files. Choose one and install it on every PC.
+**Download [v0.8.7](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.7)** as a [ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.7/Cuphead-3P-0.8.7-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.7/Cuphead-3P-0.8.7-Copy-Paste.rar). Both archives contain the same files. Choose one and install it on every PC.
 
 The cumulative update adds native online menus and original health sprites, packet-loss recovery and network controls, local teammate/bullet visibility options, and corrected Esc/Back routing. [Every feature and change since v0.7.4](CHANGELOG.md).
 
-![Three-player gameplay with local-player marker and faded teammates](docs/images/three-player-0.7.4.png)
+![Rose, Cuphead and Mugman fighting the Root Pack with the optional boss bar](docs/images/three-player-0.8.7.png)
+
+## 0.8.7 online play and visibility
+
+Use the same build on every PC. This release uses protocol 10. [Installation](#download-and-install) · [Full guide](USER-GUIDE.txt)
+
+- **F11 → Show teammates after my ghost leaves** starts on. While a parry is still possible, teammate opacity stays at your chosen value. Once the game considers your ghost above the play area, surviving teammates become fully visible on your screen. Your opacity returns when you rejoin the fight. Projectiles keep their separate settings.
+- F11 also has optional teammate names, ping and missed checks, team results after a win, and boss bar layout controls. Each player chooses their own settings.
+- **F8 → Harder 3P bosses → Custom 3P health multiplier** lets the host choose 200% to 600% of solo effective HP. It only affects fights with three players. Death and revival scaling remains a separate switch.
+- The online Join menu and F8 let guests reconnect to their last successful UDP room. Choose **Clear shortcut** in F8 to remove the saved reconnect target. Join packets are separated from the first game updates, stale requests release vacant slots, and incoming packet bursts are split across frames.
+- [Verification and limits](docs/RELEASE-0.8.7-CHECKS.md)
+
+### What P2 sees at zero teammate opacity
+
+| The ghost can still be parried | The ghost has left the play area |
+| --- | --- |
+| ![P2 sees their own ghost while teammates stay hidden](docs/images/ghost-0.8.7.png) | ![Rose and Mugman become visible while their shots stay hidden](docs/images/spectating-0.8.7.png) |
+
+### Settings and victory
+
+| F11 display settings | Optional team results |
+| --- | --- |
+| ![Local visibility, names and boss bar controls](docs/images/display-0.8.7.png) | ![All three characters and their individual results](docs/images/team-results-0.8.7.png) |
+
+These are in-game captures from a scripted local session. The connection warning in the first screenshot followed a simulated 4.5-second outage. The results test loaded the scorecard directly, so the timer reads 00:00.
+
+## 0.8.6 party controls and boss fights
+
+- The host can use **Pause → Manage Players** or **F8** to remove one guest. Removing P2 promotes P3 while keeping that guest connected. A new friend can join the open P3 seat.
+- **Options → Controls** shows only your character online. Offline it shows up to three local profiles.
+- **F8 → Harder 3P bosses** applies the solo-to-duo effective health increase a second time. On the default preset this gives 3× instead of 2.8×. **Scale down on death and back up on revive** follows the living count. Both switches start off.
+- **F11 → Show boss HP bar** adds a local numeric display and phase marker. Each PC chooses independently. [Test notes](docs/RELEASE-0.8.6-CHECKS.md)
+
+<details>
+<summary>Host controls in the native pause menu</summary>
+
+![Manage Players with separate P2 and P3 controls](docs/images/manage-players-0.8.7.png)
+
+</details>
 
 ## 0.8.5 Rose animation fixes
 
@@ -67,7 +105,7 @@ Esc now backs out of native ONLINE CO-OP/Join-P2/P3 pages and save selection, in
 
 F11 / F8 > My display adds local hide/fade settings for teammates and friends' bullets, each with a 0-100% numeric field and slider. Own character/shots and enemies remain visible. The default revive exception shows teammates' ghosts at native opacity; living characters return to the selected visibility after reviving. Each PC saves its own preferences. Protocol 7 carries shot ownership/revive metadata, so all peers should install the same release together.
 
-![Local visibility options](docs/images/visibility-options-0.7.7.png)
+[Current display options](docs/images/display-0.8.7.png)
 
 ## Retained from 0.7.6
 
@@ -79,11 +117,11 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ![Native online menu](docs/images/native-online-menu-0.7.5.png)
 
-![Original animated health display at normal scale](docs/images/original-health-0.7.5.png)
+[Current three-player HUD](docs/images/three-player-0.8.7.png)
 
 ## Download and install
 
-Choose one v0.8.5 **Copy-Paste** archive, either ZIP or RAR. Back up your game folder before merging.
+Choose one v0.8.7 **Copy-Paste** archive, either ZIP or RAR. Back up your game folder before merging.
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
@@ -108,7 +146,7 @@ Copy-Paste includes the loader, multiplayer assembly, matching resources, GOG co
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,181 alternate sprite bindings.
 
-Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the v0.7.4–v0.8.5 history. All PCs should install v0.8.5. The network protocol is 9.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the v0.7.4–v0.8.7 history. All PCs should install v0.8.7. The network protocol is 10.
 
 ## Build on Windows
 
@@ -122,7 +160,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.5-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.7-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 

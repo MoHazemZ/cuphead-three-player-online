@@ -133,7 +133,7 @@ namespace CupheadOnline.Net
         {
             return type != MsgType.PersonalCard && type != MsgType.CardAction &&
                 type != MsgType.Hello && type != MsgType.Welcome && type != MsgType.Reject &&
-                type != MsgType.Bye && type != MsgType.Input && type != MsgType.SceneReady &&
+                type != MsgType.SeatOrder && type != MsgType.Bye && type != MsgType.Input && type != MsgType.SceneReady &&
                 type != MsgType.Ping && type != MsgType.Pong && type != MsgType.PrivatePause;
         }
 
@@ -145,7 +145,9 @@ namespace CupheadOnline.Net
         {
             byte[] data;
             int length;
-            while (!disposed && transport.TryReceive(out data, out length))
+            // Give the other seat and Unity a turn even when the socket stays busy.
+            int budget = 512;
+            while (!disposed && budget-- > 0 && transport.TryReceive(out data, out length))
             {
                 BytesReceived += length;
                 if (Dropping || !Protocol.IsHello(data, length)) continue;
@@ -219,6 +221,8 @@ namespace CupheadOnline.Net
             {
                 LinkedListNode<Pending> next = node.Next;
                 short delta = (short)(node.Value.Seq - ack);
+                // Pending messages are ordered. The 32-bit selective ACK cannot name any later ones.
+                if (delta > 32) break;
                 if (delta < 0 || (delta >= 1 && delta <= 32 && (sack & (1u << (delta - 1))) != 0)) unacked.Remove(node);
                 node = next;
             }
@@ -276,6 +280,9 @@ namespace CupheadOnline.Net
                 dispatchReader.Reset(data, start, len);
                 double sent = BitConverter.ToDouble(data, start);
                 double sample = Now - sent;
+                for(int i=0;i<probes.Length;i++)if(probes[i]==sent && sample>=0 && sample<=3) {
+                    answered[i]=true;break;
+                }
                 if (sample >= 0 && sample < 5) { LatestRttSeconds=sample; RttSeconds = RttSeconds * 0.85 + sample * 0.15; }
                 return;
             }
@@ -299,7 +306,23 @@ namespace CupheadOnline.Net
             }
         }
 
+        // Account for one round-trip probe per second. Give late responses three
+        // seconds before counting a miss and never interpret a duplicate as a new success.
+        private readonly double[] probes=new double[20];
+        private readonly bool[] answered=new bool[20];
+        private int nextProbe;
         private double lastPing;
+        internal double Silence {get {return lastReceive>0?Now-lastReceive:0;}}
+        internal int MissedPercent
+        {
+            get {
+                int samples=0,missed=0;double cutoff=Now-3;
+                for(int i=0;i<probes.Length;i++)if(probes[i]>0 && probes[i]<=cutoff) {
+                    samples++;if(!answered[i])missed++;
+                }
+                return samples==0?-1:(100*missed+samples/2)/samples;
+            }
+        }
 
         /// <summary>Sends queued messages, resends unacked reliables, and keeps the link alive.</summary>
         public void Flush()
@@ -309,6 +332,7 @@ namespace CupheadOnline.Net
             if (now - lastPing > 1.0)
             {
                 lastPing = now;
+                probes[nextProbe]=now;answered[nextProbe]=false;nextProbe=(nextProbe+1)%probes.Length;
                 NetWriter ping = new NetWriter(8);
                 ping.Bytes(BitConverter.GetBytes(now), 0, 8);
                 SendUnreliable(MsgType.Ping, ping);
@@ -333,6 +357,12 @@ namespace CupheadOnline.Net
                 datagram.U16((ushort)p.Payload.Length);
                 datagram.Bytes(p.Payload, 0, p.Payload.Length);
                 p.LastSent = now;
+                // Both sides intentionally consume only the opener during a handshake.
+                // Seat order and the first snapshot must travel in their own datagrams.
+                if (p.Type == MsgType.Welcome || p.Type == MsgType.Hello) {
+                    EmitDatagram();
+                    BeginDatagram();
+                }
             }
             for (int i = 0; i < unreliable.Count; i++)
             {

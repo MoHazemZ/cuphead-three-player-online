@@ -110,7 +110,7 @@ namespace CupheadOnline.UI
             thirdRates.Sample(Session.ThirdConnection, Session.Role == Role.Host && Session.ThirdMode && Session.ThirdConnected, now);
         }
 
-        internal static PeerRates RatesForSeat(int slot) { return Session.Role == Role.Host && slot == 3 ? thirdRates : primaryRates; }
+        internal static PeerRates RatesForSeat(int slot) { return Session.Role == Role.Host && Session.Number(slot) == 3 ? thirdRates : primaryRates; }
 
         private static void DrawPeerRates(string seat, Connection connection, bool connected, PeerRates rates)
         {
@@ -122,13 +122,16 @@ namespace CupheadOnline.UI
 
         private static void DrawBadge()
         {
+            if(TeamResults.Visible)return;
             string text;
+            if(Session.State==LinkState.Connected && PartyOptions.Links.Value){PartyHud.DrawLink();return;}
+            if(Session.State==LinkState.Connected && CupheadOnline.Sync.NativeMenus.InLevel)return;
             if (Session.State == LinkState.Connected)
             {
                 Connection live = Session.BroadcastConnection;
                 if (Session.IsHost && Session.ThirdMode)
-                    text = "HOST P1 · P2 " + (Session.SecondConnected ? Session.RemoteName : "open") +
-                        " · P3 " + (Session.ThirdConnected ? Session.ThirdName : "open");
+                    text = "HOST P1 · P2 " + (Session.GuestConnected(2) ? Session.GuestName(2) : "open") +
+                        " · P3 " + (Session.GuestConnected(3) ? Session.GuestName(3) : "open");
                 else
                     text = (Session.IsHost ? "HOST" : "CLIENT P" + Session.ClientSlot) + " · " + Session.RemoteName +
                         (live == null ? "" : " · " + Mathf.RoundToInt((float)live.RttSeconds * 1000f) + " ms");
@@ -217,7 +220,7 @@ namespace CupheadOnline.UI
         internal static void CopyHostEndpoint() {EnsureHostAddresses();if(hostAddresses!=null)hostAddresses.CopyPrimary();}
         private static void EnsureHostAddresses()
         {
-            UdpTransport listener=Session.Role==Role.Host && Session.Connection!=null ? Session.Connection.Transport as UdpTransport : null;
+            UdpTransport listener=Session.Role==Role.Host && Session.Connection!=null ? Session.GuestLink(2).Transport as UdpTransport : null;
             if(listener==null) {lastListener=null;hostAddresses=null;return;}
             if(listener!=lastListener){lastListener=listener;hostAddresses=new HostAddressMenu(listener.LocalPort);}
         }
@@ -234,17 +237,19 @@ namespace CupheadOnline.UI
             Sync.CharacterSelection.Draw();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("My controls")) LocalSettings.OpenControls();
-            if (GUILayout.Button("My display")) LocalSettings.OpenDisplay();
+            if (GUILayout.Button("Display / HUD")) LocalSettings.OpenDisplay();
             GUILayout.EndHorizontal();
+            Plugin.ShowBossBar.Value=GUILayout.Toggle(Plugin.ShowBossBar.Value,"Show boss HP bar, numbers and phase progress");
+            if(Session.Role==Role.Host) { CupheadOnline.Sync.BossScaling.Draw();HostParty.Draw(); }
             DiagnosticsExport.DrawControls();
             if (Session.Reconnecting)
             {
                 GUILayout.Label("Reconnecting automatically. The session ends if the link isn't back within " + (int)Session.ReconnectWindow + " s.");
             }
-            if (!string.IsNullOrEmpty(error)) GUILayout.Label("<color=#ff8080>" + error + "</color>", Rich());
+            if (!string.IsNullOrEmpty(error)) GUILayout.Label("<color=#911c18>" + error + "</color>", Rich());
             if (Plugin.HookFailures.Count > 0)
             {
-                GUILayout.Label("<color=#ffb060>" + Plugin.HookFailures.Count + " game hook(s) failed to load (" + string.Join(", ", Plugin.HookFailures.ToArray()) +
+                GUILayout.Label("<color=#89301d>" + Plugin.HookFailures.Count + " game hook(s) failed to load (" + string.Join(", ", Plugin.HookFailures.ToArray()) +
                     "), so parts of online play may not work. Is this mod version made for your Cuphead version?</color>", Rich());
             }
             if (UpdateCheck.NewerVersion != null)
@@ -260,8 +265,8 @@ namespace CupheadOnline.UI
             {
                 if (Session.Role == Role.Host)
                 {
-                    DrawPeerRates("P2",Session.Connection,Session.SecondConnected,primaryRates);
-                    if(Session.ThirdMode)DrawPeerRates("P3",Session.ThirdConnection,Session.ThirdConnected,thirdRates);
+                    DrawPeerRates("P2",Session.GuestLink(2),Session.GuestConnected(2),RatesForSeat(2));
+                    if(Session.ThirdMode)DrawPeerRates("P3",Session.GuestLink(3),Session.GuestConnected(3),RatesForSeat(3));
                     GUILayout.Label(string.Format("Total sampled traffic — Up: {0:0.0} kbit/s   Down: {1:0.0} kbit/s{2}",
                         primaryRates.UpKbps+thirdRates.UpKbps,primaryRates.DownKbps+thirdRates.DownKbps,
                         (Session.SecondConnected&&!primaryRates.Measured)||(Session.ThirdMode&&Session.ThirdConnected&&!thirdRates.Measured)?" (new link measuring)":""));
@@ -311,6 +316,7 @@ namespace CupheadOnline.UI
                 return;
             }
 
+            QuickReconnect.Draw();
             if (SteamSupport.Available && partner.Id != 0)
             {
                 GUILayout.Space(4);
@@ -371,7 +377,7 @@ namespace CupheadOnline.UI
             RoomBrowser.DrawSearch();
             if (!PlayerData.Initialized)
             {
-                GUILayout.Label("<color=#ffd080>Tip: pick any save slot first so the game finishes loading.</color>", Rich());
+                GUILayout.Label("<color=#753622>Tip: pick any save slot first so the game finishes loading.</color>", Rich());
             }
             if (SteamSupport.Available)
             {
@@ -489,7 +495,7 @@ namespace CupheadOnline.UI
             return rich;
         }
 
-        private static void Guard(Action action)
+        internal static void Guard(Action action)
         {
             error = null;
             try { action(); }

@@ -34,7 +34,7 @@ namespace CupheadOnline.Sync
         private static int mapHandle=-1;
         private static ushort guestScene;
         private static float lastRefresh;
-        internal static int Seat {get {return Session.Role==Role.Client?Session.ClientSlot:1;}}
+        internal static int Seat {get {return Session.Role==Role.Client?Session.NativeSlot:1;}}
         internal static bool LocalOpen {get {return PersonalCard.Kind!=Page.Map;}}
         internal static bool OwnsBack {get {return LocalOpen && !LocalSettings.OtherPause;}}
         internal static bool IsMap {get {return Session.Role!=Role.None && !ClientMirror.Loading && !SceneLoader.CurrentlyLoading &&

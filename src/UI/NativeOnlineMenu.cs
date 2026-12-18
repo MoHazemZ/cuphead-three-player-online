@@ -196,6 +196,7 @@ namespace CupheadOnline.UI
                 Add("BACK",()=>Open(Page.Root));
             } else if(page==Page.Join) {
                 Add("FIND SESSIONS",()=>Open(Page.Search));
+                if(QuickReconnect.Available)Add(QuickReconnect.Label,()=>{QuickReconnect.Join();Open(Page.Guest);},true);
                 Add("IP - PLAYER 2",()=>{joinSlot=2;Open(Page.Address);});
                 Add("IP - PLAYER 3",()=>{joinSlot=3;Open(Page.Address);});Add("BACK",()=>Open(Page.Root));
             } else if(page==Page.Search) {

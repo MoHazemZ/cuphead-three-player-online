@@ -46,7 +46,7 @@ namespace CupheadOnline.Sync
         internal static string SeatLabel(int seat)
         {
             int pick=Choice(seat);
-            return "P"+seat+(pick>=0 && pick<names.Length?"   "+names[pick].ToUpperInvariant():"");
+            return "P"+Session.Number(seat)+(pick>=0 && pick<names.Length?"   "+names[pick].ToUpperInvariant():"");
         }
         public static bool Custom(PlayerId id)
         {
@@ -114,16 +114,16 @@ namespace CupheadOnline.Sync
                 bool required=GUILayout.Toggle(RequiresReady,"Require everyone Ready before starting");
                 if(required!=RequiresReady)SetRequireReady(required);
             } else GUILayout.Label(RequiresReady?"Host requires everyone to be Ready.":"Host can start once everyone has a character.");
-            for(int s=1;s<=3;s++) GUILayout.Label("P"+s+"  "+(Choice(s)<0?"Choose a character":names[Choice(s)])+
-                (Active(s)?(Choice(s)<0?"  - NEEDS CHARACTER":RequiresReady?(Ready(s)?"  - READY":"  - NOT READY"):"  - SELECTED"):"  - disconnected"));
-            int seat=Session.Role==Role.Host?1:Session.ClientSlot;
+            for(int pos=1;pos<=3;pos++) {int s=Session.Number(pos);GUILayout.Label("P"+pos+"  "+(Choice(s)<0?"Choose a character":names[Choice(s)])+
+                (Active(s)?(Choice(s)<0?"  - NEEDS CHARACTER":RequiresReady?(Ready(s)?"  - READY":"  - NOT READY"):"  - SELECTED"):"  - disconnected"));}
+            int seat=Session.Role==Role.Host?1:Session.NativeSlot;
             GUILayout.BeginHorizontal();
             for(int c=0;c<3;c++) {
                 int owner=0;
                 for(int s=1;s<=3;s++)if(Active(s)&&Choice(s)==c)owner=s;
                 bool enabled=GUI.enabled;
             GUI.enabled=enabled && CanChoose && (owner==0||owner==seat) && (Session.Role==Role.Host||Session.State==LinkState.Connected);
-                if(GUILayout.Button(names[c]+(owner==0?"":owner==seat?" (you)":" (P"+owner+" · taken)"))) {
+                if(GUILayout.Button(names[c]+(owner==0?"":owner==seat?" (you)":" (P"+Session.Number(owner)+" · taken)"))) {
                     if(Session.Role==Role.Host)Choose(seat,c);
                     else {var w=new NetWriter();w.U8((byte)c);Session.Connection.SendReliable(MsgType.CharacterRequest,w);}
                 }

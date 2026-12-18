@@ -20,10 +20,27 @@ namespace CupheadOnline.Net
     }
 
     /// <summary>Plain UDP. The host binds a port and adopts the first peer that sends a connect request (Hello).</summary>
-    public sealed class UdpTransport : IDatagramTransport
+    public sealed class UdpTransport : IDatagramTransport, Session.ISeatTransport
     {
-        private readonly Socket socket;
-        private EndPoint peer;
+        private Socket socket;
+        private readonly int originalPort;
+
+        void Session.ISeatTransport.ReleasePendingPeer()
+        {
+            if (isHost) peer = null;
+        }
+        void Session.ISeatTransport.SetSeat(int initial,int current)
+        {
+            if(!isHost && initial==3 && current==2)
+                peer=new IPEndPoint(peer.Address,originalPort-1);
+        }
+        void Session.ISeatTransport.SwapPorts(Session.ISeatTransport target)
+        {
+            var other=(UdpTransport)target;
+            var old=socket;socket=other.socket;other.socket=old;
+            int port=LocalPort;LocalPort=other.LocalPort;other.LocalPort=port;
+        }
+        private IPEndPoint peer;
         private EndPoint receiveFrom = new IPEndPoint(IPAddress.Any, 0);
         private readonly byte[] recvBuffer = new byte[2048];
         private readonly bool isHost;
@@ -67,6 +84,7 @@ namespace CupheadOnline.Net
                 socket.Bind(bind);
                 LocalPort = ((IPEndPoint)socket.LocalEndPoint).Port;
                 peer = remote;
+                originalPort=remote==null?0:remote.Port;
             }
             catch
             {
@@ -87,7 +105,7 @@ namespace CupheadOnline.Net
         {
             data = recvBuffer;
             length = 0;
-            while (true)
+            for (int attempt=0; attempt<64; attempt++)
             {
                 if (socket.Available <= 0) return false;
                 int n;
@@ -103,11 +121,17 @@ namespace CupheadOnline.Net
                 }
                 else if (!receiveFrom.Equals(peer))
                 {
-                    continue; // only one remote player
+                    // A promotion arrives from the base port of the same host. Connection.Receive
+                    // verifies this session's generation before accepting any message or ACK.
+                    var from=(IPEndPoint)receiveFrom;
+                    if(isHost || !Session.IsClient || Session.ClientSlot!=3 || from.Port!=peer.Port-1 ||
+                       !peer.Address.Equals(from.Address) || !Protocol.IsHello(recvBuffer,n) ||
+                       Protocol.IsConnectRequest(recvBuffer,n))continue;
                 }
                 length = n;
                 return true;
             }
+            return false;
         }
 
         public void Dispose()

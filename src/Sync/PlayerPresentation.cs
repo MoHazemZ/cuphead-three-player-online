@@ -125,10 +125,11 @@ namespace CupheadOnline.Sync
         }
         internal static float Multiplier(byte owner,byte kind)
         {
-            int local=Session.Role==Role.Client?Session.ClientSlot:1;
+            int local=Session.Role==Role.Client?Session.NativeSlot:1;
             if(owner==0 || owner==local)return 1f;
             if((kind & Projectile)!=0)return LocalSettings.HideTeammateShots.Value?0f:Mathf.Clamp01(LocalSettings.TeammateShotOpacity.Value);
             if((kind & Revive)!=0 && LocalSettings.ShowRevive.Value)return 1f;
+            if((kind & Revive)==0 && GhostWatch.Reveal)return 1f;
             return LocalSettings.HideTeammates.Value?0f:Mathf.Clamp01(LocalSettings.TeammateOpacity.Value);
         }
         private static void Apply(SpriteRenderer sprite,byte owner,byte kind,Camera camera)
@@ -169,10 +170,10 @@ namespace CupheadOnline.Sync
             }
         }
         private static void AfterCamera(Camera camera) {Restore();}
-        private static void Locate(SpriteRenderer sprite,byte owner)
+        private static void Locate(SpriteRenderer sprite,byte owner,bool names)
         {
-            int local=Session.Role==Role.Client?Session.ClientSlot:1;
-            if(owner!=local || sprite==null || sprite.sprite==null || !sprite.enabled || !sprite.gameObject.activeInHierarchy)return;
+            int local=Session.Role==Role.Client?Session.NativeSlot:1;
+            if((owner!=local && !names) || sprite==null || sprite.sprite==null || !sprite.enabled || !sprite.gameObject.activeInHierarchy)return;
             byte kind=0;
             if(Session.Role==Role.Client)guest_kinds.TryGetValue(sprite,out kind);
             else {byte ignored;Describe(sprite,out ignored,out kind);}
@@ -181,6 +182,10 @@ namespace CupheadOnline.Sync
                 CupheadLevelCamera.Current!=null?CupheadLevelCamera.Current.camera:
                 CupheadMapCamera.Current!=null?CupheadMapCamera.Current.camera:null;
             if(camera==null)return;
+            if(owner!=local) {
+                if(names && (kind & Revive)==0 && Multiplier(owner,kind)>0f)PartyHud.Locate(owner,sprite,camera);
+                return;
+            }
             Vector3 anchor;
             if(Session.Role!=Role.Client || !guest_anchors.TryGetValue(sprite,out anchor))anchor=Anchor(sprite,owner);
             Vector3 point=camera.WorldToScreenPoint(anchor);
@@ -229,18 +234,21 @@ namespace CupheadOnline.Sync
             if(Event.current.type!=EventType.Repaint)return;
             GUI.depth=-200;
             has_local=false;
-            bool show_arrow=Session.Role!=Role.None && LocalSettings.LocalArrow.Value && NativeMenus.InLevel &&
+            bool show_arrow=Session.Role!=Role.None && LocalSettings.LocalArrow.Value && NativeMenus.InLevel && !GhostWatch.OutOfRange &&
                 !NativeMenus.BackContext && !LocalSettings.BlocksNativePause && !Overlay.Visible;
-            if(show_arrow && Session.Role==Role.Client) {
-                foreach(var pair in guests)Locate(pair.Key,pair.Value);
-            } else if(show_arrow && Session.Role==Role.Host) {
+            bool names=PartyHud.NamesVisible;
+            if(names)PartyHud.BeginNames();
+            if((show_arrow || names) && Session.Role==Role.Client) {
+                foreach(var pair in guests)Locate(pair.Key,pair.Value,names);
+            } else if((show_arrow || names) && Session.Role==Role.Host) {
                 foreach(var item in roots)if(item.root!=null && (item.root is AbstractPlayerController || item.root is MapPlayerController)) {
                     item.root.GetComponentsInChildren<SpriteRenderer>(false,arrowSprites);
-                    foreach(var sprite in arrowSprites)Locate(sprite,item.owner);
+                    foreach(var sprite in arrowSprites)Locate(sprite,item.owner,names);
                 }
             }
             arrowSprites.Clear();
             Color old=GUI.color;GUI.color=Color.white;
+            if(names)PartyHud.DrawNames();
             if(show_arrow && has_local) {
                 if(arrow==null)arrow=Shape(false);
                 float y=Mathf.Round(Mathf.Clamp(Screen.height-local_bottom.y,0,Screen.height-36));

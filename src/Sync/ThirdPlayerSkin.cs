@@ -181,7 +181,7 @@ namespace CupheadOnline.Sync
         private static class PlaneSuper { private static void Postfix(AbstractPlaneSuper __result, PlanePlayerController player) { Track(__result, player.id); } }
 
         [HarmonyPatch(typeof(PlayerDeathEffect), "Create")]
-        private static class Ghost { private static void Postfix(PlayerDeathEffect __result, PlayerId playerId) { Track(__result, playerId); } }
+        private static class Ghost { private static void Postfix(PlayerDeathEffect __result, PlayerId playerId) { Track(__result, playerId); GhostWatch.Track(__result,playerId); } }
 
         [HarmonyPatch(typeof(LevelPlayerDeathEffect), "Init", new Type[] { typeof(Vector2), typeof(PlayerId), typeof(bool) })]
         private static class DeathBody { private static void Postfix(LevelPlayerDeathEffect __instance, PlayerId id) { Track(__instance, id); } }

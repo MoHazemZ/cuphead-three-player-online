@@ -48,13 +48,14 @@ namespace CupheadOnline.Sync
             pendingRoot = nativePair = null;
             count = 0;
             if (Session.Role == Role.Client) return;
-            for (int seat = 1; seat <= 3; seat++)
+            for (int pos = 1; pos <= 3; pos++)
             {
+                int seat = Session.Number(pos);
                 if (!Playing(seat)) continue;
                 int pick = Session.Role == Role.Host ? CharacterSelection.Choice(seat)
                     : (CustomP1Selector.Selected ? 2 : -1);
                 if ((uint)pick >= 3 || Index(pick) >= 0) return;
-                seats[count] = seat;
+                seats[count] = pos;
                 picks[count++] = pick;
             }
             if (Index(2) < 0 || !CustomAnimationLibrary.HasResults) return;

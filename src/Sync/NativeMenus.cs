@@ -201,7 +201,7 @@ namespace CupheadOnline.Sync
             if(context>2 || seat>3)return;
             turnContext=context;turnSeat=seat;
             if(seat==0 || context==0){turnLabel=null;return;}
-            turnLabel=(seat==Session.ClientSlot?"YOUR TURN    |    ":"")+CharacterSelection.SeatLabel(seat)+
+            turnLabel=(seat==Session.NativeSlot?"YOUR TURN    |    ":"")+CharacterSelection.SeatLabel(seat)+
                 (context==2?"    EQUIPMENT":"    SHOP");
         }
         internal static void Reset()
@@ -220,7 +220,7 @@ namespace CupheadOnline.Sync
                 turnStyle=new GUIStyle(GUI.skin.box) {alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
             }
             turnStyle.fontSize=Mathf.Clamp(Screen.height/55,12,20);
-            turnStyle.normal.textColor=turnSeat==Session.ClientSlot?new Color(1f,.86f,.36f):Color.white;
+            turnStyle.normal.textColor=turnSeat==Session.NativeSlot?new Color(1f,.86f,.36f):Color.white;
             float width=Mathf.Min(Screen.width-16,turnStyle.fontSize*23),height=turnStyle.fontSize+13;
             GUI.Box(new Rect((Screen.width-width)*.5f,4,width,height),turnLabel,turnStyle);
         }

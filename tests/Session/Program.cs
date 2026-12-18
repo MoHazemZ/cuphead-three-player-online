@@ -11,13 +11,16 @@ internal static class Program
     private sealed class Wire
     {
         internal readonly Queue<byte[]> Incoming=new Queue<byte[]>(),Outgoing=new Queue<byte[]>();
-        internal int Opens;
+        internal int Opens, Releases;
         internal Pipe Open(){Opens++;return new Pipe(this);}
     }
-    private sealed class Pipe:IDatagramTransport
+    private sealed class Pipe:IDatagramTransport,Session.ISeatTransport
     {
         private readonly Wire wire;internal bool Closed;
         internal Pipe(Wire owner){wire=owner;}
+        public void ReleasePendingPeer(){wire.Releases++;}
+        public void SwapPorts(Session.ISeatTransport other){if(other==this)throw new Exception("same port");}
+        public void SetSeat(int initial,int current){if(initial<2 || current<2)throw new Exception("bad route");}
         public bool HasPeer {get{return !Closed;}}
         public string PeerDescription {get{return "test-peer";}}
         public int MaxDatagramSize {get{return 1200;}}
@@ -113,14 +116,52 @@ internal static class Program
         wire.Incoming.Enqueue(Welcome(3,nonce-1));Session.PreUpdate();Require(Session.State==LinkState.Connecting && current.PendingReliableCount==1,"old Welcome nonce ignored without advancing seq0");
         wire.Incoming.Enqueue(Welcome(3,nonce));Session.PreUpdate();Require(Session.State==LinkState.Connected && Session.ClientSlot==3,"matching Welcome completes join");Require(current.PendingReliableCount==0,"validated Welcome consumes pending Hello");
         Require((ushort)typeof(Connection).GetField("nextRecvSeq",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(current)==1,"validated Welcome consumes receive seq0");
+        Require(!Session.RemoveGuest(2,current),"client cannot kick another player");
+        var order=new NetWriter();order.Bool(true);order.U8(2);
+        wire.Incoming.Enqueue(Response(MsgType.SeatOrder,order,1,1,nonce));Session.PreUpdate();
+        Require(Session.ClientSlot==2 && Session.NativeSlot==3 && Session.Connection==current,"promotion retains native controller and session");
+        var hostile=new NetWriter();hostile.Bool(false);hostile.U8(1);
+        wire.Incoming.Enqueue(Response(MsgType.SeatOrder,hostile,2,1,nonce));Session.PreUpdate();
+        Require(Session.ClientSlot==2 && Session.NativeSlot==3,"invalid seat order ignored");
         var next=new Wire();uint next_nonce=BeginClient(next,2);Require(next_nonce!=nonce && next_nonce!=0,"back-to-back Dial uses distinct nonzero generation");
         var reject=new NetWriter();reject.Str("Wrong game version");reject.U32(next_nonce);next.Incoming.Enqueue(Response(MsgType.Reject,reject,generation:next_nonce));Session.PreUpdate();Require(Session.State==LinkState.Failed,"matching Reject fails promptly while awaiting Welcome");
         var legacy=new Wire();BeginClient(legacy,2);legacy.Incoming.Enqueue(Welcome(2,null));Session.PreUpdate();Require(Session.State==LinkState.Failed && Session.Status.Contains("0.8.1"),"nonce-less old host gives clear upgrade error");
         Session.Stop("client tests complete");
     }
+    private static void RunParty()
+    {
+        var a=new Wire();var b=new Wire();Session.StartHostThree(a.Open,b.Open,"Host");
+        a.Incoming.Enqueue(Hello(2,1002));b.Incoming.Enqueue(Hello(3,1003));Session.PreUpdate();Session.PostUpdate();
+        var first=Session.GuestLink(2);var survivor=Session.GuestLink(3);
+        Require(!Session.RemoveGuest(1,first) && !Session.RemoveGuest(2,survivor) && !Session.RemoveGuest(4,first),"host and mismatched links protected");
+        Require(Session.RemoveGuest(2,first),"host can remove P2");
+        Require(Session.IsHost && Session.GuestLink(2)==survivor && Session.GuestConnected(2) && !Session.GuestConnected(3),"P3 promoted in place");
+        Require(!Session.RemoveGuest(2,first),"old confirmation cannot remove promoted player");
+        Clear(a,b);
+        a.Incoming.Enqueue(Hello(3,1004));Session.PreUpdate();Session.PostUpdate();
+        Require(HasWelcome(a,3) && Session.GuestConnected(3),"replacement joins as P3");
+        var replacement=Session.GuestLink(3);
+        Require(Session.RemoveGuest(2,survivor) && Session.GuestLink(2)==replacement && Session.Number(2)==2,"second consecutive promotion restores identity order");
+        Require(Session.RemoveGuest(2,replacement) && !Session.IsHost && Session.Role==Role.Host,"removing last guest keeps lobby open");
+        Session.Stop("done");
+        a=new Wire();b=new Wire();Session.StartHostThree(a.Open,b.Open,"Host");
+        a.Incoming.Enqueue(Hello(2,2002));b.Incoming.Enqueue(Hello(3,2003));Session.PreUpdate();
+        first=Session.GuestLink(2);
+        Require(Session.RemoveGuest(3,Session.GuestLink(3)) && Session.GuestLink(2)==first && Session.GuestConnected(2),"removing P3 preserves P2");
+        int released=b.Releases;
+        b.Incoming.Enqueue(Hello(3,2003));Session.PreUpdate();
+        Require(!Session.ThirdConnected && b.Releases>released && a.Releases==0,"retired P3 opener released without disturbing P2");
+        b.Incoming.Enqueue(Hello(3,2004));Session.PreUpdate();
+        Require(Session.ThirdConnected && Session.GuestLink(2)==first,"fresh guest accepted after stale P3");
+        Session.Stop("done");
+        var single=new Wire();Session.StartHost(single.Open,"Host");
+        single.Incoming.Enqueue(Hello(2,3002));Session.PreUpdate();
+        Require(Session.RemoveGuest(2,Session.Connection) && Session.State==LinkState.Waiting && single.Opens==2,"duo host reopens P2");
+        Session.Stop("done");
+    }
     public static int Main()
     {
-        try{RunSeat(2);RunSeat(3);RunClientHandshake();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation; assertions="+assertions);return 0;}
+        try{RunSeat(2);RunSeat(3);RunParty();RunClientHandshake();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation and host-only removal/promotion; assertions="+assertions);return 0;}
         catch(Exception error){Console.Error.WriteLine(error);return 1;}
         finally{Session.Stop("cleanup");}
     }

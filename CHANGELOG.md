@@ -1,6 +1,22 @@
-# Changes from v0.7.4 to v0.8.5
+# Changes from v0.7.4 to v0.8.7
 
-v0.8.5 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+v0.8.7 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+
+## v0.8.7 — Online recovery and local display
+
+- Automatically show surviving teammates after the local ghost floats out of parry range. This F11 option starts on and preserves both the saved opacity and projectile settings. Hide the local arrow while the ghost is out of play.
+- Add optional teammate nameplates, a ping and missed-check display and synchronized victory statistics for up to three players. Each screen controls these independently.
+- Add boss bar position, size, opacity, number and marker controls. A host can set a custom three-player boss multiplier with optional death and revival scaling.
+- Save the last successful UDP address and seat for manual reconnect. Provide a Clear shortcut button in F8.
+- Separate handshakes from initial game state, discard retired join attempts, release stale pending UDP peers and bound how much incoming traffic one connection can process in a frame. Stop searching the reliable queue once messages fall beyond the selective acknowledgement window.
+
+## v0.8.6 — Party management and boss health
+
+- The native Controls screen shows the local player's profile online. Restore Defaults and conflict replacement apply locally. Offline, the list stops at P3.
+- The host can remove P2 and P3 individually from the pause menu or F8. Confirming P2 removal promotes an active P3 without resetting their character, controls or inventory. Removing P3 leaves P2 in place.
+- The host can enable harder three-player boss fights and optionally adjust effective health on death and revival. Normal one- and two-player fights retain the original calculation.
+- A local display switch adds a smooth HP bar with remaining and maximum effective HP, percentage and the next available phase threshold.
+- Install this build on all PCs. Protocol 10 carries seat changes and boss readings.
 
 ## v0.8.5 — Rose animation and results
 

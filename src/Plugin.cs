@@ -16,7 +16,7 @@ namespace CupheadOnline
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "dev.cupheadonline.mod";
-        public const string Version = "0.8.5";
+        public const string Version = "0.8.7";
         /// <summary>Unofficial mod: the name must not suggest it is made or endorsed by Studio MDHR.</summary>
         public const string DisplayName = "Cuphead three-player online (experimental)";
 
@@ -34,6 +34,9 @@ namespace CupheadOnline
         public static ConfigEntry<bool> BackupSaves;
         public static ConfigEntry<int> BackupsToKeep;
         public static ConfigEntry<bool> CheckForUpdates;
+        public static ConfigEntry<bool> HarderBosses { get; private set; }
+        public static ConfigEntry<bool> EaseBosses { get; private set; }
+        public static ConfigEntry<bool> ShowBossBar { get; private set; }
         public static ConfigEntry<bool> RequireReady;
         public static ConfigEntry<bool> ListRoom;
 
@@ -73,6 +76,11 @@ namespace CupheadOnline
             BackupSaves = Config.Bind("Saves", "BackupSaves", true, "Copy your Cuphead saves to BepInEx/CupheadOnline/SaveBackups when an online session starts.");
             BackupsToKeep = Config.Bind("Saves", "BackupsToKeep", 10, "How many save backups to keep (oldest are deleted).");
             CheckForUpdates = Config.Bind("Updates", "CheckForUpdates", true, "Once per launch, ask GitHub whether a newer release of the mod is out.");
+            PartyOptions.Bind(Config);
+            QuickReconnect.Bind(Config);
+            ShowBossBar = Config.Bind("Local display","ShowBossBar",false,"Show boss HP, percentage and phase markers on this computer.");
+            HarderBosses = Config.Bind("Lobby","HarderBosses",false,"Use the solo-to-duo health increase again in three-player boss fights.");
+            EaseBosses = Config.Bind("Lobby","EaseBosses",false,"With harder bosses on, adjust to living players, including revives.");
             RequireReady = Config.Bind("Lobby", "RequireReady", false, "Host: require every connected player to press Ready before entering a level. Off lets the host start directly after everyone has a character.");
 
             DiagnosticsExport.Init();
@@ -147,6 +155,8 @@ namespace CupheadOnline
             try
             {
                 Session.PreUpdate();
+                SeatControls.UpdateSeat();
+                QuickReconnect.Track();
                 PersonalMenus.Tick();
             }
             catch (Exception ex)
@@ -253,6 +263,8 @@ namespace CupheadOnline
 
         private void OnGUI()
         {
+            UI.BossBar.Draw();
+            UI.TeamResults.Draw();
             UI.PersonalCard.Draw();
             Overlay.Draw();
             UI.LocalSettings.Draw();

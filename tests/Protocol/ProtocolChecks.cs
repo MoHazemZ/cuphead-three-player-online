@@ -90,16 +90,16 @@ internal static class TestSuite
     }
     static void HeaderGolden()
     {
-        Require(Protocol.Version==9 && Protocol.HeaderSize==13,"update golden packet tests when intentionally changing the protocol");
+        Require(Protocol.Version==10 && Protocol.HeaderSize==13,"update golden packet tests when intentionally changing the protocol");
         byte[] header=Ack(0x1234,0x89ABCDEF,0x13579BDF);
-        Equal(header,new byte[]{0xC0,0x9E,9,0x34,0x12,0xEF,0xCD,0xAB,0x89,0xDF,0x9B,0x57,0x13},"v9 header endian/layout");
-        Require(Protocol.IsHello(header,header.Length) && !Protocol.IsHello(header,header.Length-1),"v9 minimum header length");
-        byte[] older=(byte[])header.Clone();older[2]=8;Require(!Protocol.IsHello(older,older.Length),"older protocol accepted");
+        Equal(header,new byte[]{0xC0,0x9E,10,0x34,0x12,0xEF,0xCD,0xAB,0x89,0xDF,0x9B,0x57,0x13},"v10 header endian/layout");
+        Require(Protocol.IsHello(header,header.Length) && !Protocol.IsHello(header,header.Length-1),"v10 minimum header length");
+        byte[] older=(byte[])header.Clone();older[2]=9;Require(!Protocol.IsHello(older,older.Length),"older protocol accepted");
         byte[] opener=ReliablePacket(0,(byte)MsgType.Hello,new byte[]{42,0,0,0},42);
         Require(Protocol.IsConnectRequest(opener,opener.Length),"valid reliable sequence-zero opener not classified");
         byte[] nonzero=ReliablePacket(1,(byte)MsgType.Hello,new byte[]{42,0,0,0},42);Require(!Protocol.IsConnectRequest(nonzero,nonzero.Length),"nonzero sequence classified as opener");
         opener[Protocol.HeaderSize]=0;Require(!Protocol.IsConnectRequest(opener,opener.Length),"unreliable Hello classified as opener");
-        Pass("protocol v9 13-byte header golden endian layout, generation field, older-version rejection and opener framing");
+        Pass("protocol v10 13-byte header golden endian layout, generation field, older-version rejection and opener framing");
     }
     static void UnreliableLifetime()
     {
@@ -115,7 +115,7 @@ internal static class TestSuite
             for(int i=0;i<expected.Count;i++)Equal(messages[i].Payload,expected[i],"arena growth/cross-message corruption "+i);
             t.Outgoing.Clear();c.SendUnreliable(MsgType.Input,Writer(new byte[]{91,92}));c.Flush();messages=Decode(t);Require(messages.Count==1,"queue not reset after flush");Equal(messages[0].Payload,new byte[]{91,92},"queue reset payload");
             t.Outgoing.Clear();int boundary=t.MaxDatagramSize-Protocol.HeaderSize-4;byte[] edge=Payload(boundary,0x22);
-            Require(c.MaxUnreliablePayload+Protocol.HeaderSize+6==t.MaxDatagramSize,"caller payload budget did not account for v9 header");
+            Require(c.MaxUnreliablePayload+Protocol.HeaderSize+6==t.MaxDatagramSize,"caller payload budget did not account for v10 header");
             c.SendUnreliable(MsgType.Input,Writer(edge));c.SendUnreliable(MsgType.Input,Writer(Payload(boundary+1,0x44)));c.Flush();messages=Decode(t);
             Require(messages.Count==1 && t.Outgoing.Count==1 && t.Outgoing[0].Length==t.MaxDatagramSize,"MTU boundary or one-byte oversize handling changed");Equal(messages[0].Payload,edge,"MTU boundary payload corrupted");
         }
@@ -201,6 +201,51 @@ internal static class TestSuite
         Require(transport.Disposals==1 && third_transport.Disposals==1,"transport ownership disposal count after restart");
         Pass("validated-Hello restart transfers transport, isolates old sequence/queues/trailing input, and restarts send/receive sequence ownership");
     }
+    static void JoinAndBurst()
+    {
+        var tx = new MemoryTransport();
+        var rx = new MemoryTransport();
+        using var listener = new Connection(tx);
+        using var guest = new Connection(rx);
+        guest.BeginHandshake(42);
+        guest.SendReliable(MsgType.Hello,Writer(new byte[]{42}));
+        guest.Flush();
+        Connection accepted=null;
+        listener.OnMessage+=(type,reader)=>{
+            if(type==MsgType.Hello && reader.U8()==42)accepted=listener.RestartAfterHello();
+        };
+        tx.Incoming.Enqueue(rx.Outgoing[0]);
+        listener.Receive();
+        Require(accepted!=null,"host did not bind to the opener");
+        using var host=accepted;
+        int states = 0;
+        guest.OnMessage += (type, reader) => {
+            if (type == MsgType.Welcome) guest.CompleteHandshake();
+            if (type == MsgType.SeatOrder && reader.U8()==2) states++;
+        };
+        host.SendReliable(MsgType.Welcome,Writer(new byte[]{42}));
+        host.SendReliable(MsgType.SeatOrder,Writer(new byte[]{2}));
+        host.Flush();
+        Require(tx.Outgoing.Count>=2 && tx.Outgoing[0].Length==Protocol.HeaderSize+7,"handshake not isolated");
+        foreach(var packet in tx.Outgoing) rx.Incoming.Enqueue(packet);
+        guest.Receive();
+        Require(states==1 && guest.PendingReliableCount==0,"seat order delayed until resend");
+        // A cumulative ACK can cross 65535. A selective ACK marks +32 but never +33.
+        typeof(Connection).GetField("nextSendSeq",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(guest,(ushort)65530);
+        for(int i=0;i<80;i++)guest.SendReliable(MsgType.Characters,Writer(new byte[]{1}));
+        rx.Incoming.Enqueue(Ack(2,1u<<31,42));
+        guest.Receive();
+        Require(guest.PendingReliableCount==71,"selective ACK boundary after wrap");
+        rx.Incoming.Enqueue(Ack(74,0,42));
+        guest.Receive();
+        Require(guest.PendingReliableCount==0,"final ACK after wrap");
+        for(int i=0;i<700;i++)rx.Incoming.Enqueue(Ack(0,0,42));
+        guest.Receive();
+        Require(rx.Incoming.Count>0 && rx.Incoming.Count<700,"one link monopolized the frame");
+        guest.Receive();
+        Require(rx.Incoming.Count==0,"burst did not drain");
+        Pass("first-flush seat delivery and bounded 700-packet burst");
+    }
     static void ClientHandshakeIsolation()
     {
         var transport=new MemoryTransport();using(var connection=new Connection(transport)) {
@@ -272,6 +317,7 @@ internal static class TestSuite
         string output=args.Length>0?args[0]:null;
         try {
             Discovery();
+            JoinAndBurst();
             PrivateCards();
             Codecs();HeaderGolden();UnreliableLifetime();MirroredLifetime();ReliableLifetime();RestartOwnership();ClientHandshakeIsolation();Require(CupheadOnline.Plugin.Log.Errors.Count==0,"unexpected production protocol logs: "+string.Join(";",CupheadOnline.Plugin.Log.Errors));
             var result=new{status="PASS",runtime=System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),assembly=Assembly.GetExecutingAssembly().GetName().Name,scope="Links production Protocol.cs, Connection.cs and RoomDiscovery.cs; stubs only for Plugin.Log and IDatagramTransport. No Unity/game binaries or session simulation.",protocol_version=Protocol.Version,gates=passed,float_cases=floatCases,string_cases=stringCases,packet_messages_checked=packetCases,codec_sha256=Convert.ToHexString(SHA256.HashData(codecBytes.ToArray())).ToLowerInvariant(),packet_sha256=Convert.ToHexString(SHA256.HashData(packetBytes.ToArray())).ToLowerInvariant()};

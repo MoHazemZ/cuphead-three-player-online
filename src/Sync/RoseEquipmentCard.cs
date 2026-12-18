@@ -80,6 +80,7 @@ namespace CupheadOnline.Sync
         private int character=-2;
         private MapEquipUICard card;
         private GameObject thirdBadge;
+        private int shownSeat;
         private static readonly FieldInfo cupChaos=AccessTools.Field(typeof(MapEquipUICard),"cupheadChaos");
         private static readonly FieldInfo mugChaos=AccessTools.Field(typeof(MapEquipUICard),"mugmanChaos");
         private static readonly FieldInfo cupSecond=AccessTools.Field(typeof(MapEquipUICard),"cuphead2POverlay");
@@ -104,7 +105,8 @@ namespace CupheadOnline.Sync
             if(card!=null && next>=0) {
                 // Native Init assumes P2 is the opposite of P1 and P3 always uses the red card.
                 // Change only the artwork. Input, equipment and inventory belong to the actual seat.
-                var seat=RoseEquipmentCard.Owner(side);
+                shownSeat=Session.Number((int)RoseEquipmentCard.Owner(side)+1);
+                var seat=(PlayerId)(shownSeat-1);
                 bool mug=next==1;
                 Enable(card.cupheadImages,!mug);
                 Enable(card.mugmanImages,mug);
@@ -141,7 +143,7 @@ namespace CupheadOnline.Sync
                         image.name=="ChaosCuphead" || image.name=="ChaosMugman" || image.name=="Noise")
                         plates.Add(new Plate{image=image,background=background});
                 }
-                if(RoseEquipmentCard.Owner(side)==PlayerId.PlayerThree) {
+                if(RoseEquipmentCard.Owner(side)!=PlayerId.PlayerOne) {
                     var tag=Element("Third player ribbon",transform,new Vector2(.804f,.759f),new Vector2(.942f,.95f));
                     thirdBadge=tag.gameObject;
                     var background=thirdBadge.AddComponent<Image>();background.raycastTarget=false;
@@ -194,7 +196,7 @@ namespace CupheadOnline.Sync
         {
             if(side==null || artwork==null)return;
             int next=RoseEquipmentCard.Character(RoseEquipmentCard.Owner(side));
-            if(next!=character)SetCharacter(next);
+            if(next!=character || (card!=null && next>=0 && shownSeat!=Session.Number((int)RoseEquipmentCard.Owner(side)+1)))SetCharacter(next);
             else if(replacing)Apply(true);
         }
     }

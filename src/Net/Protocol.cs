@@ -13,6 +13,8 @@ namespace CupheadOnline.Net
         Bye = 4,          // either          (unreliable, sent several times)
         Ping = 5,         // either          (unreliable) timestamp
         Pong = 6,         // either          (unreliable) echoed timestamp
+        SeatOrder = 7,    // host -> one client (reliable)  swapped native seats, public seat
+        BossHealth = 8,   // host -> all clients (unreliable) scene, frame, effective HP and phase
         Input = 10,       // client -> host  (unreliable) remote controller state
         SceneReady = 11,  // client -> host  (reliable)  client finished loading scene serial N
         Scene = 20,       // host -> client  (reliable)  scene to mirror
@@ -35,6 +37,9 @@ namespace CupheadOnline.Net
         MenuTurn = 38,    // optional host -> guests, shop/equipment player (legacy receivers ignore it)
         MapActivity = 39, // host -> party, public map activity flags only
         PersonalCard = 40, // host -> individual visitor, private equipment and shop data
+        GhostState = 44,  // host -> guests, scene and players whose ghosts left parry range
+        PartyInfo = 42,   // host -> guests, public names and link samples
+        TeamSummary = 43, // host -> guests, final level statistics
         CardAction = 41,   // visitor -> host, visit token, slot and item
         MaterialProps = 32,  // host -> client (unreliable) material property values chunk
     }
@@ -43,7 +48,7 @@ namespace CupheadOnline.Net
     {
         public const byte Magic0 = 0xC0;
         public const byte Magic1 = 0x9E;
-        public const byte Version = 9;
+        public const byte Version = 10;
         public const int HeaderSize = 13; // magic(2) version(1) ack(2) sack(4) generation(4)
         public const int DefaultPort = 27960;
 

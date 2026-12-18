@@ -148,6 +148,7 @@ namespace CupheadOnline.Sync
         {
             Mirroring = true;
             RemoteInput.BlockLocalGame = true;
+            GhostWatch.Reset();UI.BossBar.Reset();UI.PartyHud.Reset();UI.TeamResults.Reset();
             LoadedSerial = 0;
             targetSerial = 0;
             Sprites.ClearAll();
@@ -377,6 +378,10 @@ namespace CupheadOnline.Sync
         {
             switch (type)
             {
+                case MsgType.GhostState: GhostWatch.Receive(r);break;
+                case MsgType.PartyInfo: UI.PartyHud.Receive(r);break;
+                case MsgType.TeamSummary: UI.TeamResults.Receive(r);break;
+                case MsgType.BossHealth: UI.BossBar.Receive(r);break;
                 case MsgType.Scene: OnScene(r); break;
                 case MsgType.MenuTurn: NativeMenus.ReceiveTurn(r); break;
                 case MsgType.SpriteDef: Sprites.ReadDefs(r); break;

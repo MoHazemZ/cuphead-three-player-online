@@ -32,7 +32,8 @@ namespace CupheadOnline.UI
 
         internal static bool IsPrivate(Transform t)
         {
-            return active && ((menu!=null && t.IsChildOf(menu.transform)) ||
+            return active && ((Cuphead.Current!=null && Cuphead.Current.controlMapper!=null && t.IsChildOf(Cuphead.Current.controlMapper.transform)) ||
+                (menu!=null && t.IsChildOf(menu.transform)) ||
                 (options!=null && t.IsChildOf(options.transform)) || (tower!=null && t.IsChildOf(tower.transform)));
         }
         private static void PrepareGuest(bool map)
@@ -73,9 +74,10 @@ namespace CupheadOnline.UI
                 options=(OptionsGUI)optionsField.GetValue(menu);
                 tower=towerField.GetValue(menu) as Component;
                 // The base Remove Player action removes an arbitrary slot and leaves its network connection live.
-                ((Text[])items.GetValue(menu))[4].gameObject.SetActive(false);
+
             }
             if(menu.state!=AbstractPauseGUI.State.Unpaused || options==null)return;
+            if(Session.Role==Role.Host)HostParty.Begin((Text[])items.GetValue(menu));
             openedFrame=Time.frameCount;
             setSelection.Invoke(menu,new object[]{0});
             show.Invoke(menu,null);
@@ -86,6 +88,7 @@ namespace CupheadOnline.UI
         private static void Close()
         {
             if(!active)return;
+            HostParty.End();
             active=false;
             if(menu!=null) {
                 hide.Invoke(menu,null);
@@ -99,6 +102,7 @@ namespace CupheadOnline.UI
                 hide.Invoke(menu,null);
                 setState.Invoke(menu,new object[]{AbstractPauseGUI.State.Unpaused});
             }
+            HostParty.End();
             active=false;
             if(guestRoot!=null)Object.Destroy(guestRoot);
             guestRoot=null;menu=null;options=null;tower=null;
@@ -128,6 +132,7 @@ namespace CupheadOnline.UI
             private static bool Prefix(AbstractPauseGUI __instance)
             {
                 if(!active || __instance!=menu)return true;
+                if(HostParty.Back()){setSelection.Invoke(menu,new object[]{0});return false;}
                 Close();return false;
             }
         }
@@ -138,6 +143,7 @@ namespace CupheadOnline.UI
             {
                 if(!active || __instance!=menu)return true;
                 int index=(int)getSelection.Invoke(menu,null);
+                if(HostParty.Select(index)){setSelection.Invoke(menu,new object[]{0});return false;}
                 if(index==0 || index==2 || index==3)return true;
                 if(Session.Role==Role.Client) {
                     if(index==4){Close();Session.Stop("you disconnected");}

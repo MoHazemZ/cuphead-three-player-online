@@ -156,6 +156,7 @@ namespace CupheadOnline.Sync
         {
             if (!active) return;
             active = false;
+            GhostWatch.Reset();UI.PartyHud.Reset();UI.TeamResults.Reset();
             OnSecondDisconnected();
             OnThirdDisconnected();
             RemoteInput.ResetHost();
@@ -171,6 +172,10 @@ namespace CupheadOnline.Sync
                 sceneDirty = false;
                 SendScene(connection, activeScene.name);
             }
+            UI.BossBar.Send(connection,sceneSerial);
+            GhostWatch.Update(connection,sceneSerial);
+            UI.PartyHud.Send(connection);
+            UI.TeamResults.Send(connection,sceneSerial,activeScene.name);
             AudioSync.FlushBatch(connection);
             frame++;
             if (SendInterval > 1 && frame % SendInterval != 0) return;
