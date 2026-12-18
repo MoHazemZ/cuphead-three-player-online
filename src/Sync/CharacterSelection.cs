@@ -12,10 +12,17 @@ namespace CupheadOnline.Sync
     public static class CharacterSelection
     {
         private static readonly int[] choices = { 0, 1, 2 };
-        private static readonly string[] names = { "Cuphead", "Mugman", "Rose" };
+        // Only the display name changes. Pick 2 and the Rose_ sprite keys stay
+        // stable for saved slots, character reservations and network snapshots.
+        internal const string CustomName = "Mercy";
+        private static readonly string[] names = { "Cuphead", "Mugman", CustomName };
+        internal static string DisplayName(int pick)
+        {
+            return (uint)pick < names.Length ? names[pick] : string.Empty;
+        }
         public static bool InLevel { get { return SceneManager.GetActiveScene().name.StartsWith("scene_level_",StringComparison.Ordinal); } }
         public static bool CanChoose { get { return !InLevel && !SceneLoader.CurrentlyLoading && SceneManager.GetActiveScene().name!="scene_load_helper"; } }
-        private static int activeMask=1, ready_mask;
+        private static int activeMask=1, reservedMask, ready_mask;
         private static bool remote_requires_ready=true;
         public static bool RequiresReady {get {return Session.Role==Role.Client?remote_requires_ready:Plugin.RequireReady.Value;}}
         public static void SetRequireReady(bool value)
@@ -42,6 +49,15 @@ namespace CupheadOnline.Sync
             return true;
         }
         private static bool Active(int seat) { return Session.Role==Role.Client ? (activeMask & (1<<(seat-1)))!=0 : seat==1 || seat==2 && Session.SecondConnected || seat==3 && Session.ThirdConnected; }
+        // Reserved characters stay unavailable during the reconnect window,
+        // but a missing player never counts toward the Ready requirement.
+        private static bool Reserved(int seat)
+        {
+            if (seat < 2 || seat > 3) return false;
+            if (Session.Role == Role.Client) return (reservedMask & (1 << (seat-1))) != 0;
+            return Session.Role == Role.Host && (seat == 2 ? Session.Reconnecting : Session.ThirdReconnecting);
+        }
+        private static bool HoldsCharacter(int seat) { return Active(seat) || Reserved(seat); }
         public static int Choice(int seat) { return choices[seat-1]; }
         internal static string SeatLabel(int seat)
         {
@@ -62,13 +78,13 @@ namespace CupheadOnline.Sync
         {
             if(rejoined && Choice(seat)>=0) {
                 bool available=true;
-                for(int s=1;s<=3;s++)if(s!=seat && Active(s) && Choice(s)==Choice(seat))available=false;
+                for(int s=1;s<=3;s++)if(s!=seat && HoldsCharacter(s) && Choice(s)==Choice(seat))available=false;
                 if(available){Broadcast();return;}
             }
             ready_mask &= ~(1<<(seat-1));
             for(int c=0;c<3;c++) {
                 bool free=true;
-                for(int s=1;s<=3;s++) if(s!=seat && Active(s) && Choice(s)==c)free=false;
+                for(int s=1;s<=3;s++) if(s!=seat && HoldsCharacter(s) && Choice(s)==c)free=false;
                 if(free){choices[seat-1]=c;break;}
             }
             Broadcast();
@@ -76,7 +92,7 @@ namespace CupheadOnline.Sync
         public static bool Choose(int seat,int character)
         {
             if(Session.Role!=Role.Host || seat<1 || seat>3 || character< -1 || character>2 || !Active(seat) || !CanChoose)return false;
-            if(character>=0)for(int s=1;s<=3;s++)if(s!=seat && Active(s) && Choice(s)==character)return false;
+            if(character>=0)for(int s=1;s<=3;s++)if(s!=seat && HoldsCharacter(s) && Choice(s)==character)return false;
             if(choices[seat-1]!=character)ready_mask &= ~(1<<(seat-1));
             choices[seat-1]=character;
             if(seat==1 && character>=0)CustomP1Selector.SetOnlineChoice(character);
@@ -92,18 +108,24 @@ namespace CupheadOnline.Sync
         {
             if(Session.Role!=Role.Host)return;
             var w=new NetWriter();for(int i=0;i<3;i++)w.U8((byte)choices[i]);
-            w.U8((byte)(1|(Session.SecondConnected?2:0)|(Session.ThirdConnected?4:0)));
+            // Keep the low three active-seat bits readable by earlier v10 clients.
+            int active = 1 | (Session.SecondConnected ? 2 : 0) | (Session.ThirdConnected ? 4 : 0);
+            int reserved = (Reserved(2) ? 2 : 0) | (Reserved(3) ? 4 : 0);
+            w.U8((byte)(active | (reserved << 3)));
             // Reserved high bit carries the host's Ready policy without changing the five-byte message.
             w.U8((byte)(ready_mask | (RequiresReady?0:128)));
             if(Session.SecondConnected)Session.Connection.SendReliable(MsgType.Characters,w);
-            if(Session.ThirdConnected)Session.ThirdConnection.SendReliable(MsgType.Characters,w);
+            // A live P2 world stream already copies this update to P3.
+            if (Session.ThirdConnected && (!Session.SecondConnected ||
+                Session.Connection.MirrorWorldTo != Session.ThirdConnection))
+                Session.ThirdConnection.SendReliable(MsgType.Characters,w);
         }
         public static void Receive(NetReader r)
         {
             if(r.Remaining!=5)return;
             int a=(sbyte)r.U8(),b=(sbyte)r.U8(),c=(sbyte)r.U8(),mask=r.U8(),ready=r.U8();
             if(a< -1||b< -1||c< -1||a>2||b>2||c>2)return;
-            choices[0]=a;choices[1]=b;choices[2]=c;activeMask=mask & 7;ready_mask=ready & 7;
+            choices[0]=a;choices[1]=b;choices[2]=c;activeMask=mask & 7;reservedMask=(mask >> 3) & 6;ready_mask=ready & 7;
             remote_requires_ready=(ready & 128)==0;
         }
         public static void Draw()
@@ -115,12 +137,12 @@ namespace CupheadOnline.Sync
                 if(required!=RequiresReady)SetRequireReady(required);
             } else GUILayout.Label(RequiresReady?"Host requires everyone to be Ready.":"Host can start once everyone has a character.");
             for(int pos=1;pos<=3;pos++) {int s=Session.Number(pos);GUILayout.Label("P"+pos+"  "+(Choice(s)<0?"Choose a character":names[Choice(s)])+
-                (Active(s)?(Choice(s)<0?"  - NEEDS CHARACTER":RequiresReady?(Ready(s)?"  - READY":"  - NOT READY"):"  - SELECTED"):"  - disconnected"));}
+                (Active(s)?(Choice(s)<0?"  - NEEDS CHARACTER":RequiresReady?(Ready(s)?"  - READY":"  - NOT READY"):"  - SELECTED"):Reserved(s)?"  - RECONNECTING":"  - disconnected"));}
             int seat=Session.Role==Role.Host?1:Session.NativeSlot;
             GUILayout.BeginHorizontal();
             for(int c=0;c<3;c++) {
                 int owner=0;
-                for(int s=1;s<=3;s++)if(Active(s)&&Choice(s)==c)owner=s;
+                for(int s=1;s<=3;s++)if(HoldsCharacter(s)&&Choice(s)==c)owner=s;
                 bool enabled=GUI.enabled;
             GUI.enabled=enabled && CanChoose && (owner==0||owner==seat) && (Session.Role==Role.Host||Session.State==LinkState.Connected);
                 if(GUILayout.Button(names[c]+(owner==0?"":owner==seat?" (you)":" (P"+Session.Number(owner)+" · taken)"))) {

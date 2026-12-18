@@ -98,8 +98,10 @@ namespace CupheadOnline.Sync
         public static void OnClientSceneReady(ushort serial)
         {
             if (serial != sceneSerial) return;
-            foreach (Tracked<SpriteState> t in renderers.Values) t.Visible = false;
-            foreach (Tracked<UiState> t in graphics.Values) t.Visible = false;
+            // Only the joining guest missed these updates. Preserve visibility so
+            // a removal this frame still reaches players already in the scene.
+            foreach (Tracked<SpriteState> t in renderers.Values) if (t.Visible) t.FullSends = 3;
+            foreach (Tracked<UiState> t in graphics.Values) if (t.Visible) t.FullSends = 3;
             cameraIds.Clear();
             MaterialSync.ResendValues();
         }

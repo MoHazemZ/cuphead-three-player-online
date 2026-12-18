@@ -43,7 +43,7 @@ namespace CupheadOnline.Sync
         public static void Init()
         {
             customSlots = Plugin.Instance.Config.Bind("Character", "CustomP1Slots", "",
-                "Comma-separated save slots (0, 1, 2) using the custom character as Player 1.");
+                "Comma-separated save slots (0, 1, 2) using " + CharacterSelection.CustomName + " as Player 1.");
             // Guests mirror the host's selector without entering their own save-slot menu.
             Texture2D sheet = ThirdPlayerSkin.Sheet;
             if (sheet != null)
@@ -184,7 +184,7 @@ namespace CupheadOnline.Sync
                 if(Net.Session.Role==Net.Role.Host && !CharacterSelection.Choose(1,choice))choice=CharacterSelection.Choice(1);
                 SetCustom(slotNumber, choice == 2);
                 AccessTools.Field(typeof(SlotSelectScreenSlot), "selectingMugman").SetValue(__instance, choice == 1);
-                Plugin.Log.LogInfo("P1 selected " + (choice == 2 ? "custom" : choice == 1 ? "Mugman" : "Cuphead") + " for save " + slotNumber);
+                Plugin.Log.LogInfo("P1 selected " + CharacterSelection.DisplayName(choice) + " for save " + slotNumber);
             }
         }
 

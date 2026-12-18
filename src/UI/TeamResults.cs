@@ -13,7 +13,6 @@ namespace CupheadOnline.UI
     {
         private static readonly int[] fired=new int[3],hits=new int[3];
         private static readonly string[] headers={"PLAYER","DAMAGE","ACCURACY","PARRIES","REVIVES","DEATHS"};
-        private static readonly string[] characters={"CUPHEAD","MUGMAN","ROSE"};
         private static readonly string[,] rows=new string[3,6];
         private static readonly float[] columns={0,.26f,.41f,.58f,.72f,.86f,1};
         private static int count;
@@ -65,7 +64,7 @@ namespace CupheadOnline.UI
         }
         private static void Row(int n,int seat,int pick,int damage,int shots,int landed,int parries,int revives,int deaths)
         {
-            rows[n,0]="P"+seat+(pick<3?"   "+characters[pick]:"");
+            rows[n,0]="P"+seat+(pick<3?"   "+CharacterSelection.DisplayName(pick).ToUpperInvariant():"");
             rows[n,1]=damage.ToString();
             rows[n,2]=shots==0?"—":Mathf.RoundToInt(landed*100f/shots)+"%";
             rows[n,3]=parries.ToString();rows[n,4]=revives.ToString();rows[n,5]=deaths.ToString();

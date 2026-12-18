@@ -25,7 +25,7 @@ namespace CupheadOnline.Net
         private Socket socket;
         private readonly int originalPort;
 
-        void Session.ISeatTransport.ReleasePendingPeer()
+        void Session.IPendingPeer.ReleasePendingPeer()
         {
             if (isHost) peer = null;
         }
@@ -107,7 +107,8 @@ namespace CupheadOnline.Net
             length = 0;
             for (int attempt=0; attempt<64; attempt++)
             {
-                if (socket.Available <= 0) return false;
+                // Available is zero when an empty UDP datagram is at the head.
+                if (!socket.Poll(0, SelectMode.SelectRead)) return false;
                 int n;
                 try { n = socket.ReceiveFrom(recvBuffer, ref receiveFrom); }
                 catch (SocketException) { return false; }
@@ -141,7 +142,7 @@ namespace CupheadOnline.Net
     }
 
     /// <summary>Steam P2P (ISteamNetworking) — NAT traversal and relay through Valve, no port forwarding needed.</summary>
-    public sealed class SteamTransport : IDatagramTransport
+    public sealed class SteamTransport : IDatagramTransport, Session.IPendingPeer
     {
         private const int Channel = 7;
         private CSteamID peer;
@@ -149,6 +150,13 @@ namespace CupheadOnline.Net
         private readonly bool isHost;
         private readonly byte[] recvBuffer = new byte[4096];
         private Callback<P2PSessionRequest_t> sessionRequest;
+
+        void Session.IPendingPeer.ReleasePendingPeer()
+        {
+            if (!isHost || !hasPeer) return;
+            hasPeer = false;
+            peer = CSteamID.Nil;
+        }
 
         public bool HasPeer { get { return hasPeer; } }
         public string PeerDescription

@@ -1,4 +1,6 @@
+// C# 7.3, Cuphead.exe GOG 1.3.4 x64, BepInEx 5, Unity 2017.4.9f1.
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.IO;
 using HarmonyLib;
@@ -58,10 +60,32 @@ namespace CupheadOnline.Sync
                     Plugin.Log.LogInfo("Saves unchanged since the last backup");
                     return;
                 }
-                string target = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
-                Directory.CreateDirectory(target);
-                foreach (string save in saves) File.Copy(save, Path.Combine(target, Path.GetFileName(save)), true);
-                Prune();
+                // A second guest may arrive in the same second. Publish only a
+                // complete directory, never overwrite or merge an earlier snapshot.
+                string stage = Path.Combine(BackupRoot, ".pending-" + Guid.NewGuid().ToString("N"));
+                string target;
+                Directory.CreateDirectory(stage);
+                try
+                {
+                    foreach (string save in saves)
+                        File.Copy(save, Path.Combine(stage, Path.GetFileName(save)));
+                    DateTime stamp = DateTime.Now;
+                    do
+                    {
+                        target = Path.Combine(BackupRoot, stamp.ToString(Stamp, CultureInfo.InvariantCulture));
+                        stamp = stamp.AddTicks(1);
+                    } while (Directory.Exists(target));
+                    Directory.Move(stage, target);
+                }
+                catch
+                {
+                    // Only files staged by this attempt can be removed here.
+                    foreach (string save in saves)
+                        File.Delete(Path.Combine(stage, Path.GetFileName(save)));
+                    Directory.Delete(stage);
+                    throw;
+                }
+                Prune(target);
                 Plugin.Log.LogInfo("Backed up " + saves.Length + " save file(s) from " + folder + " to " + target);
             }
             catch (Exception ex)
@@ -87,18 +111,46 @@ namespace CupheadOnline.Sync
         /// <summary>Backup folders, oldest first (their names sort by time).</summary>
         private static List<string> Backups()
         {
-            List<string> folders = new List<string>(Directory.GetDirectories(BackupRoot));
+            var folders = new List<string>();
+            foreach (string folder in Directory.GetDirectories(BackupRoot))
+                if (BackupFiles(folder) != null) folders.Add(folder);
             folders.Sort(StringComparer.Ordinal);
             return folders;
         }
 
-        private static void Prune()
+        private const string Stamp = "yyyy-MM-dd_HH-mm-ss_fffffff";
+        private static readonly string[] Formats = { Stamp, "yyyy-MM-dd_HH-mm-ss" };
+
+        private static string[] BackupFiles(string folder)
+        {
+            DateTime stamp;
+            if (!DateTime.TryParseExact(Path.GetFileName(folder), Formats, CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out stamp) ||
+                (File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0) return null;
+            string[] entries = Directory.GetFileSystemEntries(folder);
+            if (entries.Length == 0) return null;
+            foreach (string path in entries)
+                if (!string.Equals(Path.GetExtension(path), ".sav", StringComparison.OrdinalIgnoreCase) ||
+                    (File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                    return null;
+            return entries;
+        }
+
+        private static void Prune(string current)
         {
             List<string> folders = Backups();
-            int keep = Mathf.Max(1, Plugin.BackupsToKeep.Value);
+            // Protect this successful backup even if the system clock moved back.
+            folders.Remove(current);
+            int keep = Mathf.Max(1, Plugin.BackupsToKeep.Value) - 1;
             for (int i = 0; i < folders.Count - keep; i++)
             {
-                try { Directory.Delete(folders[i], true); }
+                try
+                {
+                    string[] files = BackupFiles(folders[i]);
+                    if (files == null) continue;
+                    foreach (string file in files) File.Delete(file);
+                    Directory.Delete(folders[i]);
+                }
                 catch (Exception ex) { Plugin.Log.LogWarning("Could not remove old backup " + folders[i] + ": " + ex.Message); }
             }
         }

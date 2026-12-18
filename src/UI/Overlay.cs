@@ -199,10 +199,10 @@ namespace CupheadOnline.UI
             }
             if (Sync.CustomP1Selector.IsSelecting)
             {
-                if (GUI.Button(new Rect(bx, by + 3f * (bh + gap), bw, bh), "P1 · Custom", slotButtonStyle))
+                if (GUI.Button(new Rect(bx, by + 3f * (bh + gap), bw, bh), "P1 · " + Sync.CharacterSelection.CustomName, slotButtonStyle))
                     Sync.CustomP1Selector.SelectCustom();
                 GUI.Label(new Rect(x + 10f, y + height - 46f, width - 20f, 26f),
-                    "P1: Left/Right cycles Cuphead, Mugman, Custom.", GUI.skin.label);
+                    "P1: Left/Right cycles Cuphead, Mugman, " + Sync.CharacterSelection.CustomName + ".", GUI.skin.label);
             }
         }
 

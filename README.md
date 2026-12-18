@@ -1,14 +1,29 @@
 # Cuphead three-player online
 
-Version 0.8.7 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.8.8 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
-Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
+Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or Mercy. Character reservations prevent duplicate picks.
 
-**Download [v0.8.7](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.7)** as a [ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.7/Cuphead-3P-0.8.7-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.7/Cuphead-3P-0.8.7-Copy-Paste.rar). Both archives contain the same files. Choose one and install it on every PC.
+**[Download v0.8.8](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.8)** as a [ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.8/Cuphead-3P-0.8.8-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.8/Cuphead-3P-0.8.8-Copy-Paste.rar). Extract one archive beside Cuphead.exe on every PC.
 
 The cumulative update adds native online menus and original health sprites, packet-loss recovery and network controls, local teammate/bullet visibility options, and corrected Esc/Back routing. [Every feature and change since v0.7.4](CHANGELOG.md).
 
-![Rose, Cuphead and Mugman fighting the Root Pack with the optional boss bar](docs/images/three-player-0.8.7.png)
+![Mercy, Cuphead and Mugman fighting the Root Pack with the optional boss bar](docs/images/three-player-0.8.8.png)
+
+## 0.8.8 introduces Mercy
+
+Rose is now **Mercy**. Select him with Left or Right in the save menu or choose Mercy in F8. His plum equipment card, selector and results now share the new name. Existing picks, weapons, controls and animation timing carry over.
+
+![Mercy equipment card on the map](docs/images/mercy-card-0.8.8.png)
+
+### Connection and save fixes
+
+- The host keeps the lobby open after an incompatible join. If someone times out, their character stays reserved for the 60-second reconnect window.
+- A connected guest whose controller drops on the map can rejoin without changing islands.
+- Delayed updates can no longer bring back removed sprites and menu items. The local arrow follows the ghost during the rescue window.
+- Save backups keep rapid changes separate. Cleanup skips unrelated folders, links and folders containing other file types.
+
+Use the matching artwork and plugin together. [Checks and limitations](docs/RELEASE-0.8.8-CHECKS.md).
 
 ## 0.8.7 online play and visibility
 
@@ -24,13 +39,13 @@ Use the same build on every PC. This release uses protocol 10. [Installation](#d
 
 | The ghost can still be parried | The ghost has left the play area |
 | --- | --- |
-| ![P2 sees their own ghost while teammates stay hidden](docs/images/ghost-0.8.7.png) | ![Rose and Mugman become visible while their shots stay hidden](docs/images/spectating-0.8.7.png) |
+| ![P2 sees their own ghost while teammates stay hidden](docs/images/ghost-0.8.8.png) | ![Mercy and Mugman become visible while their shots stay hidden](docs/images/spectating-0.8.8.png) |
 
 ### Settings and victory
 
 | F11 display settings | Optional team results |
 | --- | --- |
-| ![Local visibility, names and boss bar controls](docs/images/display-0.8.7.png) | ![All three characters and their individual results](docs/images/team-results-0.8.7.png) |
+| ![Local visibility, names and boss bar controls](docs/images/display-0.8.8.png) | ![All three characters and their individual results](docs/images/team-results-0.8.8.png) |
 
 These are in-game captures from a scripted local session. The connection warning in the first screenshot followed a simulated 4.5-second outage. The results test loaded the scorecard directly, so the timer reads 00:00.
 
@@ -48,9 +63,9 @@ These are in-game captures from a scripted local session. The connection warning
 
 </details>
 
-## 0.8.5 Rose animation fixes
+## 0.8.5 character animation fixes
 
-Rose keeps a steadier size when running, jumping and parrying. Ground and plane revives use her own poses, and she appears on the results screen with her own label. Update the plugin and the RoseFrames folder on each PC. [Verification and limits](docs/RELEASE-0.8.5-CHECKS.md)
+Mercy keeps a steadier size when running, jumping and parrying. Ground and plane revives use his own poses, and he appears on the results screen with his own label. Update the plugin and the RoseFrames folder on each PC. [Verification and limits](docs/RELEASE-0.8.5-CHECKS.md)
 
 ## 0.8.4 independent in-game menus
 
@@ -71,7 +86,7 @@ Esc goes back inside a menu. Pausing stops the party, and each player can open O
 - **Esc** opens a separate game menu on each PC. The game stays paused until everyone closes their menus. Only the host controls retry and shared exits. It backs out of open cards and menus. **F8** stays the lobby, **F10** opens your controls and **F11** opens your display settings.
 - Turn on **Aim weapons at cursor** in F10. On foot, shoot or hold Lock to use eight-way aim. You keep facing forward while running. Stop or lock to shoot behind you. Planes keep native weapons and have no reticle.
 - **F10 or F11** adjusts the crosshair from 16 to 120 pixels. **F11** adjusts the outlined gold arrow and player badge from 24 to 120 pixels. The defaults are 44 and 52 pixels respectively.
-- All three seats show the selected character's card. Rose keeps the plum artwork. Weapons, supers and charms use the game's names.
+- All three seats show the selected character's card. Mercy keeps the plum artwork. Weapons, supers and charms use the game's names.
 
 [Build checks and test coverage](docs/RELEASE-0.8.3-CHECKS.md)
 
@@ -89,7 +104,7 @@ See [v0.8.1 verification results](docs/RELEASE-0.8.1-CHECKS.md) for exact-artifa
 
 The host can navigate difficulty and Esc/Back on cards opened by any seat. Ready validation runs before the native card enters Loading, preserving its start callback when blocked. F8 adds the host-only **Require everyone Ready before starting** setting, off by default. With it off, the host starts directly once all connected seats have a character; guests retain navigation/Back. With it on, every connected player must Ready.
 
-Guest boss/level titles resolve runtime atlas clones correctly. Native equipment overflow text with zero-size rectangles is mirrored too. Rose has a full custom printed front-card illustration replacing the stock Cuphead artwork, plus a themed power-selection back. Version 0.8.4 restores the game's own item names and descriptions for every character.
+Guest boss/level titles resolve runtime atlas clones correctly. Native equipment overflow text with zero-size rectangles is mirrored too. Mercy has a full custom printed front-card illustration replacing the stock Cuphead artwork, plus a themed power-selection back. Version 0.8.4 restores the game's own item names and descriptions for every character.
 
 Scene capture uses reusable per-scene discovery lists, preserving same-capture dynamic spawns and instance ordering. Parent alpha and camera classification reuse per-capture results. Client UI skips stable layout/clipping updates and groups dirty-canvas sorting; UDP receive reuses its endpoint placeholder with independent peer ownership. See the [release checks](docs/RELEASE-0.8.0-CHECKS.md) for measured scope and limits.
 
@@ -105,7 +120,7 @@ Esc now backs out of native ONLINE CO-OP/Join-P2/P3 pages and save selection, in
 
 F11 / F8 > My display adds local hide/fade settings for teammates and friends' bullets, each with a 0-100% numeric field and slider. Own character/shots and enemies remain visible. The default revive exception shows teammates' ghosts at native opacity; living characters return to the selected visibility after reviving. Each PC saves its own preferences. Protocol 7 carries shot ownership/revive metadata, so all peers should install the same release together.
 
-[Current display options](docs/images/display-0.8.7.png)
+[Current display options](docs/images/display-0.8.8.png)
 
 ## Retained from 0.7.6
 
@@ -117,18 +132,18 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ![Native online menu](docs/images/native-online-menu-0.7.5.png)
 
-[Current three-player HUD](docs/images/three-player-0.8.7.png)
+[Current three-player HUD](docs/images/three-player-0.8.8.png)
 
 ## Download and install
 
-Choose one v0.8.7 **Copy-Paste** archive, either ZIP or RAR. Back up your game folder before merging.
+Choose one v0.8.8 **Copy-Paste** archive, either ZIP or RAR. Back up your game folder before merging.
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
 3. Launch that copy of Cuphead.exe. Everyone playing together should install the same release.
 4. Press F8 to host or join, choose your character, and optionally enable Require everyone Ready. F10 opens controls and F11 opens display settings.
 
-Copy-Paste includes the loader, multiplayer assembly, matching resources, GOG compatibility plugin, online mod, Rose art, licenses and user guide. Keep your own installation, DLC and saves. Use the same release on all three PCs.
+Copy-Paste includes the loader, multiplayer assembly, matching resources, GOG compatibility plugin, online mod, Mercy art, licenses and user guide. Keep your own installation, DLC and saves. Use the same release on all three PCs.
 
 ## Features
 
@@ -140,13 +155,13 @@ Copy-Paste includes the loader, multiplayer assembly, matching resources, GOG co
 - F11 local display settings, independent teammate/friend-shot opacity (typed 0-100% and sliders), hide toggles, a revival-visibility exception, and a local-player arrow. Your own shots and enemy attacks remain visible.
 - Native level and world-map pause, contextual Back and private F10/F11 settings.
 - Periodic sprite/UI/material refresh after packet loss; F8 host update-frequency controls, latest/smoothed RTT and P3/backlog statistics.
-- Reconnection with character and Ready-state retention when the character is available.
+- A 60-second automatic reconnect window preserves the character and Ready state for a dropped seat.
 - Esc/Back routing for shop and equipment, configurable Unequip, readable host shop descriptions and guest text/icons.
 - World-space text replication and friendly-projectile collision filtering.
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,181 alternate sprite bindings.
 
-Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the v0.7.4–v0.8.7 history. All PCs should install v0.8.7. The network protocol is 10.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the v0.7.4–v0.8.8 history. All PCs should install v0.8.8. The network protocol is 10.
 
 ## Build on Windows
 
@@ -160,7 +175,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.7-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.8-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 
@@ -174,17 +189,22 @@ dotnet build .\CupheadOnline.csproj -c Release -p:GameManaged='D:\Games\Cuphead-
 - compat contains the GOG compatibility plugin source.
 - assets/CupheadOnline3P contains the custom portrait, texture pages and frame registration tables.
 - scripts/Build.ps1 compiles both plugins, validates hooks and packages an update.
+- tests/Backups checks save rotation against temporary files on Windows.
 - tests/Protocol and tests/Session link production network sources for game-free correctness checks.
 - .github/workflows/protocol-checks.yml runs both suites in CI.
 - tools/HookCheck checks named game hooks for the SDK-style build.
 
 ## Verification
 
+See the [0.8.8 test report](docs/RELEASE-0.8.8-CHECKS.md) for the current build.
+
+### Earlier releases
+
 v0.8.0 is the release version of the tested 0.7.10 candidate plus the plum card. The only production source change for this promotion is the version constant. Earlier runtime evidence below remains labeled with the candidate version.
 
 Local v0.7.10 compiled and passed actual native boss-card tests, optional Ready/host-start gating, all-seat Rose card and guest artwork/text checks, and capture/layout lifecycle regressions. The gameplay suite covers aiming, projectile ownership/visibility, revival, map/equipment/shop Back, plane and DLC scenes. Simulated UDP loss/jitter and a 15-second P2 blackout/reconnect passed while P3 stayed connected. RAR/ZIP have identical 44-file payloads: updated online DLL and README plus the new Rose card PNG. Real internet remains unverified. [Machine-readable coverage and limits](docs/measurements/performance-0.7.10.json).
 
-![Current plum Rose equipment-card artwork](assets/CupheadOnline3P/rose-equipment-front.png)
+![Current plum Mercy equipment-card artwork](assets/CupheadOnline3P/rose-equipment-front.png)
 
 Earlier runtime checks used the orange palette; the later plum recolor preserves texture dimensions and changes only the PNG in the full package.
 

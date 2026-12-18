@@ -47,7 +47,7 @@ namespace CupheadOnline.Sync
         /// </summary>
         private static Sprite AtlasSprite(string key)
         {
-            // Rose beam names contain '#512' before the dimensions. Only a suffix
+            // Legacy Rose_ beam keys contain '#512' before the dimensions. Only a suffix
             // after the pivot can denote a packed sprite atlas.
             int bar = key.LastIndexOf('|');
             if (bar < 0) return null;
@@ -185,7 +185,9 @@ namespace CupheadOnline.Sync
             root = null;
             MaterialSync.ClearClient();
             AudioSync.ClearWaiting();
-            loadPending = false;
+            loadPending = Loading = false;
+            LoadedSerial = targetSerial = 0;
+            LoadedScene = targetScene = null;
             // The local scene is frozen: return to the title screen so the game is usable again.
             // SceneLoader ignores requests mid-load, so wait for any load in progress (see Update).
             returnToTitle = true;
@@ -670,8 +672,11 @@ namespace CupheadOnline.Sync
             {
                 ushort id = (ushort)r.VarU();
                 MirrorSprite s;
-                if (!live || !sprites.TryGetValue(id, out s)) continue;
-                if (frame < s.LastFrame) continue;
+                if (!live) continue;
+                // The reliable removal can overtake even the first UDP snapshot.
+                // Keep its frame until a newer snapshot legitimately reuses this ID.
+                if (!sprites.TryGetValue(id, out s)) sprites[id] = s = new MirrorSprite();
+                if (frame < s.LastFrame || frame <= s.DespawnFrame) continue;
                 s.DespawnFrame = frame;
                 if (s.Go != null && s.Shown) { s.Go.SetActive(false); s.Shown = false; }
             }
@@ -755,7 +760,11 @@ namespace CupheadOnline.Sync
             if (!live) return;
             foreach (KeyValuePair<byte, MirrorCamera> kv in cameras)
             {
-                if (!updatedCameras.Contains(kv.Key) && kv.Value.Cam != null && frame >= kv.Value.LastFrame) kv.Value.Cam.enabled = false;
+                if (!updatedCameras.Contains(kv.Key) && kv.Value.Cam != null && frame >= kv.Value.LastFrame)
+                {
+                    kv.Value.Cam.enabled = false;
+                    kv.Value.LastFrame = frame;
+                }
             }
         }
 
@@ -1095,8 +1104,9 @@ namespace CupheadOnline.Sync
             {
                 ushort id = (ushort)r.VarU();
                 MirrorGraphic g;
-                if (!live || !graphics.TryGetValue(id, out g)) continue;
-                if (frame < g.LastFrame) continue;
+                if (!live) continue;
+                if (!graphics.TryGetValue(id, out g)) graphics[id] = g = new MirrorGraphic();
+                if (frame < g.LastFrame || frame <= g.DespawnFrame) continue;
                 g.DespawnFrame = frame;
                 if (g.Go != null && g.Shown) { g.Go.SetActive(false); g.Shown = false; }
             }

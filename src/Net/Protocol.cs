@@ -54,7 +54,7 @@ namespace CupheadOnline.Net
 
         public static bool IsHello(byte[] buffer, int length)
         {
-            return length >= HeaderSize && buffer[0] == Magic0 && buffer[1] == Magic1 && buffer[2] == Version;
+            return buffer != null && length >= HeaderSize && length <= buffer.Length && buffer[0] == Magic0 && buffer[1] == Magic1 && buffer[2] == Version;
         }
 
         /// <summary>

@@ -109,8 +109,16 @@ namespace CupheadOnline.Net
         public void RejectHello(NetWriter payload)
         {
             if(disposed || !dispatchingHello)throw new InvalidOperationException("A live reliable Hello is required");
-            generation=receivingHelloGeneration;nextRecvSeq=1;
-            SendReliable(MsgType.Reject,payload);
+            // Reply to this opener only. Never put a reject in the listening seat's
+            // sequence space. A retried Hello gets the same sequence-zero reply.
+            if (generation != 0 || payload.Length > MaxUnreliablePayload) return;
+            BeginDatagram(1, 0, receivingHelloGeneration);
+            datagram.U8(1);
+            datagram.U16(0);
+            datagram.U8((byte)MsgType.Reject);
+            datagram.U16((ushort)payload.Length);
+            datagram.Bytes(payload.Buffer, 0, payload.Length);
+            EmitDatagram();
         }
 
         public void SendReliable(MsgType type, NetWriter payload)
@@ -141,6 +149,25 @@ namespace CupheadOnline.Net
 
         public int PendingReliableCount { get { return unacked.Count; } }
 
+        // Validate all framing before touching the receive clock, ACK queue or
+        // gameplay. A truncated tail must not commit a valid-looking prefix.
+        private static bool CompleteMessages(byte[] data, int length)
+        {
+            int offset = Protocol.HeaderSize;
+            while (offset < length)
+            {
+                byte flags = data[offset];
+                if (flags > 1) return false;
+                int header = flags == 1 ? 6 : 4;
+                if (length - offset < header) return false;
+                offset += header;
+                int size = data[offset - 2] | data[offset - 1] << 8;
+                if (size > length - offset) return false;
+                offset += size;
+            }
+            return true;
+        }
+
         public void Receive()
         {
             byte[] data;
@@ -150,7 +177,7 @@ namespace CupheadOnline.Net
             while (!disposed && budget-- > 0 && transport.TryReceive(out data, out length))
             {
                 BytesReceived += length;
-                if (Dropping || !Protocol.IsHello(data, length)) continue;
+                if (Dropping || !Protocol.IsHello(data, length) || !CompleteMessages(data, length)) continue;
                 reader.Reset(data, 3, length - 3);
                 try
                 {
@@ -184,7 +211,7 @@ namespace CupheadOnline.Net
                     }
                     // Acks for messages never sent come from a previous connection to the same peer; ignore those.
                     if ((short)(ack - nextSendSeq) > 0) continue;
-                    lastReceive = Now;
+                    lastReceive = Math.Max(double.Epsilon, Now);
                     ProcessAck(ack, sack);
                     while (reader.Remaining > 0 && !disposed)
                     {
@@ -277,13 +304,17 @@ namespace CupheadOnline.Net
         {
             if (type == MsgType.Pong && len >= 8)
             {
-                dispatchReader.Reset(data, start, len);
                 double sent = BitConverter.ToDouble(data, start);
                 double sample = Now - sent;
-                for(int i=0;i<probes.Length;i++)if(probes[i]==sent && sample>=0 && sample<=3) {
-                    answered[i]=true;break;
+                if (len != 8 || !(sent > 0 && sample >= 0 && sample <= 3)) return;
+                for (int i = 0; i < probes.Length; i++)
+                {
+                    if (probes[i] != sent || answered[i]) continue;
+                    answered[i] = true;
+                    LatestRttSeconds = sample;
+                    RttSeconds = RttSeconds * 0.85 + sample * 0.15;
+                    break;
                 }
-                if (sample >= 0 && sample < 5) { LatestRttSeconds=sample; RttSeconds = RttSeconds * 0.85 + sample * 0.15; }
                 return;
             }
             if (type == MsgType.Ping && len >= 8)
@@ -385,13 +416,18 @@ namespace CupheadOnline.Net
 
         private void BeginDatagram()
         {
+            BeginDatagram(nextRecvSeq, SelectiveAck(), generation);
+        }
+
+        private void BeginDatagram(ushort ack, uint sack, uint nonce)
+        {
             datagram.Reset();
             datagram.U8(Protocol.Magic0);
             datagram.U8(Protocol.Magic1);
             datagram.U8(Protocol.Version);
-            datagram.U16(nextRecvSeq);
-            datagram.U32(SelectiveAck());
-            datagram.U32(generation);
+            datagram.U16(ack);
+            datagram.U32(sack);
+            datagram.U32(nonce);
         }
 
         private void EmitDatagram()

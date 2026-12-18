@@ -21,7 +21,7 @@ namespace CupheadOnline.Sync
             string key = original.name;
             if (String.IsNullOrEmpty(key) || key.StartsWith("Rose_", StringComparison.Ordinal)) return false;
             if (key.EndsWith("(Clone)", StringComparison.Ordinal)) key = key.Substring(0,key.Length-7).TrimEnd();
-            // The beam and its caster share frame names. Never paint Rose over the long beam.
+            // The beam and its caster share frame names. Never paint Mercy over the long beam.
             if (key.IndexOf("super_beam_", StringComparison.Ordinal) >= 0)
             {
                 int width = Mathf.RoundToInt(original.rect.width);
@@ -32,7 +32,7 @@ namespace CupheadOnline.Sync
         }
 
         // In the DLC swap intro the departing character is baked into the portal.
-        // Keep Rose's hand in the opening, then close it along the native sprite's
+        // Keep Mercy's hand in the opening, then close it along the native sprite's
         // measured path. The shatter effect starting at 0065 still belongs to the game.
         private static void AddPortalFrames()
         {
@@ -88,14 +88,14 @@ namespace CupheadOnline.Sync
                     string[] fields = line.Split('\t');
                     frames.Add(fields[0], frames[fields[1]]);
                 }
-                Plugin.Log.LogInfo("Rose animation library loaded " + frames.Count + " bindings from " + textures.Count + " pages");
+                Plugin.Log.LogInfo("Mercy animation library loaded " + frames.Count + " bindings from " + textures.Count + " pages");
             }
             catch (Exception ex)
             {
                 foreach (Sprite sprite in new HashSet<Sprite>(frames.Values)) UnityEngine.Object.Destroy(sprite);
                 frames.Clear();
                 foreach (var tex in textures.Values) UnityEngine.Object.Destroy(tex);
-                Plugin.Log.LogError("Could not load Rose character art: " + ex);
+                Plugin.Log.LogError("Could not load Mercy character art: " + ex);
             }
         }
     }

@@ -128,6 +128,54 @@ internal static class Program
         var legacy=new Wire();BeginClient(legacy,2);legacy.Incoming.Enqueue(Welcome(2,null));Session.PreUpdate();Require(Session.State==LinkState.Failed && Session.Status.Contains("0.8.1"),"nonce-less old host gives clear upgrade error");
         Session.Stop("client tests complete");
     }
+    private static void CheckWaitingSeats()
+    {
+        var duo = new Wire();
+        Session.StartHost(duo.Open, "Host");
+        duo.Incoming.Enqueue(Hello(2, 4001, game:"wrong"));
+        Session.PreUpdate();
+        Require(Session.Role == Role.Host && Session.State == LinkState.Waiting && duo.Opens == 1,
+            "wrong game version closed a waiting duo host");
+        Require(duo.Outgoing.Count == 1 && duo.Outgoing.Dequeue()[Protocol.HeaderSize + 3] == (byte)MsgType.Reject,
+            "incompatible guest should receive one isolated rejection");
+        duo.Incoming.Enqueue(Hello(2, 4002));
+        Session.PreUpdate();Session.PostUpdate();
+        Require(Session.SecondConnected && HasWelcome(duo, 2), "next valid guest could not join");
+        typeof(Session).GetMethod("LoseConnection", BindingFlags.NonPublic | BindingFlags.Static)
+            .Invoke(null, new object[] {"test outage"});
+        Require(Session.Reconnecting && !Session.SecondConnected && Session.Reserved(2),
+            "disconnected player still counted as connected");
+        duo.Incoming.Enqueue(Hello(3, 4003));
+        Session.PreUpdate();
+        Require(Session.Reconnecting && duo.Opens == 2, "bad join cleared a reconnect reservation");
+        duo.Incoming.Enqueue(Hello(2, 4004));
+        Session.PreUpdate();
+        Require(Session.IsHost && CharacterSelection.Rejoined[2], "duo could not reclaim the reserved seat");
+        try { Session.StartClient(() => throw new InvalidOperationException("dial"), "test"); }
+        catch (InvalidOperationException) {}
+        Require(!UnityEngine.Application.runInBackground && Session.Role == Role.None,
+            "failed session switch kept background mode enabled");
+        var a = new Wire();var b = new Wire();
+        Session.StartHostThree(a.Open, b.Open, "Host");
+        a.Incoming.Enqueue(Hello(3, 5001));a.Incoming.Enqueue(Hello(2, 5002));
+        b.Incoming.Enqueue(Hello(2, 5003));b.Incoming.Enqueue(Hello(3, 5004));
+        Session.PreUpdate();Session.PostUpdate();
+        Require(Session.SecondConnected && Session.ThirdConnected && a.Opens == 1 && b.Opens == 1,
+            "rejected opener evicted a valid guest in the same receive pass");
+        Require(HasWelcome(a, 2) && HasWelcome(b, 3), "valid welcomes missing after rejected openers");
+        var survivor = Session.ThirdConnection;
+        typeof(Session).GetMethod("DropSecond", BindingFlags.NonPublic | BindingFlags.Static)
+            .Invoke(null, new object[] {"test outage", true});
+        Require(Session.Reserved(2) && !Session.GuestConnected(2) && Session.GuestConnected(3),
+            "only the disconnected seat should wait for recovery");
+        int broadcasts = CharacterSelection.Broadcasts;
+        UnityEngine.Time.realtimeSinceStartup += Session.ReconnectWindow + 1;
+        Session.PreUpdate();
+        Require(!Session.Reserved(2) && Session.ThirdConnection == survivor && Session.IsHost &&
+            CharacterSelection.Broadcasts == broadcasts + 1, "expired seat did not refresh the remaining guest");
+        Session.Stop("done");
+    }
+
     private static void RunParty()
     {
         var a=new Wire();var b=new Wire();Session.StartHostThree(a.Open,b.Open,"Host");
@@ -161,7 +209,7 @@ internal static class Program
     }
     public static int Main()
     {
-        try{RunSeat(2);RunSeat(3);RunParty();RunClientHandshake();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation and host-only removal/promotion; assertions="+assertions);return 0;}
+        try{CheckWaitingSeats();RunSeat(2);RunSeat(3);RunParty();RunClientHandshake();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation and host-only removal/promotion; assertions="+assertions);return 0;}
         catch(Exception error){Console.Error.WriteLine(error);return 1;}
         finally{Session.Stop("cleanup");}
     }

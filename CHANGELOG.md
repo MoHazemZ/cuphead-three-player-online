@@ -1,6 +1,18 @@
-# Changes from v0.7.4 to v0.8.7
+# Changes from v0.7.4 to v0.8.8
 
-v0.8.7 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+v0.8.8 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+
+## v0.8.8 — Mercy, lobby recovery, rendering and backups
+
+- Renamed Rose to Mercy in character selection, the native player labels, equipment artwork, arsenal heading, results and team statistics. Existing player slots, game powers and sprite identifiers stay compatible.
+- Reject incompatible guests individually. Preserve the waiting room and any existing reconnect window even if another join arrives immediately.
+- Keep a disconnected player's character reserved while they reconnect. Reclaim a connected guest's lost map controller and avoid sending duplicate character updates to P3.
+- Check message boundaries before acknowledging or applying a datagram. Ignore duplicate latency replies and drain empty UDP packets.
+- Keep delayed frames from restoring hidden cameras, sprites and equipment graphics. Preserve removal updates when another guest finishes loading. Clear stale loading state on exit.
+- Anchor the rescue marker to the ghost. Normal floor and plane tracking are unchanged.
+- Publish a complete backup after all saves have copied. Separate backups made within a second and skip unrelated and mixed-content folders during cleanup.
+
+[Local verification and limits](docs/RELEASE-0.8.8-CHECKS.md)
 
 ## v0.8.7 — Online recovery and local display
 

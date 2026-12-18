@@ -37,9 +37,11 @@ namespace CupheadOnline.Net
         private static string PartyStatus() {
             return "P2 "+(GuestConnected(2)?"connected":"open")+(ThirdMode?" / P3 "+(GuestConnected(3)?"connected":"open"):"");
         }
-        internal interface ISeatTransport {
-            void SwapPorts(ISeatTransport other);
+        internal interface IPendingPeer {
             void ReleasePendingPeer();
+        }
+        internal interface ISeatTransport : IPendingPeer {
+            void SwapPorts(ISeatTransport other);
             void SetSeat(int initial,int current);
         }
         private static void SendOrder(int native) {
@@ -102,11 +104,8 @@ namespace CupheadOnline.Net
             if(!seen.Add(nonce))return;order.Enqueue(nonce);
             if(order.Count>64)seen.Remove(order.Dequeue());
         }
-        private static bool pendingSecondReject;
-        private static bool pendingThirdReject;
         private static bool? runInBackgroundBefore;
         private static double connectStarted;
-        private static string pendingStop;
         private static double lastHelloSent;
         private static string localName;
 
@@ -231,6 +230,7 @@ namespace CupheadOnline.Net
             {
                 if (Role == Role.Host)
                 {
+                    SecondConnected = false;
                     RemoteInput.ResetHost(); // Mugman lets go of every button while his player is away
                     Listen(openTransport());
                     Status = RemoteName + " lost connection — waiting for them to come back";
@@ -255,9 +255,9 @@ namespace CupheadOnline.Net
             Plugin.Log.LogInfo("Player 2 disconnected: " + reason);
             if (Connection != null) { Connection.Dispose(); Connection = null; }
             SecondConnected = false;
+            Reconnecting = reconnecting;
             CharacterSelection.Broadcast();
             HostSync.OnSecondDisconnected();
-            Reconnecting = reconnecting;
             reconnectDeadline = Time.realtimeSinceStartup + ReconnectWindow;
             try
             {
@@ -279,9 +279,10 @@ namespace CupheadOnline.Net
             Plugin.Log.LogInfo("Player 3 disconnected: " + reason);
             if (ThirdConnection != null) { ThirdConnection.Dispose(); ThirdConnection = null; }
             ThirdConnected = false;
+            ThirdReconnecting = reconnecting;
+            if (Connection != null) Connection.MirrorWorldTo = null;
             CharacterSelection.Broadcast();
             HostSync.OnThirdDisconnected();
-            ThirdReconnecting = reconnecting;
             thirdReconnectDeadline = Time.realtimeSinceStartup + ReconnectWindow;
             try
             {
@@ -346,14 +347,13 @@ namespace CupheadOnline.Net
             openThirdTransport = null;
             acceptedThirdNonce = 0;
             secondNonces.Clear();thirdNonces.Clear();secondNonceOrder.Clear();thirdNonceOrder.Clear();
-            pendingSecondReject = pendingThirdReject = false;
             ClientSlot = initialSlot = 0;
             swapped = false;
             Reconnecting = false;
             openTransport = null;
             acceptedNonce = 0;
-            if (reason != "restart") KeepRunningInBackground(false);
-            Status = reason == "restart" ? Status : "Offline (" + reason + ")";
+            KeepRunningInBackground(false);
+            Status = reason == "restart" ? "Offline" : "Offline (" + reason + ")";
         }
 
         /// <summary>Called early every frame: receive and dispatch network traffic.</summary>
@@ -364,28 +364,13 @@ namespace CupheadOnline.Net
             if (Connection == null) return; // a message may have ended the session
             if (ThirdConnection != null) ThirdConnection.Receive();
             if (Connection == null) return;
-            // UDP tentatively adopts an endpoint before we validate its Hello. A
-            // stale or truncated opener must not hold a vacant slot indefinitely.
-            if(Role==Role.Host && pendingStop==null) {
-                if((!SecondConnected || State==LinkState.Waiting) && !pendingSecondReject)
-                    (Connection.Transport as ISeatTransport)?.ReleasePendingPeer();
-                if(ThirdConnection!=null && !ThirdConnected && !pendingThirdReject)
-                    (ThirdConnection.Transport as ISeatTransport)?.ReleasePendingPeer();
-            }
-            if (pendingStop != null)
+            // Only a validated Hello owns a seat. Release tentative endpoints
+            // without closing the listener or discarding a reconnect reservation.
+            if (Role == Role.Host)
             {
-                string reason = pendingStop;
-                pendingStop = null;
-                Connection.Flush();
-                Stop(reason);
-                return;
-            }
-            if (pendingSecondReject) { pendingSecondReject = false; Connection.Flush(); DropSecond("rejected join", false); }
-            if (pendingThirdReject && ThirdConnection != null)
-            {
-                pendingThirdReject = false;
-                ThirdConnection.Flush();
-                DropThird("rejected join", false);
+                if (!SecondConnected) (Connection.Transport as IPendingPeer)?.ReleasePendingPeer();
+                if (ThirdConnection != null && !ThirdConnected)
+                    (ThirdConnection.Transport as IPendingPeer)?.ReleasePendingPeer();
             }
             if ((Role == Role.Host ? (ThirdMode ? SecondConnected : State == LinkState.Connected) :
                 State == LinkState.Connected) && Connection.TimedOut)
@@ -399,14 +384,18 @@ namespace CupheadOnline.Net
             }
             if (Reconnecting && (ThirdMode ? !SecondConnected : State != LinkState.Connected) && Time.realtimeSinceStartup > reconnectDeadline)
             {
-                if (Role == Role.Host && ThirdMode) Reconnecting = false;
+                if (Role == Role.Host && ThirdMode) { Reconnecting = false; CharacterSelection.Broadcast(); }
                 else
                 {
                     Stop(Role == Role.Host ? RemoteName + " did not come back" : "lost the connection to the host");
                     return;
                 }
             }
-            if (ThirdReconnecting && Time.realtimeSinceStartup > thirdReconnectDeadline) ThirdReconnecting = false;
+            if (ThirdReconnecting && Time.realtimeSinceStartup > thirdReconnectDeadline)
+            {
+                ThirdReconnecting = false;
+                CharacterSelection.Broadcast();
+            }
             if (IsHost) RemoteInput.ReleaseIfStale(Connection==null?0:Connection.Now,ThirdConnection==null?0:ThirdConnection.Now);
             if (Role == Role.Client && State == LinkState.Connecting)
             {
@@ -483,7 +472,6 @@ namespace CupheadOnline.Net
                         NetWriter reject=new NetWriter(64);
                         reject.Str("Expected P"+Number(2)+" and protocol "+Protocol.Version+", game "+Application.version);reject.U32(Connection.ReceivingHelloGeneration);
                         Connection.RejectHello(reject);
-                        if(ThirdMode)pendingSecondReject=true;else pendingStop="rejected a player with a different mod/game version";
                         return;
                     }
                     bool rejoined=SecondConnected || Reconnecting;
@@ -556,7 +544,7 @@ namespace CupheadOnline.Net
                     } else if(!valid) {
                         NetWriter reject=new NetWriter(64);
                         reject.Str("Expected P"+Number(3)+" and protocol "+Protocol.Version+", game "+Application.version);reject.U32(ThirdConnection.ReceivingHelloGeneration);
-                        ThirdConnection.RejectHello(reject);pendingThirdReject=true;return;
+                        ThirdConnection.RejectHello(reject);return;
                     }
                     bool rejoined=ThirdConnected || ThirdReconnecting;
                     ThirdConnection=ThirdConnection.RestartAfterHello();

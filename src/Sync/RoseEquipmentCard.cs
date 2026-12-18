@@ -19,7 +19,7 @@ namespace CupheadOnline.Sync
         {
             if(FrontArtwork!=null && FrontArtwork.texture!=null)return;
             string path=Path.Combine(Path.Combine(Paths.PluginPath,"CupheadOnline3P"),"rose-equipment-front.png");
-            if(!File.Exists(path)){Plugin.Log.LogWarning("Rose equipment artwork is missing: "+path);return;}
+            if(!File.Exists(path)){Plugin.Log.LogWarning("Mercy equipment artwork is missing: "+path);return;}
             Texture2D texture=null;
             try {
                 texture=new Texture2D(2,2,TextureFormat.RGBA32,false);texture.name="RoseEquipmentFront";
@@ -30,7 +30,7 @@ namespace CupheadOnline.Sync
                 FrontArtwork.hideFlags=HideFlags.HideAndDontSave;
             } catch(Exception error) {
                 if(texture!=null)UnityEngine.Object.Destroy(texture);
-                Plugin.Log.LogWarning("Could not load Rose equipment artwork: "+error.Message);
+                Plugin.Log.LogWarning("Could not load Mercy equipment artwork: "+error.Message);
             }
         }
         private static readonly MethodInfo owner_getter=AccessTools.PropertyGetter(typeof(AbstractMapEquipUICardSide),"playerID");
@@ -49,7 +49,7 @@ namespace CupheadOnline.Sync
             {
                 int character=Character(id);
                 if(character<0)return true;
-                __result=character==2?"Rose":character==1?"Mugman":"Cuphead";
+                __result=CharacterSelection.DisplayName(character);
                 return false;
             }
         }
@@ -164,7 +164,7 @@ namespace CupheadOnline.Sync
             Band(rect,"Rose top rule",new Vector2(.07f,.957f),new Vector2(.93f,.965f),rose);
             Band(rect,"Rose bottom rule",new Vector2(.07f,.055f),new Vector2(.93f,.063f),rose);
             var title=Element("Rose arsenal heading",rect,new Vector2(.2f,.875f),new Vector2(.8f,.95f)).gameObject.AddComponent<Text>();
-            title.text="ROSE'S ARSENAL";title.font=ClientMirror.FontForSdf("CupheadMemphis-Medium-merged");title.fontSize=25;title.resizeTextForBestFit=true;title.resizeTextMinSize=14;title.resizeTextMaxSize=25;title.alignment=TextAnchor.MiddleCenter;title.color=ink;title.raycastTarget=false;
+            title.text=CharacterSelection.CustomName.ToUpperInvariant()+"'S ARSENAL";title.font=ClientMirror.FontForSdf("CupheadMemphis-Medium-merged");title.fontSize=25;title.resizeTextForBestFit=true;title.resizeTextMinSize=14;title.resizeTextMaxSize=25;title.alignment=TextAnchor.MiddleCenter;title.color=ink;title.raycastTarget=false;
             var portrait=Element("Rose portrait",rect,new Vector2(.795f,.83f),new Vector2(.935f,.95f)).gameObject.AddComponent<Image>();
             portrait.sprite=CustomP1Selector.Portrait;portrait.preserveAspect=true;portrait.raycastTarget=false;
         }

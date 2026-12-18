@@ -159,7 +159,7 @@ namespace CupheadOnline.Sync
         {
             private static void Prefix(ref bool isMugman)
             {
-                // Both tracks exist on this prefab. Rose's portal follows the Cuphead track.
+                // Both tracks exist on this prefab. Mercy's portal follows the Cuphead track.
                 if (cookieOwner != null && CharacterSelection.Custom(cookieOwner.id)) isMugman = false;
             }
             private static void Postfix(LevelPlayerChaliceIntroAnimation __result)

@@ -84,7 +84,10 @@ namespace CupheadOnline.Sync
         }
         internal static Vector3 Anchor(Renderer renderer,byte owner)
         {
-            if(renderer.GetComponentInParent<PlayerDeathEffect>()!=null) return new Vector3(renderer.bounds.center.x,renderer.bounds.min.y,renderer.bounds.center.z);
+            // The ghost animation includes transparent padding below the character.
+            // Its root is also the position the game uses for a revive.
+            var ghost = renderer.GetComponentInParent<PlayerDeathEffect>();
+            if (ghost != null) return ghost.transform.position;
             // The revive flash fills an 840-unit canvas. Its lower edge is far below the player.
             var join=renderer.GetComponentInParent<PlayerJoinEffect>();
             if(join!=null)return join.transform.position;
@@ -225,7 +228,7 @@ namespace CupheadOnline.Sync
                 }
             }
             var texture=new Texture2D(size,size,TextureFormat.RGBA32,false);
-            texture.name=is_cursor?"Rose aim cursor":"Local player arrow";texture.filterMode=FilterMode.Bilinear;
+            texture.name=is_cursor?CharacterSelection.CustomName+" aim cursor":"Local player arrow";texture.filterMode=FilterMode.Bilinear;
             texture.wrapMode=TextureWrapMode.Clamp;texture.hideFlags=HideFlags.HideAndDontSave;
             texture.SetPixels32(pixels);texture.Apply(false,true);return texture;
         }
@@ -241,7 +244,7 @@ namespace CupheadOnline.Sync
             if((show_arrow || names) && Session.Role==Role.Client) {
                 foreach(var pair in guests)Locate(pair.Key,pair.Value,names);
             } else if((show_arrow || names) && Session.Role==Role.Host) {
-                foreach(var item in roots)if(item.root!=null && (item.root is AbstractPlayerController || item.root is MapPlayerController)) {
+                foreach(var item in roots)if(item.root!=null && (item.root is AbstractPlayerController || item.root is MapPlayerController || item.root is PlayerDeathEffect)) {
                     item.root.GetComponentsInChildren<SpriteRenderer>(false,arrowSprites);
                     foreach(var sprite in arrowSprites)Locate(sprite,item.owner,names);
                 }

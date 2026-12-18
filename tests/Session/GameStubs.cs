@@ -62,7 +62,8 @@ namespace CupheadOnline.Sync
         public static readonly bool[] Rejoined=new bool[4];
         public static void ResetHost(){Array.Clear(Rejoined,0,Rejoined.Length);}
         public static void Join(int seat,bool rejoined){Rejoined[seat]=rejoined;}
-        public static void Broadcast(){}
+        public static int Broadcasts;
+        public static void Broadcast(){ Broadcasts++; }
         public static void Receive(NetReader reader){}
         public static bool Choose(int seat,int choice){return true;}
         public static void SetReady(int seat,bool ready){}

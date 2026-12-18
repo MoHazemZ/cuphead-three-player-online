@@ -58,9 +58,12 @@ namespace CupheadOnline.Sync
             if (!on_map && !PlayerManager.DoesPlayerExist(PlayerId.PlayerOne)) return;
             try
             {
-                if (PlayerManager.IsPlayerJoined(PlayerId.PlayerTwo)) joinedP2 = true;
-                if (PlayerManager.IsPlayerJoined(PlayerId.PlayerThree)) joinedP3 = true;
-                if (Session.SecondConnected && !joinedP2)
+                // The game may release a native controller without a scene change.
+                // Wait a frame before reclaiming it so PlayerLeave can finish.
+                bool wasP2 = joinedP2, wasP3 = joinedP3;
+                joinedP2 = PlayerManager.IsPlayerJoined(PlayerId.PlayerTwo);
+                joinedP3 = PlayerManager.IsPlayerJoined(PlayerId.PlayerThree);
+                if (Session.SecondConnected && !joinedP2 && !wasP2)
                 {
                     if (JoinSlot(2))
                     {
@@ -69,7 +72,7 @@ namespace CupheadOnline.Sync
                     }
                     nextAttempt = Time.unscaledTime + 1f;
                 }
-                else if (Session.ThirdConnected && !joinedP3)
+                else if (Session.ThirdConnected && !joinedP3 && !wasP3)
                 {
                     if (JoinSlot(3))
                     {

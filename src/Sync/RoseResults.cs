@@ -12,7 +12,6 @@ namespace CupheadOnline.Sync
     internal static class RoseResults
     {
         private static readonly int[] seats = new int[3], picks = new int[3];
-        private static readonly string[] names = { "CUPHEAD", "MUGMAN", "ROSE" };
         private static int count;
         private static SpriteRenderer body, blink, rose;
         private static GameObject pendingRoot, nativePair;
@@ -96,7 +95,7 @@ namespace CupheadOnline.Sync
             blink = Find(body.gameObject,"BlinkLayer");
             hideBody = Index(body == cup ? 0 : 1) < 0;
             if (mug != null && mug != body && Index(1) < 0) mug.gameObject.SetActive(false);
-            var go = new GameObject("Rose Results",typeof(SpriteRenderer));
+            var go = new GameObject(CharacterSelection.CustomName + " Results",typeof(SpriteRenderer));
             go.layer = body.gameObject.layer;
             go.transform.SetParent(root.transform,false);
             rose = go.GetComponent<SpriteRenderer>();
@@ -128,7 +127,7 @@ namespace CupheadOnline.Sync
                 float pivot = pick == 1 ? Mathf.Sign(x)*23f*size : 0f;
                 t.position = new Vector3(x-pivot,y,body.transform.position.z);
                 AddLabel(root.transform, x, trio ? -198f : count == 1 ? -296f : -305f,
-                    (count > 1 ? "P" + seats[i] + "  " : "") + names[pick]);
+                    (count > 1 ? "P" + seats[i] + "  " : "") + CharacterSelection.DisplayName(pick).ToUpperInvariant());
             }
         }
 
@@ -182,7 +181,7 @@ namespace CupheadOnline.Sync
             rose.color = body.color;
             if (hideBody)
             {
-                // Keep the native animation running as Rose's clock, including its blink track.
+                // Keep the native animation running as Mercy's clock, including its blink track.
                 body.enabled = false;
                 if (blink != null) blink.color = Color.clear;
             }

@@ -1,6 +1,14 @@
-Cuphead 3P 0.8.7 - Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.8.8 - Windows GOG 1.3.4 + The Delicious Last Course
 
-NEW IN 0.8.7
+NEW IN 0.8.8
+
+- Rose is now Mercy. The name appears in character selection, on the plum equipment card and in results. Saved picks and bindings carry over. Keep the RoseFrames folder and rose-equipment-front.png filenames unchanged.
+
+- A guest with a mismatched game version or seat no longer closes a waiting lobby.
+- During automatic reconnect the missing player's character stays reserved for up to 60 seconds. Other players can still start. Leaving manually releases the character.
+- If a connected player loses their map controller the game tries to add it again.
+- Delayed updates are less likely to leave old characters or menus on screen. The marker follows a floating ghost while a revive is possible.
+- Save backups use separate folders even for quick successive changes. Keep any manual backups outside the automatic backup folder.
 
 Close Cuphead and install this version on every PC. This release uses protocol 10.
 
@@ -33,11 +41,11 @@ BOSS OPTIONS
 - Each player can turn on Show boss HP bar in F8 or F11. This starts off. It works even when the host hides theirs or leaves harder bosses off. The bar shows current / maximum effective HP and percent left. The marker and NEXT PHASE show the distance to the next recorded health threshold. Scripted phase changes may differ. No phase marker appears when there is no upcoming threshold.
 - The bar changes from green to gold to red and pulses at low health. The trailing red segment shows recent damage. This feature is built in. If you already installed a separate HP bar, use only one display to avoid seeing two bars.
 
-ROSE
+MERCY
 
-Rose now has steadier movement, corrected join and revive frames and a place on the results screen. Install both the plugin and the matching RoseFrames folder on every PC. The full archive includes both. No control changes are required.
+Mercy now has steadier movement, corrected join and revive frames and a place on the results screen. Install both the plugin and the matching RoseFrames folder on every PC. The full archive includes both. No control changes are required.
 
-With Rose in a two-player party, P1 appears on the left and the other player on the right. In a full party, P1 and P2 appear to the left of the scorecard and P3 to the right. The labels show each player's number and chosen character.
+With Mercy in a two-player party, P1 appears on the left and the other player on the right. In a full party, P1 and P2 appear to the left of the scorecard and P3 to the right. The labels show each player's number and chosen character.
 
 INSTALL
 
@@ -57,7 +65,7 @@ AIM, PLAYER MARKER AND PAUSE
 - F10 opens your controls. Aim weapons at cursor is optional. While shooting or holding Lock on foot, point in one of eight directions. Running right and pointing left still shoots right. Stop or hold Lock to shoot behind you. Point up and right while running right for a diagonal shot. Moving the mouse alone does not turn your character.
 - Planes keep the original firing directions and have no aiming crosshair. Mouse buttons still work if bound.
 - F10 and F11 adjust the crosshair from 16 to 120 pixels. The default is 44. F11 adjusts the numbered arrow from 24 to 120 pixels. The default is 52. The arrow follows your horizontal position along the floor when you jump. In a plane it follows both axes.
-- The card follows your chosen character even when you swap slots. Rose keeps the plum illustration. The game supplies all power names and descriptions.
+- The card follows your chosen character even when you swap slots. Mercy keeps the plum illustration. The game supplies all power names and descriptions.
 - On the map, use Equip to open your own card. Choose a slot and press Confirm. Use the directions to select an unlocked power, then Confirm to equip it. Use Next Page or Previous Page to switch slots on the back. Unequip clears Shot B, Super or Charm. The List tab opens the game checklist.
 - The bar below the equipment card shows local button bindings. With F10 custom controls enabled, it shows the primary key or the alternate key if the primary is empty.
 - P3 uses the chosen character’s original colors. The automatic green tint is off.
@@ -76,19 +84,19 @@ This release uses network protocol 10. Builds using protocol 9 or earlier cannot
 - A fresh connection generation isolates new joins from delayed packets from old connections. Valid same-peer redials can use their first Hello. Returning-player input and pause state reset separately, while the other player remains connected. Each player's stale-input timeout uses that player's own connection clock.
 - Build.ps1 now checks named game hooks before packaging. Source includes portable protocol/session tests and a CI workflow; no game DLLs are needed for those tests.
 
-The full plum Rose card, character animation pack, native menus/HUD, mouse aiming, local visibility controls, optional Ready, three-seat limit and DLC files are included.
+The full plum Mercy card, character animation pack, native menus/HUD, mouse aiming, local visibility controls, optional Ready, three-seat limit and DLC files are included.
 
 RETAINED FROM 0.8.0 - BOSS CARD BACK / DIFFICULTY, OPTIONAL READY, PERFORMANCE
 
 The host can change difficulty and press Esc/Back on a boss-selection card even when P2 or P3 opened it. A blocked start now stays on the active card instead of getting stuck in Loading.
 
-Open F8. The host can enable or disable "Require everyone Ready before starting". It is OFF by default: once everyone has selected a character, the host confirms the native level card to start directly. Guests can navigate/back the card but cannot confirm the start in this mode. Turn the option ON to require every connected player to press Ready. Missing character selections still block starting. Choices continue through deaths, retries, DLC transitions and reconnects when available.
+Open F8. The host can enable or disable "Require everyone Ready before starting". It is OFF by default: once everyone has selected a character, the host confirms the native level card to start directly. Guests can navigate/back the card but cannot confirm the start in this mode. Turn the option ON to require every connected player to press Ready. Missing character selections still block starting. Choices continue through deaths, retries, DLC transitions and automatic reconnects within the 60-second window.
 
 Native equipment power names and EX labels using zero-size overflow text boxes are now mirrored to guests.
 
 P2/P3 boss cards now resolve atlas-generated sprite clones using the original asset name, restoring the boss name and level title.
 
-The equipment card follows your character selection. All three characters use the game's original names and descriptions for weapons, charms and supers. Rose keeps the plum card, portrait and trim. Changes to artwork leave the seat's inventory, unlocks and power effects intact. Use Esc for Back and Shift or the configured Unequip key to remove an item.
+The equipment card follows your character selection. All three characters use the game's original names and descriptions for weapons, charms and supers. Mercy keeps the plum card, portrait and trim. Changes to artwork leave the seat's inventory, unlocks and power effects intact. Use Esc for Back and Shift or the configured Unequip key to remove an item.
 
 
 Host capture now uses reusable lists scoped to the current scene, refreshing every capture so new/pooled bullets and effects appear immediately. CanvasGroup alpha and camera classification reuse per-capture results. Client UI skips unchanged layout and clipping writes and groups dirty-canvas sorting in one pass. UDP receive reuses its endpoint placeholder while keeping each peer address independent. These changes reduce avoidable work; they do not guarantee a particular FPS or remove Wi-Fi/internet lag.
@@ -100,7 +108,7 @@ RETAINED FROM 0.7.9 - PERFORMANCE CLEANUP
 
 This update reduces temporary managed-memory allocations during network serialization and local rendering. It reuses input/camera writers and per-connection snapshot storage, avoids temporary float/text byte arrays, caches fixed menu/projectile reflection metadata, and reuses visibility/arrow scratch data. Shop labels reuse their bookkeeping too.
 
-Controls, player count, gameplay, animation timing, send frequency, dynamic bullet/effect discovery and periodic packet-loss recovery remain as before. The original health HUD, custom Rose art, GOG DLC compatibility, all local visibility options and the 0.7.8 Escape fixes are included. No new setting needs to be enabled for these changes.
+Controls, player count, gameplay, animation timing, send frequency, dynamic bullet/effect discovery and periodic packet-loss recovery remain as before. The original health HUD, custom Mercy art, GOG DLC compatibility, all local visibility options and the 0.7.8 Escape fixes are included. No new setting needs to be enabled for these changes.
 
 Close Cuphead and copy the complete archive into the game folder. Install the same release on every participating PC. Existing per-PC preferences remain in the local configuration file. This cleanup does not guarantee a particular FPS or remove internet/Wi-Fi latency; the same F8 world-update controls remain available if upload bandwidth is limited.
 
@@ -147,7 +155,7 @@ HOST GAME: choose 2 PLAYERS or 3 PLAYERS, then choose your save and P1 character
 
 JOIN GAME offers FIND SESSIONS or manual IP entry for PLAYER 2 and PLAYER 3. To use an address, select the IP row, type or paste the base address, press Enter, then select CONNECT. P3 automatically uses the next UDP port. Esc finishes editing or backs out one menu.
 
-F8 opens/closes the native online submenu on the title menu. On save screens, maps and levels it opens the paper-style lobby: unique character picks, Ready states, host/join controls, copy/paste IP and Steam options where available. The old grey save-screen sidebar is hidden when the native menu is available. P1 still cycles Cuphead/Mugman/Rose with Left/Right on the original character selector.
+F8 opens/closes the native online submenu on the title menu. On save screens, maps and levels it opens the paper-style lobby: unique character picks, Ready states, host/join controls, copy/paste IP and Steam options where available. The old grey save-screen sidebar is hidden when the native menu is available. P1 still cycles Cuphead/Mugman/Mercy with Left/Right on the original character selector.
 
 The plain Arial health boxes and 66%-size eight-player HUD layout are replaced by Cuphead's original animated health sprites, normal scale and three HUD positions. There are only three playable seats. P4-P8 joining, extra keyboard-player/difficulty menus, debug overlay and extra coin counters remain disabled. No extra player option is introduced by the new menu.
 
@@ -165,7 +173,7 @@ Mouse aiming uses the gameplay viewport and the original muzzle positions. Frien
 
 Guest text uses the game's matching TrueType fonts to avoid broken SDF atlas rendering. World-space text, including tutorial instructions, is also mirrored. Shop names and descriptions use the matching TrueType faces on the host too. Sprite lookup includes atlas/texture identity, canvas draw order is preserved, and unresolved icons no longer turn into white blocks. Scene transitions wait for pending asset loads before unloading their bundles.
 
-F8 shows each player's character and the host's start policy. Pick a free character. If Require everyone Ready is enabled, press I'm Ready; otherwise the host can start directly. Changing or releasing a character clears that player's Ready state. Picks and Ready states stay through deaths, retries and DLC transitions. Reconnecting within the reconnection window retains the previous pick when nobody else has claimed it; if taken, the guest receives a free character and must Ready again if the host requires it.
+F8 shows each player's character and the host's start policy. Pick a free character. If Require everyone Ready is enabled, press I'm Ready; otherwise the host can start directly. Changing or releasing a character clears that player's Ready state. Picks and Ready states stay through deaths, retries and DLC transitions. On a timeout, the host holds that seat's character and Ready state for up to 60 seconds. Leaving manually releases the pick. A new join after the reservation ends gets an available character and must Ready again if required.
 
 INSTALL OR UPDATE
 
@@ -177,11 +185,11 @@ INSTALL OR UPDATE
 
 PICK YOUR CHARACTER
 
-Choose a save, then press Left or Right in the orange PLEASE SELECT PLAYER row. Cycle through Cuphead, Mugman and the custom rose-haired character. Confirm when your portrait appears. P1's choice is saved per slot and works solo or while hosting.
+Choose a save, then press Left or Right in the orange PLEASE SELECT PLAYER row. Cycle through Cuphead, Mugman and Mercy. Confirm when your portrait appears. P1's choice is saved per slot and works solo or while hosting.
 
-In an online game, open F8 to choose Cuphead, Mugman or Rose for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character before the host enters a level. Press I'm Ready only when the host enables Require everyone Ready in F8. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
+In an online game, open F8 to choose Cuphead, Mugman or Mercy for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character before the host enters a level. Press I'm Ready only when the host enables Require everyone Ready in F8. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
 
-The rose character uses 1,273 custom drawings across 115 action sheets. The installed art pack contains 353 revised drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. P3 uses the rose palette by default. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The separate sprite-sheet download is for viewing or editing.
+Mercy uses 1,273 custom drawings across 115 action sheets. The installed art pack contains 353 revised drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. Mercy uses the same colors in every seat. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The separate sprite-sheet download is for viewing or editing.
 
 HOST AND JOIN
 

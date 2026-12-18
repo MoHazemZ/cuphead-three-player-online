@@ -172,6 +172,35 @@ internal static class TestSuite
         }
         Pass("reliable caller mutation, independent ACK/retransmit, reorder/duplicate delivery, disposal");
     }
+    static void DatagramIntegrity()
+    {
+        var t = new MemoryTransport();
+        using var c = new Connection(t);
+        int deliveries = 0;
+        c.OnMessage += (type, r) => deliveries++;
+        c.SendReliable(MsgType.Scene, Writer(new byte[]{42}));c.Flush();
+        byte[] message = {0,(byte)MsgType.Input,1,0,7};
+        foreach (var invalid in new byte[][] {new byte[]{1}, new byte[]{0,10,3,0,1}, new byte[]{2,10,0,0}})
+        {
+            t.Incoming.Enqueue(Ack(1).Concat(message).Concat(invalid).ToArray());
+            c.Receive();
+            Require(c.PendingReliableCount == 1 && !c.HasReceived && deliveries == 0,
+                "malformed trailing message accepted ACK, liveness or earlier input");
+        }
+        Require(!Protocol.IsHello(null, Protocol.HeaderSize) && !Protocol.IsHello(Ack(1), Protocol.HeaderSize + 1),
+            "impossible transport bounds");
+        t.Incoming.Enqueue(Ack(1).Concat(message).ToArray());c.Receive();
+        Require(c.PendingReliableCount == 0 && c.HasReceived && deliveries == 1, "valid datagram after malformed traffic");
+        var probes = (double[])typeof(Connection).GetField("probes",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(c);
+        var answered = (bool[])typeof(Connection).GetField("answered",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(c);
+        double sent = probes[0] = c.Now;
+        byte[] echo = Ack(1).Concat(new byte[]{0,(byte)MsgType.Pong,8,0}).Concat(BitConverter.GetBytes(sent)).ToArray();
+        t.Incoming.Enqueue(echo);c.Receive();
+        double measured = c.RttSeconds;
+        t.Incoming.Enqueue(echo);c.Receive();
+        Require(answered[0] && c.RttSeconds == measured, "duplicate Pong changed the latency estimate");
+        Pass("whole datagram validation, ACK isolation and duplicate latency probes");
+    }
     static void RestartOwnership()
     {
         var transport=new MemoryTransport();var third_transport=new MemoryTransport();var old=new Connection(transport);var third=new Connection(third_transport);Connection replacement=null;
@@ -319,7 +348,7 @@ internal static class TestSuite
             Discovery();
             JoinAndBurst();
             PrivateCards();
-            Codecs();HeaderGolden();UnreliableLifetime();MirroredLifetime();ReliableLifetime();RestartOwnership();ClientHandshakeIsolation();Require(CupheadOnline.Plugin.Log.Errors.Count==0,"unexpected production protocol logs: "+string.Join(";",CupheadOnline.Plugin.Log.Errors));
+            DatagramIntegrity();Codecs();HeaderGolden();UnreliableLifetime();MirroredLifetime();ReliableLifetime();RestartOwnership();ClientHandshakeIsolation();Require(CupheadOnline.Plugin.Log.Errors.Count==0,"unexpected production protocol logs: "+string.Join(";",CupheadOnline.Plugin.Log.Errors));
             var result=new{status="PASS",runtime=System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,architecture=System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),assembly=Assembly.GetExecutingAssembly().GetName().Name,scope="Links production Protocol.cs, Connection.cs and RoomDiscovery.cs; stubs only for Plugin.Log and IDatagramTransport. No Unity/game binaries or session simulation.",protocol_version=Protocol.Version,gates=passed,float_cases=floatCases,string_cases=stringCases,packet_messages_checked=packetCases,codec_sha256=Convert.ToHexString(SHA256.HashData(codecBytes.ToArray())).ToLowerInvariant(),packet_sha256=Convert.ToHexString(SHA256.HashData(packetBytes.ToArray())).ToLowerInvariant()};
             string json=JsonSerializer.Serialize(result,new JsonSerializerOptions{WriteIndented=true});if(output!=null){Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));File.WriteAllText(output,json);}Console.WriteLine(json);return 0;
         } catch(Exception error) {string json=JsonSerializer.Serialize(new{status="FAIL",error=error.ToString(),gates_passed=passed},new JsonSerializerOptions{WriteIndented=true});if(output!=null){Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));File.WriteAllText(output,json);}Console.Error.WriteLine(json);return 1;}
