@@ -1,3 +1,14 @@
+# Rose sprite checks
+
+Use Python 3.10 or newer and Pillow. Run these commands from the repository root.
+
+```powershell
+python -m pip install Pillow
+python tests/RoseFrames/check.py
+```
+
+The check reads the atlas images without changing them. It validates frame rectangles, opacity, aliases, revive and results poses, and the visible size of the eight jump frames.
+
 # Standalone production protocol checks
 
 Install a .NET 10 SDK, then run from the repository root:

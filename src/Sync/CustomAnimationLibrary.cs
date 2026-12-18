@@ -12,17 +12,51 @@ namespace CupheadOnline.Sync
     {
         private static readonly Dictionary<string, Sprite> frames = new Dictionary<string, Sprite>(StringComparer.Ordinal);
         private static readonly CultureInfo invariant = CultureInfo.InvariantCulture;
+        internal static bool HasResults { get { return frames.ContainsKey("winscreen_ch_0001"); } }
 
         public static bool TryGet(Sprite original, out Sprite art)
         {
-            if (original.rect.width > 800 && original.name.StartsWith("mugman_super_beam_", StringComparison.OrdinalIgnoreCase)) { art = null; return false; }
-            if (frames.TryGetValue(original.name, out art)) return true;
-            if (original.name.IndexOf("super_beam_", StringComparison.OrdinalIgnoreCase) < 0) return false;
-            return frames.TryGetValue(original.name + "#" + Mathf.RoundToInt(original.rect.width), out art);
+            art = null;
+            if (original == null) return false;
+            string key = original.name;
+            if (String.IsNullOrEmpty(key) || key.StartsWith("Rose_", StringComparison.Ordinal)) return false;
+            if (key.EndsWith("(Clone)", StringComparison.Ordinal)) key = key.Substring(0,key.Length-7).TrimEnd();
+            // The beam and its caster share frame names. Never paint Rose over the long beam.
+            if (key.IndexOf("super_beam_", StringComparison.Ordinal) >= 0)
+            {
+                int width = Mathf.RoundToInt(original.rect.width);
+                if (width > 800) return false;
+                if (frames.TryGetValue(key + "#" + width, out art)) return art != null;
+            }
+            return frames.TryGetValue(key, out art) && art != null;
+        }
+
+        // In the DLC swap intro the departing character is baked into the portal.
+        // Keep Rose's hand in the opening, then close it along the native sprite's
+        // measured path. The shatter effect starting at 0065 still belongs to the game.
+        private static void AddPortalFrames()
+        {
+            const string prefix = "mc_reg_intro_cuphead_";
+            Sprite portal;
+            if (!frames.TryGetValue(prefix + "0046", out portal)) return;
+            int[] heights = {156,128,90,55,31,31,25};
+            for (int i=47; i<=64; i++)
+            {
+                string key = prefix + i.ToString("D4",invariant);
+                if (frames.ContainsKey(key)) continue;
+                if (i < 58) { frames.Add(key,portal); continue; }
+                float ppu = portal.pixelsPerUnit * 171f / heights[i-58];
+                var rect = portal.rect;
+                var pivot = new Vector2(.5f + 44f*ppu/rect.width, .5f - 318f*ppu/rect.height);
+                var closing = Sprite.Create(portal.texture,rect,pivot,ppu,0,SpriteMeshType.FullRect);
+                closing.name = "Rose_" + key;
+                frames.Add(key,closing);
+            }
         }
 
         public static void Load()
         {
+            if (frames.Count != 0) return;
             string dir = Path.Combine(Path.Combine(Paths.PluginPath, "CupheadOnline3P"), "RoseFrames");
             var textures = new Dictionary<string, Texture2D>();
             try
@@ -48,6 +82,7 @@ namespace CupheadOnline.Sync
                     sprite.name = "Rose_" + f[0];
                     frames.Add(f[0], sprite);
                 }
+                AddPortalFrames();
                 foreach (string line in File.ReadAllLines(Path.Combine(dir, "aliases.tsv")))
                 {
                     string[] fields = line.Split('\t');
@@ -57,7 +92,7 @@ namespace CupheadOnline.Sync
             }
             catch (Exception ex)
             {
-                foreach (Sprite sprite in frames.Values) UnityEngine.Object.Destroy(sprite);
+                foreach (Sprite sprite in new HashSet<Sprite>(frames.Values)) UnityEngine.Object.Destroy(sprite);
                 frames.Clear();
                 foreach (var tex in textures.Values) UnityEngine.Object.Destroy(tex);
                 Plugin.Log.LogError("Could not load Rose character art: " + ex);

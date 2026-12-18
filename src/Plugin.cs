@@ -16,7 +16,7 @@ namespace CupheadOnline
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "dev.cupheadonline.mod";
-        public const string Version = "0.8.4";
+        public const string Version = "0.8.5";
         /// <summary>Unofficial mod: the name must not suggest it is made or endorsed by Studio MDHR.</summary>
         public const string DisplayName = "Cuphead three-player online (experimental)";
 
@@ -47,6 +47,7 @@ namespace CupheadOnline
         public static bool AlwaysRunInBackground { get; private set; }
 
         private Harmony harmony;
+        private DiskLogListener debugListener;
         private float dumpAt;
         private float nextShot;
         private int shotIndex;
@@ -78,7 +79,9 @@ namespace CupheadOnline
             if (DebugDump.Enabled)
             {
                 // Two instances on one machine share LogOutput.log; give each its own file too.
-                BepInEx.Logging.Logger.Listeners.Add(new DiskLogListener("CupheadOnline-" + System.Diagnostics.Process.GetCurrentProcess().Id + ".log", LogLevel.All));
+                using (var process = System.Diagnostics.Process.GetCurrentProcess())
+                    debugListener = new DiskLogListener("CupheadOnline-" + process.Id + ".log", LogLevel.All);
+                BepInEx.Logging.Logger.Listeners.Add(debugListener);
             }
             harmony = new Harmony(Guid);
             PatchAll();
@@ -257,7 +260,16 @@ namespace CupheadOnline
             PlayerPresentation.Draw();
         }
 
-        private void OnDestroy() {UI.RoomBrowser.Stop();DiagnosticsExport.Shutdown();}
+        private void OnDestroy()
+        {
+            UI.RoomBrowser.Stop();
+            DiagnosticsExport.Shutdown();
+            if (debugListener != null)
+            {
+                if (BepInEx.Logging.Logger.Listeners.Remove(debugListener)) debugListener.Dispose();
+                debugListener = null;
+            }
+        }
 
         private void OnApplicationQuit()
         {

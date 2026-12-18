@@ -1,6 +1,14 @@
-# Changes from v0.7.4 to v0.8.4
+# Changes from v0.7.4 to v0.8.5
 
-v0.8.4 is the cumulative update for Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum is three playable seats; two-player hosting remains available.
+v0.8.5 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+
+## v0.8.5 — Rose animation and results
+
+- Adjusted the size and alignment of 260 frames, including jumps, rolls, running shots, parries, map walks and plane EX attacks.
+- Linked 87 missing frame names to existing art, including alternate character animations and revive poses. The DLC swap keeps Rose in the closing portal until the native shatter.
+- Preserved the beam effect separately from the character casting it. Guests can retry sprite lookups as textures load.
+- Results show the selected heroes with seat numbers. With Rose and one friend, P1 appears on the left. With three players, P1 and P2 share the left side of the scorecard and P3 appears on the right. Guests no longer receive the hidden glow layer's extra text.
+- Fixed cleanup after a failed UDP bind and on debug logging shutdown. Direct IP connections now explain when an IPv4 address is required.
 
 ## v0.8.4 — Independent map menus
 

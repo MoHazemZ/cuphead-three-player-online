@@ -1,20 +1,24 @@
 # Cuphead three-player online
 
-Version 0.8.4 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.8.5 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or the custom rose-haired character. Character reservations prevent duplicate picks.
 
-**Download [v0.8.4](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.4)** as a [ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.4/Cuphead-3P-0.8.4-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.4/Cuphead-3P-0.8.4-Copy-Paste.rar). Choose one archive and install it on every PC. Both contain the same files and require Windows x64 GOG Cuphead 1.3.4 with DLC.
+**Download [v0.8.5](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.5)** as a [ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.5/Cuphead-3P-0.8.5-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.8.5/Cuphead-3P-0.8.5-Copy-Paste.rar). Both archives contain the same files. Choose one and install it on every PC.
 
 The cumulative update adds native online menus and original health sprites, packet-loss recovery and network controls, local teammate/bullet visibility options, and corrected Esc/Back routing. [Every feature and change since v0.7.4](CHANGELOG.md).
 
 ![Three-player gameplay with local-player marker and faded teammates](docs/images/three-player-0.7.4.png)
 
+## 0.8.5 Rose animation fixes
+
+Rose keeps a steadier size when running, jumping and parrying. Ground and plane revives use her own poses, and she appears on the results screen with her own label. Update the plugin and the RoseFrames folder on each PC. [Verification and limits](docs/RELEASE-0.8.5-CHECKS.md)
+
 ## 0.8.4 independent in-game menus
 
 Open your equipment card on the map or interact with Porkrind at the shop. Each PC shows its own Cuphead menu. Friends can walk, shop or equip at the same time. The host checks and saves each purchase and loadout for the player who requested it.
 
-P3 keeps the chosen character’s colors without the green player tint. Everyone needs v0.8.4 (protocol 9).
+P3 keeps the chosen character’s colors without the green player tint.
 
 Esc goes back inside a menu. Pausing stops the party, and each player can open Options privately. Play resumes when the last player continues.
 
@@ -79,7 +83,7 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ## Download and install
 
-Choose one v0.8.4 **Copy-Paste** archive, either ZIP or RAR. Back up your game folder before merging.
+Choose one v0.8.5 **Copy-Paste** archive, either ZIP or RAR. Back up your game folder before merging.
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
@@ -104,7 +108,7 @@ Copy-Paste includes the loader, multiplayer assembly, matching resources, GOG co
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,181 alternate sprite bindings.
 
-Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the complete v0.7.4–v0.8.4 history. All PCs should install v0.8.4. The network protocol is 9.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the v0.7.4–v0.8.5 history. All PCs should install v0.8.5. The network protocol is 9.
 
 ## Build on Windows
 
@@ -118,7 +122,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.4-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.8.5-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 

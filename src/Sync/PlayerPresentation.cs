@@ -75,7 +75,8 @@ namespace CupheadOnline.Sync
                 Transform root=roots[i].root.transform;
                 if(renderer.transform==root || renderer.transform.IsChildOf(root)) {
                     owner=roots[i].owner;
-                    if(roots[i].root is PlayerDeathEffect || roots[i].root is PlayerJoinEffect)kind=Revive;
+                    if(roots[i].root is PlayerDeathEffect || roots[i].root is PlayerJoinEffect ||
+                        roots[i].root is LevelPlayerDeathEffect)kind=Revive;
                     else if(roots[i].root is AbstractPlayerSuper || roots[i].root is AbstractPlaneSuper)kind=Projectile;
                     return;
                 }
@@ -84,6 +85,9 @@ namespace CupheadOnline.Sync
         internal static Vector3 Anchor(Renderer renderer,byte owner)
         {
             if(renderer.GetComponentInParent<PlayerDeathEffect>()!=null) return new Vector3(renderer.bounds.center.x,renderer.bounds.min.y,renderer.bounds.center.z);
+            // The revive flash fills an 840-unit canvas. Its lower edge is far below the player.
+            var join=renderer.GetComponentInParent<PlayerJoinEffect>();
+            if(join!=null)return join.transform.position;
             for(int i=roots.Count-1;i>=0;i--) {
                 var item=roots[i];
                 if(item.owner!=owner || item.root==null)continue;

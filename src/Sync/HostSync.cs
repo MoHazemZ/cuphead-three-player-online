@@ -424,6 +424,9 @@ namespace CupheadOnline.Sync
             {
                 Canvas canvas = canvases[ci];
                 if (!canvas.isRootCanvas || !canvas.enabled || canvas.gameObject.scene != scene) continue;
+                // WinScreen leaves a second text canvas alive for offscreen glow.
+                // Its English placeholder is visible on guests even when the real banner is hidden.
+                if (canvas.name == "CanvasGlow" && canvas.transform.root.name == "CameraGlow") continue;
                 Camera cam = null;
                 if (canvas.renderMode != RenderMode.ScreenSpaceOverlay)
                 {

@@ -345,7 +345,7 @@ namespace CupheadOnline.UI
                 Guard(() =>
                 {
                     int port;
-                    if (!int.TryParse(portText, out port) || port <= 0 || port > 65535) throw new Exception("Invalid port");
+                    if (!int.TryParse(portText, out port) || port <= 0 || port > 65535) throw new FormatException("Invalid port");
                     Plugin.Port.Value = port;
                     Session.StartHost(() => UdpTransport.Host(port), Plugin.PlayerName.Value);
                 });
@@ -355,7 +355,7 @@ namespace CupheadOnline.UI
                 Guard(() =>
                 {
                     int port;
-                    if (!int.TryParse(portText, out port) || port <= 0 || port >= 65535) throw new Exception("Invalid P2/P3 port pair");
+                    if (!int.TryParse(portText, out port) || port <= 0 || port >= 65535) throw new FormatException("Invalid P2/P3 port pair");
                     Plugin.Port.Value = port;
                     Session.StartHostThree(() => UdpTransport.Host(port), () => UdpTransport.Host(port + 1), Plugin.PlayerName.Value);
                 });
@@ -395,7 +395,7 @@ namespace CupheadOnline.UI
                     Guard(() =>
                     {
                         ulong parsed;
-                        if (!ulong.TryParse(steamId.Trim(), out parsed)) throw new Exception("SteamID must be a 17-digit number");
+                        if (!ulong.TryParse(steamId.Trim(), out parsed)) throw new FormatException("SteamID must be a 17-digit number");
                         Plugin.LastSteamId.Value = steamId.Trim();
                         SteamSupport.JoinViaSteam(parsed);
                     });

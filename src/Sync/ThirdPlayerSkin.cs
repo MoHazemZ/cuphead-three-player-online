@@ -12,7 +12,7 @@ namespace CupheadOnline.Sync
     public static class ThirdPlayerSkin
     {
         public static Texture2D Sheet { get; private set; }
-        private struct Owner { public Component root; public PlayerId slot; public bool results; }
+        private struct Owner { public Component root; public PlayerId slot; }
         private struct Swap { public SpriteRenderer renderer; public Sprite source, art; public bool replacedTint; public Color tint; }
         private static readonly Color originalP3Tint = new Color32(0x33, 0xc6, 0x53, 255);
         // Online seats already have distinct characters. White is the neutral sprite multiplier.
@@ -47,11 +47,11 @@ namespace CupheadOnline.Sync
             CustomAnimationLibrary.Load();
         }
 
-        internal static void Track(Component root, PlayerId slot, bool results = false)
+        internal static void Track(Component root, PlayerId slot)
         {
-            if(!results)PlayerPresentation.Track(root,slot);
-            if (root != null && ((int)slot >= 0 && (int)slot < 3))
-                owners.Add(new Owner { root = root, slot = slot, results = results });
+            if (root == null || (uint)slot >= 3) return;
+            PlayerPresentation.Track(root,slot);
+            owners.Add(new Owner { root = root, slot = slot });
         }
 
         public static void Restore()
@@ -74,7 +74,8 @@ namespace CupheadOnline.Sync
         public static void LateUpdate()
         {
             Restore();
-            
+            RoseResults.Tick();
+
             for (int i = owners.Count - 1; i >= 0; --i)
             {
                 Owner owner = owners[i];
@@ -82,24 +83,10 @@ namespace CupheadOnline.Sync
                 if (Session.Role == Role.Client)continue;
                 if (!CharacterSelection.Custom(owner.slot)) continue;
                 owner.root.GetComponentsInChildren<SpriteRenderer>(false, renderers);
-                Sprite blink = null;
-                if (owner.results)
-                {
-                    foreach (SpriteRenderer layer in renderers)
-                    {
-                        if (layer.enabled && layer.sprite != null && layer.sprite.name.StartsWith("winscreen_ch_blink_", StringComparison.Ordinal) &&
-                            CustomAnimationLibrary.TryGet(layer.sprite, out blink)) break;
-                    }
-                }
                 foreach (SpriteRenderer renderer in renderers)
                 {
                     Sprite source = renderer.sprite, art;
                     if (!renderer.enabled || source == null || !CustomAnimationLibrary.TryGet(source, out art)) continue;
-                    if (owner.results && blink != null)
-                    {
-                        if (source.name.StartsWith("winscreen_ch_blink_", StringComparison.Ordinal)) art = null;
-                        else if (source.name.StartsWith("winscreen_ch_", StringComparison.Ordinal)) art = blink;
-                    }
                     var swap = new Swap { renderer = renderer, source = source, art = art };
                     // The stock multiplayer slot color multiplies the authored palette. Keep flashes, fades and chosen colors.
                     if (art != null && owner.slot == PlayerId.PlayerThree && SameRgb(renderer.color,originalP3Tint) &&
@@ -137,13 +124,47 @@ namespace CupheadOnline.Sync
             }
         }
 
-        [HarmonyPatch(typeof(WinScreen), "Awake")]
-        private static class SoloResults
+        // A heart steal or late join plays on its own object, outside the player's hierarchy.
+        [HarmonyPatch(typeof(PlayerJoinEffect), "Create")]
+        private static class ReviveJoin { private static void Postfix(PlayerJoinEffect __result, PlayerId playerId) { Track(__result, playerId); } }
+
+        // The cookie actor is created outside the player hierarchy. Both call sites are
+        // synchronous, but only the caller knows which player owns this effect.
+        [ThreadStatic] private static LevelPlayerController cookieOwner;
+
+        [HarmonyPatch(typeof(LevelPlayerAnimationController), "StartChaliceIntroHold")]
+        private static class CookieHold
         {
-            private static void Postfix(GameObject ___OnePlayerCuphead)
+            private static void Prefix(LevelPlayerAnimationController __instance, out LevelPlayerController __state)
             {
-                if (___OnePlayerCuphead != null && ___OnePlayerCuphead.activeSelf)
-                    Track(___OnePlayerCuphead.transform, PlayerId.PlayerOne, true);
+                __state = cookieOwner;
+                cookieOwner = __instance.player;
+            }
+            private static void Finalizer(LevelPlayerController __state) { cookieOwner = __state; }
+        }
+
+        [HarmonyPatch(typeof(LevelPlayerAnimationController), "ScaredChalice")]
+        private static class CookieScared
+        {
+            private static void Prefix(LevelPlayerAnimationController __instance, out LevelPlayerController __state)
+            {
+                __state = cookieOwner;
+                cookieOwner = __instance.player;
+            }
+            private static void Finalizer(LevelPlayerController __state) { cookieOwner = __state; }
+        }
+
+        [HarmonyPatch(typeof(LevelPlayerChaliceIntroAnimation), "Create")]
+        private static class CookieActor
+        {
+            private static void Prefix(ref bool isMugman)
+            {
+                // Both tracks exist on this prefab. Rose's portal follows the Cuphead track.
+                if (cookieOwner != null && CharacterSelection.Custom(cookieOwner.id)) isMugman = false;
+            }
+            private static void Postfix(LevelPlayerChaliceIntroAnimation __result)
+            {
+                if (cookieOwner != null) Track(__result, cookieOwner.id);
             }
         }
 

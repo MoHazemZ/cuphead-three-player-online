@@ -210,8 +210,6 @@ namespace CupheadOnline.Sync
             if (resolved.TryGetValue(id, out asset) && asset != null && (Usable == null || Usable(asset))) return asset;
             string key;
             if (!keyById.TryGetValue(id, out key)) return null;
-            string lookup = key;
-            int hash = key.IndexOf('#');
             // Exact keys include the atlas (or loose texture) identity. Reuse a loaded sprite
             // before starting an asynchronous atlas request, which can race a scene transition.
             if (index == null || (missedSinceIndex && Time.unscaledTime - lastIndexBuild > rebuildInterval))
@@ -220,13 +218,14 @@ namespace CupheadOnline.Sync
                 BuildIndex();
             }
             T indexed;
-            index.TryGetValue(lookup, out indexed);
+            index.TryGetValue(key, out indexed);
             if (indexed != null && (Usable == null || Usable(indexed)))
             {
                 resolved[id] = indexed;
                 return indexed;
             }
-            missedSinceIndex = indexed == null;
+            // One unbound atlas sprite must not cancel a different sprite's pending refresh.
+            if (indexed == null) missedSinceIndex = true;
             asset = fallback != null ? fallback(key) : null;
             if (asset != null)
             {
@@ -247,7 +246,9 @@ namespace CupheadOnline.Sync
                 string k;
                 try { k = keyOf(a); }
                 catch { continue; }
-                if (!index.ContainsKey(k)) index[k] = a;
+                T existing;
+                if (!index.TryGetValue(k, out existing) ||
+                    (Usable != null && !Usable(existing) && Usable(a))) index[k] = a;
             }
             lastIndexBuild = Time.unscaledTime;
             missedSinceIndex = false;

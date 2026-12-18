@@ -48,8 +48,10 @@ namespace CupheadOnline.Net
                 {
                     if (candidate.AddressFamily == AddressFamily.InterNetwork) { address = candidate; break; }
                 }
-                if (address == null) throw new Exception("Could not resolve " + host);
+                if (address == null) throw new InvalidOperationException("Could not resolve an IPv4 address for " + host);
             }
+            if (address.AddressFamily != AddressFamily.InterNetwork)
+                throw new ArgumentException("Use an IPv4 address for this connection.", "host");
             return new UdpTransport(new IPEndPoint(IPAddress.Any, 0), new IPEndPoint(address, port), false);
         }
 
@@ -57,13 +59,21 @@ namespace CupheadOnline.Net
         {
             this.isHost = isHost;
             socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-            socket.Blocking = false;
-            // Windows-style ICMP "connection reset" is irrelevant on macOS, but keep the buffers roomy.
-            socket.ReceiveBufferSize = 1 << 20;
-            socket.SendBufferSize = 1 << 20;
-            socket.Bind(bind);
-            LocalPort = ((IPEndPoint)socket.LocalEndPoint).Port;
-            peer = remote;
+            try
+            {
+                socket.Blocking = false;
+                socket.ReceiveBufferSize = 1 << 20;
+                socket.SendBufferSize = 1 << 20;
+                socket.Bind(bind);
+                LocalPort = ((IPEndPoint)socket.LocalEndPoint).Port;
+                peer = remote;
+            }
+            catch
+            {
+                // The caller never receives a transport to dispose if binding fails.
+                socket.Close();
+                throw;
+            }
         }
 
         public void Send(byte[] data, int length)

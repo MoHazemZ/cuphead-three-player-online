@@ -1,4 +1,8 @@
-Cuphead 3P 0.8.4 - Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.8.5 - Windows GOG 1.3.4 + The Delicious Last Course
+
+Rose now has steadier movement, corrected join and revive frames and a place on the results screen. Install both the plugin and the matching RoseFrames folder on every PC. The full archive includes both. No control changes are required.
+
+With Rose in a two-player party, P1 appears on the left and the other player on the right. In a full party, P1 and P2 appear to the left of the scorecard and P3 to the right. The labels show each player's number and chosen character.
 
 INSTALL
 

@@ -89,12 +89,6 @@ namespace CupheadOnline.Sync
         }
     }
 
-    [HarmonyPatch(typeof(PlayerJoinEffect),"Create")]
-    internal static class ReviveJoinVisibility
-    {
-        private static void Postfix(PlayerJoinEffect __result,PlayerId playerId) {PlayerPresentation.Track(__result,playerId);}
-    }
-
     // Annotate the factory result at its actual weapon/projectile call site. No gameplay owner is changed,
     // and enemy callbacks do not inherit a global/thread-local "current player" context.
     [HarmonyPatch]

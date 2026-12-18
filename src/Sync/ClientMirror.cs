@@ -47,8 +47,12 @@ namespace CupheadOnline.Sync
         /// </summary>
         private static Sprite AtlasSprite(string key)
         {
-            int hash = key.IndexOf('#');
-            if (hash < 0) return null;
+            // Rose beam names contain '#512' before the dimensions. Only a suffix
+            // after the pivot can denote a packed sprite atlas.
+            int bar = key.LastIndexOf('|');
+            if (bar < 0) return null;
+            int hash = key.IndexOf('#',bar+1);
+            if (hash < 0 || hash == key.Length-1 || key.IndexOf('@',bar+1)>=0) return null;
             string tag = key.Substring(hash + 1);
             string name = key.Substring(0, key.IndexOf('|'));
             UnityEngine.U2D.SpriteAtlas atlas;
