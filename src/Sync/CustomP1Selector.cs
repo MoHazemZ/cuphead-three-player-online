@@ -11,9 +11,12 @@ namespace CupheadOnline.Sync
     public static class CustomP1Selector
     {
         private static ConfigEntry<string> customSlots;
+        private static string parsedSlots;
+        private static int selectedMask;
         private static SlotSelectScreenSlot activeSlot;
         private static int activeSlotNumber = -1;
         private static int choice;
+        private static int leftFrame = -1;
         private static Image originalPortrait;
         private static Image customPortrait;
         private static Sprite portraitSprite;
@@ -54,14 +57,25 @@ namespace CupheadOnline.Sync
                     new Vector2(0.5f, 0.5f), 100f);
                 portraitSprite.name = "CustomP1Portrait";
             }
+            else portraitSprite = CustomAnimationLibrary.IdlePortrait;
         }
 
         public static bool IsCustom(int slot)
         {
             if (customSlots == null || slot < 0 || slot > 2) return false;
-            string[] parts = customSlots.Value.Split(',');
-            foreach (string part in parts) if (part.Trim() == slot.ToString()) return true;
-            return false;
+            string value = customSlots.Value ?? "";
+            if (value != parsedSlots)
+            {
+                selectedMask = 0;
+                foreach (string part in value.Split(','))
+                {
+                    string key = part.Trim();
+                    if (key.Length == 1 && key[0] >= '0' && key[0] <= '2')
+                        selectedMask |= 1 << (key[0] - '0');
+                }
+                parsedSlots = value;
+            }
+            return (selectedMask & (1 << slot)) != 0;
         }
 
         public static void SelectCustom()
@@ -80,6 +94,7 @@ namespace CupheadOnline.Sync
 
         private static void SetCustom(int slot, bool enabled)
         {
+            if (customSlots == null || (uint)slot >= 3) return;
             bool[] selected = new bool[3];
             for (int i = 0; i < 3; i++) selected[i] = IsCustom(i);
             selected[slot] = enabled;
@@ -101,7 +116,7 @@ namespace CupheadOnline.Sync
 
         private static void EnsurePortrait()
         {
-            if (activeSlot == null || ThirdPlayerSkin.Sheet == null) return;
+            if (activeSlot == null || portraitSprite == null) return;
             GameObject cuphead = AccessTools.Field(typeof(SlotSelectScreenSlot), "cuphead").GetValue(activeSlot) as GameObject;
             if (cuphead == null) return;
             Transform art = cuphead.transform.Find("CupheadSelect/Cuphead");
@@ -159,17 +174,40 @@ namespace CupheadOnline.Sync
             }
         }
 
+        // The game's two-character switch uses the same parameterless method
+        // for either direction. Remember the actual menu event for this frame,
+        // including remapped actions and gamepad presses.
+        [HarmonyPatch(typeof(SlotSelectScreen), "GetButtonDown")]
+        private static class NavigationPatch
+        {
+            private static void Postfix(CupheadButton button, bool __result)
+            {
+                if (__result && button == CupheadButton.MenuLeft) leftFrame = Time.frameCount;
+            }
+        }
+
         [HarmonyPatch(typeof(SlotSelectScreenSlot), "SwapSprite")]
         private static class SwapPatch
         {
             private static bool Prefix(SlotSelectScreenSlot __instance)
             {
-                if (activeSlot != __instance || ThirdPlayerSkin.Sheet == null) return true;
-                choice = (choice + 1) % 3;
-                if(Net.Session.Role==Net.Role.Host) {
-                    for(int i=0;i<3;i++) { if(CharacterSelection.Choose(1,choice))break; choice=(choice+1)%3; }
+                if (activeSlot != __instance || portraitSprite == null) return true;
+                int step = leftFrame == Time.frameCount ? 2 : 1;
+                int next = choice >= 0 ? (choice + step) % 3 : (step == 2 ? 2 : 0);
+                if (Net.Session.Role == Net.Role.Host)
+                {
+                    // Choose updates the display only after the host accepts.
+                    for (int i = 0; i < 3; i++)
+                    {
+                        if (CharacterSelection.Choose(1, next)) break;
+                        next = (next + step) % 3;
+                    }
                 }
-                ApplyChoice();
+                else
+                {
+                    choice = next;
+                    ApplyChoice();
+                }
                 Plugin.Log.LogInfo("P1 character choice " + choice);
                 return false;
             }

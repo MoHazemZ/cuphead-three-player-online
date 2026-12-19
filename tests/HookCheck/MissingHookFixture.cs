@@ -5,5 +5,20 @@ using UnityEngine;
 [HarmonyPatch(typeof(SpriteRenderer), "__CupheadProtocolChecks_DeliberatelyMissingMethod__")]
 internal static class MissingHookFixture
 {
-    private static void Prefix() { }
+    private class Parent
+    {
+        public int InheritedField = 1;
+        public int GetterOnly { get { return InheritedField; } }
+    }
+    private sealed class Child : Parent { }
+
+    private static void Prefix()
+    {
+        // These two lookups must succeed through inheritance.
+        AccessTools.Field(typeof(Child), "InheritedField");
+        AccessTools.PropertyGetter(typeof(Child), "GetterOnly");
+        // These require an exact declaration and a setter, respectively.
+        AccessTools.DeclaredField(typeof(Child), "InheritedField");
+        AccessTools.PropertySetter(typeof(Child), "GetterOnly");
+    }
 }

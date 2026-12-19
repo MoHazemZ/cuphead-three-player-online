@@ -51,8 +51,10 @@ namespace CupheadOnline.Sync
                 foreach (ParameterInfo p in m.GetParameters()) if (!Supported(p.ParameterType)) { ok = false; break; }
                 if (ok) found.Add(m);
             }
-            found.Add(AccessTools.Method(typeof(PauseManager), "Pause"));
-            found.Add(AccessTools.Method(typeof(PauseManager), "Unpause"));
+            MethodInfo pause = AccessTools.Method(typeof(PauseManager), "Pause");
+            MethodInfo unpause = AccessTools.Method(typeof(PauseManager), "Unpause");
+            if (pause != null) found.Add(pause);
+            if (unpause != null) found.Add(unpause);
             // Deterministic order on both machines (same mod + same game build).
             found.Sort((a, b) => string.CompareOrdinal(Signature(a), Signature(b)));
             HarmonyMethod prefix = new HarmonyMethod(typeof(AudioSync), "Prefix");
@@ -170,17 +172,19 @@ namespace CupheadOnline.Sync
         {
             for (int i = 0; i < waiting.Count; i++)
             {
-                if (waiting[i].Serial == loadedSerial) Replay(waiting[i].Payload);
+                if (waiting[i].Serial != loadedSerial) continue;
+                try { Replay(waiting[i].Payload); }
+                catch (FormatException ex) { Plugin.Log.LogWarning("Dropping malformed queued audio: " + ex.Message); }
             }
             waiting.RemoveAll(q => (short)(q.Serial - loadedSerial) <= 0);
         }
 
-        public static void ClearWaiting() { waiting.Clear(); }
+        public static void ClearWaiting() { waiting.Clear(); batchCount = 0; batch.Reset(); }
 
         private static void Replay(byte[] payload)
         {
             NetReader r = new NetReader(payload, 0, payload.Length);
-            int count = (int)r.VarU();
+            int count = r.Count(1);
             for (int n = 0; n < count && r.Remaining > 0; n++)
             {
                 if (!ReplayOne(r)) return;
@@ -203,13 +207,13 @@ namespace CupheadOnline.Sync
                 else if (t == typeof(bool)) args[i] = r.Bool();
                 else if (t == typeof(string[]))
                 {
-                    string[] arr = new string[r.VarU()];
+                    string[] arr = new string[r.Count(1)];
                     for (int k = 0; k < arr.Length; k++) arr[k] = r.Str();
                     args[i] = arr;
                 }
                 else if (t == typeof(float[]))
                 {
-                    float[] arr = new float[r.VarU()];
+                    float[] arr = new float[r.Count(4)];
                     for (int k = 0; k < arr.Length; k++) arr[k] = r.F32();
                     args[i] = arr;
                 }

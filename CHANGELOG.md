@@ -1,6 +1,20 @@
-# Changes from v0.7.4 to v0.8.8
+# Changes from v0.7.4 to v0.8.9
 
-v0.8.8 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+v0.8.9 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+
+## v0.8.9 — Room recovery, menu input and rendering
+
+- Protect a reconnecting player's seat by matching the previous peer address and name. Keep duplicate join detection tied to the advertised player number after P3 becomes P2.
+- Keep the last picture on a same-scene reconnect until the new camera is ready. Start the two-second timeout for missing artwork after receiving the camera.
+- Ignore acknowledgements for unsent data. Bound the reliable queue, retransmission window, receive work and field lengths. Reject malformed updates before changing cached sprite or UI state.
+- Refresh every tracked sprite and graphic in a 30-capture cycle. Preserve the first guest's scene when a second guest joins, and release temporary atlas and material resources when the scene ends.
+- Split long public UI labels into ordered parts. Keep a newer card position when delayed text arrives. Keep private equipment data separate.
+- Restore Left and Right navigation on the native character selector. Cache per-slot Mercy preferences and keep the mod usable if the optional portrait cannot load.
+- Let X and Z work inside typed hostnames. Reserve Esc for Back and pause. Show the configured online key on the waiting screen.
+- Align the native health panels after P3 promotion, keep the local arrow and its label clear of the boss and connection displays, and fit player names around the marker.
+- Check backup contents before publishing a new snapshot. Validate both plugin assemblies and include backup regression tests in CI.
+
+[Local verification](docs/RELEASE-0.8.9-CHECKS.md)
 
 ## v0.8.8 — Mercy, lobby recovery, rendering and backups
 

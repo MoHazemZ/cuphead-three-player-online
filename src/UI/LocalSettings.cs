@@ -172,7 +172,7 @@ namespace CupheadOnline.UI
         private static int Bit(PadState pad,int id) { return (int)((pad.Held >> id) & 1); }
         internal static bool CameraShortcut(KeyCode original)
         {
-            if (Blocked || Capturing || controls.Down || display.Down || Input.GetKeyDown(Plugin.MenuKey.Value)) return false;
+            if (Blocked || Capturing || controls.Down || display.Down || NativeOnlineMenu.IsOpen || Input.GetKeyDown(Plugin.OnlineKey)) return false;
             switch (original)
             {
                 case KeyCode.F5: return false;
@@ -288,10 +288,13 @@ namespace CupheadOnline.UI
                 if(Open){SetPage(Page.Closed);return;}
                 if(Overlay.Visible){Overlay.Visible=false;suppressUntilRelease=true;return;}
             }
-            if (controls.Down) { SetPage(page == Page.Controls ? Page.Closed : Page.Controls); return; }
-            if (display.Down) { SetPage(page == Page.Display ? Page.Closed : Page.Display); return; }
+            if (!EscapeDown && !NativeOnlineMenu.TypingAddress)
+            {
+                if (controls.Down) { SetPage(page == Page.Controls ? Page.Closed : Page.Controls); return; }
+                if (display.Down) { SetPage(page == Page.Display ? Page.Closed : Page.Display); return; }
+            }
             PrivatePause.Tick();
-            if(!Blocked && Session.Role!=Role.Client) {
+            if(!Blocked && !NativeOnlineMenu.IsOpen && !EscapeDown && Session.Role!=Role.Client) {
                 if(zoomOut.Down)Cuphead8Mod.ChangeCameraScale(.1f);
                 if(zoomIn.Down)Cuphead8Mod.ChangeCameraScale(-.1f);
                 if(zoomReset.Down)Cuphead8Mod.ResetCameraScale();
@@ -332,7 +335,10 @@ namespace CupheadOnline.UI
                 else if (GUI.Button(cancelRect,"Cancel rebinding")) { capture=null; captureFrame=Time.frameCount; }
                 else if (captureFrame != Time.frameCount && (e.type == EventType.KeyDown && e.keyCode != KeyCode.None || e.type == EventType.MouseDown && e.button>=0 && e.button<=6 && !clearRect.Contains(e.mousePosition) && !cancelRect.Contains(e.mousePosition)))
                 {
-                    capture.Value=e.type==EventType.MouseDown ? (KeyCode)((int)KeyCode.Mouse0+e.button) : e.keyCode;
+                    KeyCode key=e.type==EventType.MouseDown ? (KeyCode)((int)KeyCode.Mouse0+e.button) : e.keyCode;
+                    bool menuShortcut=capture==Plugin.MenuKey || capture==controls.first || capture==controls.second ||
+                        capture==display.first || capture==display.second;
+                    if(key!=KeyCode.Escape || !menuShortcut)capture.Value=key;
                     capture=null; captureFrame=Time.frameCount; e.Use();
                 }
             }

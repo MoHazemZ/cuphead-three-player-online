@@ -82,10 +82,15 @@ namespace CupheadOnline.Sync
                 }
                 atlases[tag] = atlas;
             }
-            Sprite exact=atlas.GetSprite(name);if(exact!=null)return exact;
-            // SpriteAtlas.GetSprite creates runtime clones; the atlas lookup accepts the original name.
-            while(name.EndsWith("(Clone)",StringComparison.Ordinal))name=name.Substring(0,name.Length-7).TrimEnd();
-            return atlas.GetSprite(name);
+            Sprite sprite = atlas.GetSprite(name);
+            if (sprite == null && name.EndsWith("(Clone)", StringComparison.Ordinal))
+            {
+                while (name.EndsWith("(Clone)", StringComparison.Ordinal)) name = name.Substring(0, name.Length-7).TrimEnd();
+                sprite = atlas.GetSprite(name);
+            }
+            // GetSprite creates a new native sprite. Only release our own clones.
+            if (sprite != null) ownedAssets.Add(sprite);
+            return sprite;
         }
         public static readonly ClientAssetTable<Material> Materials = new ClientAssetTable<Material>(AssetKeys.Material, FallbackMaterial);
         public static readonly ClientAssetTable<Font> Fonts = new ClientAssetTable<Font>(f => AssetKeys.Font(f));
@@ -110,7 +115,7 @@ namespace CupheadOnline.Sync
             public Graphic G;
             public UiState St;
             public byte BuiltKind = 255;
-            public uint LastFrame;
+            public uint LastFrame, LastTextFrame;
             public uint DespawnFrame;
             public bool Shown;
             public bool ClipApplied;
@@ -135,7 +140,17 @@ namespace CupheadOnline.Sync
         private static readonly Dictionary<byte, MirrorCamera> cameras = new Dictionary<byte, MirrorCamera>();
         private static readonly Dictionary<short, Canvas> canvases = new Dictionary<short, Canvas>();
         private static readonly HashSet<short> dirtyCanvases = new HashSet<short>();
-        private static int spriteVersionSeen = -1, uiVersionSeen = -1;
+        private struct UpdateEntry<T>
+        {
+            public ushort Id;
+            public uint Mask;
+            public T State;
+        }
+
+        private static readonly List<UpdateEntry<SpriteState>> spriteUpdates = new List<UpdateEntry<SpriteState>>();
+        private static readonly List<UpdateEntry<UiState>> uiUpdates = new List<UpdateEntry<UiState>>();
+        private static readonly List<ushort> removedIds = new List<ushort>();
+        private static readonly List<UnityEngine.Object> ownedAssets = new List<UnityEngine.Object>();
 
         public static void Install()
         {
@@ -151,27 +166,116 @@ namespace CupheadOnline.Sync
             GhostWatch.Reset();UI.BossBar.Reset();UI.PartyHud.Reset();UI.TeamResults.Reset();
             LoadedSerial = 0;
             targetSerial = 0;
-            Sprites.ClearAll();
-            Materials.ClearAll();
-            Fonts.ClearAll();
-            TmpFonts.ClearAll();
-            MaterialSync.ClearClient();
-            AudioSync.ClearWaiting();
+            ClearAssets();
             EnsureRoot();
         }
 
-        /// <summary>
-        /// Back after a dropped link. The frozen scene stays loaded: the host resends everything (it treats us as
-        /// a fresh join), and if it is still in the same scene OnScene refills the mirror without reloading.
-        /// </summary>
+        // The Welcome datagram can arrive well before the new scene, camera and
+        // atlas definitions. Keep the last good picture separate from the new
+        // connection's IDs until the replacement can actually be drawn.
+        private sealed class PreviousView
+        {
+            internal readonly GameObject Root = root;
+            internal readonly Dictionary<byte, MirrorCamera> Cameras = new Dictionary<byte, MirrorCamera>(cameras);
+            internal readonly HashSet<UnityEngine.Object> Assets = new HashSet<UnityEngine.Object>(ownedAssets);
+            internal float AssetDeadline;
+            internal bool SameScene;
+        }
+        private static PreviousView previousView;
+
+        internal static bool RetiringAsset(UnityEngine.Object asset)
+        {
+            return previousView != null && previousView.Assets.Contains(asset);
+        }
+
         public static void OnReconnected()
         {
-            ClearMirror();
+            if (previousView != null)
+            {
+                // A second outage can happen before the first rebuild finishes.
+                // Discard only the invisible candidate, keeping the last good view.
+                previousView.SameScene = false;
+                previousView.AssetDeadline = 0f;
+                ClearMirror(true);
+            }
+            else if (!Loading && LoadedSerial != 0 && root != null && HasCamera())
+            {
+                previousView = new PreviousView();
+                ownedAssets.Clear();
+                MaterialSync.DetachClones(previousView.Assets);
+                root = null;
+                uiCamera = null;
+                ResetTracking();
+                EnsureRoot();
+                root.SetActive(false);
+            }
+            else ClearMirror();
+            ClearAssets();
+        }
+
+        private static bool HasCamera()
+        {
+            foreach (var camera in cameras.Values)
+                if (camera.Cam != null && camera.Cam.enabled) return true;
+            return false;
+        }
+
+        private static bool ReplacementReady()
+        {
+            // Start the optional-asset grace period only after the ordered scene
+            // and a usable camera transform arrive. Network delay can exceed it.
+            if (!previousView.SameScene || !HasCamera()) return false;
+            float now = Time.realtimeSinceStartup;
+            if (previousView.AssetDeadline == 0f) previousView.AssetDeadline = now + 2f;
+            if (now >= previousView.AssetDeadline) return true;
+            bool visible = false;
+            foreach (var s in sprites.Values)
+            {
+                if (!s.Shown || s.St.Sprite == 0) continue;
+                if (Sprites.NeedsRetry(CurrentSprite(s))) return false;
+                visible = true;
+            }
+            foreach (var g in graphics.Values)
+            {
+                Image img = g.G as Image;
+                if (g.Shown && img != null && g.St.Sprite != 0 && Sprites.NeedsRetry(img.sprite)) return false;
+            }
+            return visible;
+        }
+
+        private static void FinishReconnect()
+        {
+            if (previousView == null) return;
+            if (previousView.Root != null)
+            {
+                previousView.Root.SetActive(false);
+                UnityEngine.Object.Destroy(previousView.Root);
+            }
+            foreach (var asset in previousView.Assets)
+                if (asset != null) UnityEngine.Object.Destroy(asset);
+            previousView = null;
+            if (root != null) root.SetActive(true);
+            foreach (var g in graphics.Values) g.LayoutDirty = g.ClipDirty = true;
+        }
+
+        private static void ReleaseSceneAssets()
+        {
+            atlasRequests.Clear();
+            atlasNextCheck.Clear();
+            atlases.Clear();
+            foreach (UnityEngine.Object asset in ownedAssets)
+                if (asset != null) UnityEngine.Object.Destroy(asset);
+            ownedAssets.Clear();
+        }
+
+        private static void ClearAssets()
+        {
+            MaterialSync.ClearClient();
+            ReleaseSceneAssets();
             Sprites.ClearAll();
             Materials.ClearAll();
             Fonts.ClearAll();
             TmpFonts.ClearAll();
-            MaterialSync.ClearClient();
             AudioSync.ClearWaiting();
         }
 
@@ -183,8 +287,7 @@ namespace CupheadOnline.Sync
             ClearMirror();
             if (root != null) UnityEngine.Object.Destroy(root);
             root = null;
-            MaterialSync.ClearClient();
-            AudioSync.ClearWaiting();
+            ClearAssets();
             loadPending = Loading = false;
             LoadedSerial = targetSerial = 0;
             LoadedScene = targetScene = null;
@@ -225,14 +328,23 @@ namespace CupheadOnline.Sync
             uiRoot.transform.SetParent(root.transform, false);
         }
 
-        private static void ClearMirror()
+        private static void ClearMirror(bool keepPrevious = false)
         {
+            if (!keepPrevious) FinishReconnect();
             foreach (MirrorSprite s in sprites.Values) if (s.Go != null) UnityEngine.Object.Destroy(s.Go);
             foreach (MirrorGraphic g in graphics.Values) {if (g.Go != null) UnityEngine.Object.Destroy(g.Go);}
             foreach (MirrorCamera c in cameras.Values) if (c.Cam != null) UnityEngine.Object.Destroy(c.Cam.gameObject);
             foreach (Canvas c in canvases.Values) if (c != null) UnityEngine.Object.Destroy(c.gameObject);
             if (uiCamera != null) uiCamera.rect = new Rect(0f, 0f, 1f, 1f);
+            ResetTracking();
+        }
+
+        private static void ResetTracking()
+        {
             sprites.Clear();
+            spriteUpdates.Clear();
+            uiUpdates.Clear();
+            removedIds.Clear();
             graphics.Clear();
             cameras.Clear();
             canvases.Clear();
@@ -250,37 +362,11 @@ namespace CupheadOnline.Sync
 
             if (loadPending && !SceneLoader.CurrentlyLoading && AssetBundleLoader.loadCounter==0) StartLoad();
 
-            if (Sprites.Version != spriteVersionSeen || Materials.Version != uiVersionSeen)
-            {
-                spriteVersionSeen = Sprites.Version;
-                uiVersionSeen = Materials.Version;
-                foreach (MirrorSprite s in sprites.Values)
-                {
-                    if (s.Go != null && s.St.Sprite != 0 && Sprites.NeedsRetry(CurrentSprite(s))) ApplySpriteAsset(s);
-                }
-                foreach (MirrorGraphic g in graphics.Values)
-                {
-                    Image img = g.G as Image;
-                    if (img != null && img.sprite == null && g.St.Sprite != 0) {img.sprite = Sprites.Get(g.St.Sprite);img.enabled=img.sprite!=null;}
-                }
-            }
-
-            if (Time.unscaledTime - lastRetry > 0.25f)
-            {
-                lastRetry = Time.unscaledTime;
-                foreach (MirrorSprite s in sprites.Values)
-                {
-                    if (s.Shown && s.Go != null && s.St.Sprite != 0 && Sprites.NeedsRetry(CurrentSprite(s))) ApplySpriteAsset(s);
-                }
-                foreach (MirrorGraphic g in graphics.Values)
-                {
-                    Image img = g.G as Image;
-                    if (g.Shown && img != null && g.St.Sprite != 0 && Sprites.NeedsRetry(img.sprite)) {img.sprite = Sprites.Get(g.St.Sprite);img.enabled=img.sprite!=null;}
-                }
-            }
+            RefreshAssets();
 
             MaterialSync.Update();
             if (MaterialSync.Rebind.Count > 0) RebindMaterials();
+            if (previousView != null && ReplacementReady()) FinishReconnect();
 
             foreach (MirrorCamera c in cameras.Values)
             {
@@ -290,6 +376,37 @@ namespace CupheadOnline.Sync
             if (dirtyCanvases.Count > 0) SortCanvases();
             LayoutGraphics();
             if (Time.unscaledTime - lastDiag > 5f) Diagnostics();
+        }
+
+        // Reliable definitions and the UDP updates referring to them can arrive
+        // in either order. Resolve late fonts, sprites and materials immediately.
+        private static void RefreshAssets()
+        {
+            bool retry = Time.unscaledTime - lastRetry > 0.25f;
+            if (!retry && Sprites.Changed.Count == 0 && Materials.Changed.Count == 0 && Fonts.Changed.Count == 0) return;
+            if (retry) lastRetry = Time.unscaledTime;
+            foreach (MirrorSprite s in sprites.Values)
+            {
+                if (!s.Shown || s.Go == null) continue;
+                if (s.St.Sprite != 0 && (Sprites.Changed.Contains(s.St.Sprite) ||
+                    (retry && Sprites.NeedsRetry(CurrentSprite(s))))) ApplySpriteAsset(s);
+                if (s.Sr != null && Materials.Changed.Contains(s.St.Material)) ApplyMaterial(s);
+            }
+            foreach (MirrorGraphic g in graphics.Values)
+            {
+                if (!g.Shown || g.G == null) continue;
+                uint mask = 0;
+                Image img = g.G as Image;
+                if (img != null && g.St.Sprite != 0 && (Sprites.Changed.Contains(g.St.Sprite) ||
+                    (retry && Sprites.NeedsRetry(img.sprite)))) mask |= UiState.SpriteId;
+                if (Fonts.Changed.Contains(g.St.Font)) mask |= UiState.TextBit;
+                if (Materials.Changed.Contains(g.St.Material)) mask |= UiState.Mat;
+                if (mask != 0) ApplyGraphic(g, mask, g.St.CanvasOrder, g.St.Depth);
+            }
+            Sprites.Changed.Clear();
+            Materials.Changed.Clear();
+            Fonts.Changed.Clear();
+            TmpFonts.Changed.Clear();
         }
 
         private static float lastDiag;
@@ -390,12 +507,9 @@ namespace CupheadOnline.Sync
                 case MsgType.MaterialDef: Materials.ReadDefs(r); break;
                 case MsgType.FontDef:
                 {
-                    int start = r.Position;
-                    int remaining = r.Remaining;
-                    byte[] copy = new byte[remaining];
-                    for (int i = 0; i < remaining; i++) copy[i] = r.U8();
-                    Fonts.ReadDefs(new NetReader(copy, 0, copy.Length));
-                    TmpFonts.ReadDefs(new NetReader(copy, 0, copy.Length));
+                    NetReader copy = r.Slice();
+                    Fonts.ReadDefs(r);
+                    TmpFonts.ReadDefs(copy);
                     break;
                 }
                 case MsgType.Snapshot: OnSnapshot(r); break;
@@ -410,7 +524,7 @@ namespace CupheadOnline.Sync
             }
         }
 
-        private static bool Live(ushort serial)
+        internal static bool Live(ushort serial)
         {
             return !Loading && serial == LoadedSerial && LoadedSerial != 0;
         }
@@ -419,21 +533,30 @@ namespace CupheadOnline.Sync
 
         private static void OnScene(NetReader r)
         {
-            targetSerial = r.U16();
-            targetScene = r.Str();
-            targetLevel = r.I32();
-            targetMode = r.I32();
-            r.Bool(); // host multiplayer flag (informational)
-            ClearMirror();
+            ushort serial = r.U16();
+            string scene = r.Str();
+            int level = r.I32();
+            int mode = r.I32();
+            r.Bool(); // host multiplayer flag
+            if (serial == 0 || string.IsNullOrEmpty(scene) || r.Remaining != 0)
+                throw new FormatException("Invalid scene");
+            if (Loading && serial == targetSerial && scene == targetScene) return;
+            targetSerial = serial;
+            targetScene = scene;
+            targetLevel = level;
+            targetMode = mode;
             if (!Loading && targetSerial == LoadedSerial && targetScene == LoadedScene && SceneManager.GetActiveScene().name == LoadedScene)
             {
-                // Same scene as before a reconnect: it is still loaded and frozen, so just report ready.
-                Plugin.Log.LogInfo("Host is still in " + LoadedScene + "; mirroring it again");
+                // A second guest's arrival broadcasts Scene to the first one.
+                // Only a reconnect is rebuilding behind the previous picture.
+                if (previousView != null) previousView.SameScene = true;
+                loadPending = false;
                 NetWriter ready = new NetWriter(4);
                 ready.U16(LoadedSerial);
                 if (Session.Connection != null) Session.Connection.SendReliable(MsgType.SceneReady, ready);
                 return;
             }
+            ClearMirror();
             Loading = true;
             loadPending = true;
             if (!SceneLoader.CurrentlyLoading && AssetBundleLoader.loadCounter==0) StartLoad();
@@ -467,10 +590,9 @@ namespace CupheadOnline.Sync
             // Every scene that loads while mirroring is frozen, even a stale one the host has already left.
             Freeze(scene);
             if (scene.name != targetScene) return;
+            loadPending = false;
+            ReleaseSceneAssets();
             Sprites.Invalidate();
-            atlasRequests.Clear();
-            atlasNextCheck.Clear();
-            atlases.Clear();
             Materials.Invalidate();
             MaterialSync.OnClientSceneChanged();
             Fonts.Invalidate();
@@ -549,32 +671,42 @@ namespace CupheadOnline.Sync
 
         // ------------------------------------------------------------------ sprites
 
-        private static readonly SpriteState scratch = new SpriteState();
+        private static ushort EntityId(NetReader r)
+        {
+            uint id = r.VarU();
+            if (id == 0 || id >= ushort.MaxValue) throw new FormatException("Invalid entity ID");
+            return (ushort)id;
+        }
 
         private static void OnSnapshot(NetReader r)
         {
-            ushort serial = r.U16();
+            if (!Live(r.U16())) return;
             uint frame = r.U32();
-            bool live = Live(serial);
+            spriteUpdates.Clear();
+            // Stage the entire chunk first. A truncated tail must not change
+            // what the next delta sees as its baseline or spawn half an actor.
             while (r.Remaining > 0)
             {
-                ushort id = (ushort)r.VarU();
+                ushort id = EntityId(r);
                 uint mask = r.VarU();
-                MirrorSprite s = null;
-                if (live && !sprites.TryGetValue(id, out s))
-                {
-                    s = new MirrorSprite();
-                    sprites[id] = s;
-                }
-                if (s == null || frame < s.LastFrame || frame <= s.DespawnFrame)
-                {
-                    SpriteState junk = scratch;
-                    junk.Read(r, mask);
-                    continue;
-                }
-                s.St.Read(r, mask);
+                if ((mask & ~SpriteState.All) != 0) throw new FormatException("Invalid sprite mask");
+                MirrorSprite s;
+                sprites.TryGetValue(id, out s);
+                SpriteState next = s == null ? default(SpriteState) : s.St;
+                next.Read(r, mask);
+                if (mask == 0 || frame == 0 || (s != null && (frame < s.LastFrame || frame <= s.DespawnFrame))) continue;
+                if ((s == null || !s.Shown) && mask != SpriteState.All) continue;
+                if (next.Layer > 31 || next.Kind > SpriteState.KindMask || next.Material < 0 || next.Sprite < 0)
+                    throw new FormatException("Invalid sprite fields");
+                spriteUpdates.Add(new UpdateEntry<SpriteState> { Id = id, Mask = mask, State = next });
+            }
+            foreach (var update in spriteUpdates)
+            {
+                MirrorSprite s;
+                if (!sprites.TryGetValue(update.Id, out s)) sprites[update.Id] = s = new MirrorSprite();
+                s.St = update.State;
                 s.LastFrame = frame;
-                Apply(s, mask);
+                Apply(s, update.Mask);
             }
         }
 
@@ -605,7 +737,7 @@ namespace CupheadOnline.Sync
                 ApplyMask(s, mask);
                 return;
             }
-            PlayerPresentation.Guest(s.Sr,st.Owner,st.Anchor,st.Presentation);
+            if ((mask & SpriteState.OwnerBit) != 0) PlayerPresentation.Guest(s.Sr, st.Owner, st.Anchor, st.Presentation);
             if ((mask & SpriteState.ColorBit) != 0) s.Sr.color = st.Color;
             if ((mask & SpriteState.Flags) != 0)
             {
@@ -662,23 +794,33 @@ namespace CupheadOnline.Sync
             else if (s.Mask != null) s.Mask.sprite = sprite;
         }
 
+        private static void ReadRemovals(NetReader r)
+        {
+            int count = r.Count(1);
+            removedIds.Clear();
+            for (int i = 0; i < count; i++) removedIds.Add(EntityId(r));
+            if (r.Remaining != 0) throw new FormatException("Invalid removal list");
+        }
+
         private static void OnDespawn(NetReader r)
         {
-            ushort serial = r.U16();
+            if (!Live(r.U16())) return;
             uint frame = r.U32();
-            int n = (int)r.VarU();
-            bool live = Live(serial);
-            for (int i = 0; i < n; i++)
+            ReadRemovals(r);
+            foreach (ushort id in removedIds)
             {
-                ushort id = (ushort)r.VarU();
                 MirrorSprite s;
-                if (!live) continue;
                 // The reliable removal can overtake even the first UDP snapshot.
                 // Keep its frame until a newer snapshot legitimately reuses this ID.
                 if (!sprites.TryGetValue(id, out s)) sprites[id] = s = new MirrorSprite();
                 if (frame < s.LastFrame || frame <= s.DespawnFrame) continue;
                 s.DespawnFrame = frame;
-                if (s.Go != null && s.Shown) { s.Go.SetActive(false); s.Shown = false; }
+                if (s.Go != null && s.Shown)
+                {
+                    s.Go.SetActive(false);
+                    s.Shown = false;
+                    PlayerPresentation.Guest(s.Sr, 0, Vector3.zero, 0);
+                }
             }
         }
 
@@ -690,6 +832,7 @@ namespace CupheadOnline.Sync
             if (shader == null) return null;
             Material m = new Material(shader);
             m.name = key.Substring(0, bar);
+            ownedAssets.Add(m);
             return m;
         }
 
@@ -717,6 +860,7 @@ namespace CupheadOnline.Sync
                 GameObject go = new GameObject("cam " + name);
                 go.transform.SetParent(cameraRoot, false);
                 mc = new MirrorCamera { Cam = go.AddComponent<Camera>() };
+                mc.Cam.enabled = false; // until the first transform update
                 cameras[id] = mc;
             }
             Camera c = mc.Cam;
@@ -728,7 +872,6 @@ namespace CupheadOnline.Sync
             c.nearClipPlane = near;
             c.farClipPlane = far;
             c.fieldOfView = fov;
-            c.enabled = false; // until the first transform update
             mc.CupheadLetterbox = cuphead;
         }
 
@@ -737,7 +880,8 @@ namespace CupheadOnline.Sync
             ushort serial = r.U16();
             uint frame = r.U32();
             int count = r.U8();
-            bool live = Live(serial);
+            if (!Live(serial)) return;
+            if (count > 16 || r.Remaining != count * 49) throw new FormatException("Invalid camera snapshot");
             updatedCameras.Clear();
             for (int i = 0; i < count; i++)
             {
@@ -747,7 +891,7 @@ namespace CupheadOnline.Sync
                 float size = r.F32();
                 Rect rect = new Rect(r.F32(), r.F32(), r.F32(), r.F32());
                 MirrorCamera mc;
-                if (!live || !cameras.TryGetValue(id, out mc) || mc.Cam == null || frame < mc.LastFrame) continue;
+                if (!cameras.TryGetValue(id, out mc) || mc.Cam == null || frame < mc.LastFrame) continue;
                 Transform t = mc.Cam.transform;
                 t.position = p;
                 t.rotation = q;
@@ -757,7 +901,6 @@ namespace CupheadOnline.Sync
                 mc.LastFrame = frame;
                 updatedCameras.Add(id);
             }
-            if (!live) return;
             foreach (KeyValuePair<byte, MirrorCamera> kv in cameras)
             {
                 if (!updatedCameras.Contains(kv.Key) && kv.Value.Cam != null && frame >= kv.Value.LastFrame)
@@ -772,7 +915,6 @@ namespace CupheadOnline.Sync
 
         // ------------------------------------------------------------------ UGUI
 
-        private static readonly UiState uiScratch = new UiState();
 
         /// <summary>Private layer for mirrored UI so no mirrored scene camera draws it twice.</summary>
         private const int UiLayer = 31;
@@ -817,31 +959,46 @@ namespace CupheadOnline.Sync
 
         private static void OnUiSnapshot(NetReader r)
         {
-            ushort serial = r.U16();
+            if (!Live(r.U16())) return;
             uint frame = r.U32();
-            bool live = Live(serial);
+            uiUpdates.Clear();
             while (r.Remaining > 0)
             {
-                ushort id = (ushort)r.VarU();
+                ushort id = EntityId(r);
                 uint mask = r.VarU();
-                MirrorGraphic g = null;
-                if (live && !graphics.TryGetValue(id, out g))
+                if ((mask & ~UiState.All) != 0) throw new FormatException("Invalid graphic mask");
+                MirrorGraphic g;
+                graphics.TryGetValue(id, out g);
+                UiState next = g == null ? default(UiState) : g.St;
+                next.Read(r, mask);
+                if (mask == 0 || frame == 0 || (g != null && frame <= g.DespawnFrame)) continue;
+                if (g != null && frame < g.LastFrame)
                 {
-                    g = new MirrorGraphic();
-                    graphics[id] = g;
+                    // A reliable label may arrive after a newer transform. Keep
+                    // the live layout and apply only genuinely newer text.
+                    if (!g.Shown || frame <= g.LastTextFrame || (mask & UiState.TextBit) == 0 || next.Kind != g.St.Kind) continue;
+                    var live = g.St;
+                    live.Merge(ref next, UiState.TextBit);
+                    next = live;
+                    mask = UiState.TextBit;
                 }
-                if (g == null || frame < g.LastFrame || frame <= g.DespawnFrame)
-                {
-                    UiState junk = uiScratch;
-                    junk.Read(r, mask);
-                    continue;
-                }
+                if ((g == null || !g.Shown) && mask != UiState.All) continue;
+                if (next.Kind > UiState.KindRawImage || next.Sprite < 0 || next.Font < 0 || next.Material < 0)
+                    throw new FormatException("Invalid graphic fields");
+                uiUpdates.Add(new UpdateEntry<UiState> { Id = id, Mask = mask, State = next });
+            }
+            foreach (var update in uiUpdates)
+            {
+                MirrorGraphic g;
+                if (!graphics.TryGetValue(update.Id, out g)) graphics[update.Id] = g = new MirrorGraphic();
                 short oldOrder = g.St.CanvasOrder;
                 int oldDepth = g.St.Depth;
-                g.St.Read(r, mask);
-                g.LastFrame = frame;
-                ApplyGraphic(g, mask, oldOrder, oldDepth);
+                g.St = update.State;
+                g.LastFrame = Math.Max(g.LastFrame, frame);
+                if ((update.Mask & (UiState.TextBit | UiState.KindBit)) != 0) g.LastTextFrame = frame;
+                ApplyGraphic(g, update.Mask, oldOrder, oldDepth);
             }
+            uiUpdates.Clear();
         }
 
         private static void ApplyGraphic(MirrorGraphic g, uint mask, short oldOrder, int oldDepth)
@@ -946,7 +1103,8 @@ namespace CupheadOnline.Sync
         internal static Camera ProjectionCamera(Renderer renderer)
         {
             Camera result=null;
-            foreach(var entry in cameras.Values) {
+            var visibleCameras = previousView == null ? cameras : previousView.Cameras;
+            foreach(var entry in visibleCameras.Values) {
                 Camera camera=entry.Cam;
                 if(camera==null || !camera.enabled || !entry.CupheadLetterbox ||
                     (camera.cullingMask & (1<<renderer.gameObject.layer))==0)continue;
@@ -1096,15 +1254,12 @@ namespace CupheadOnline.Sync
 
         private static void OnUiDespawn(NetReader r)
         {
-            ushort serial = r.U16();
+            if (!Live(r.U16())) return;
             uint frame = r.U32();
-            int n = (int)r.VarU();
-            bool live = Live(serial);
-            for (int i = 0; i < n; i++)
+            ReadRemovals(r);
+            foreach (ushort id in removedIds)
             {
-                ushort id = (ushort)r.VarU();
                 MirrorGraphic g;
-                if (!live) continue;
                 if (!graphics.TryGetValue(id, out g)) graphics[id] = g = new MirrorGraphic();
                 if (frame < g.LastFrame || frame <= g.DespawnFrame) continue;
                 g.DespawnFrame = frame;

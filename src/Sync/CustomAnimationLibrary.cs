@@ -12,6 +12,14 @@ namespace CupheadOnline.Sync
     {
         private static readonly Dictionary<string, Sprite> frames = new Dictionary<string, Sprite>(StringComparer.Ordinal);
         private static readonly CultureInfo invariant = CultureInfo.InvariantCulture;
+        internal static Sprite IdlePortrait
+        {
+            get
+            {
+                Sprite idle;
+                return frames.TryGetValue("cuphead_idle_0001", out idle) ? idle : null;
+            }
+        }
         internal static bool HasResults { get { return frames.ContainsKey("winscreen_ch_0001"); } }
 
         public static bool TryGet(Sprite original, out Sprite art)
@@ -65,20 +73,29 @@ namespace CupheadOnline.Sync
                 {
                     string[] f = line.Split('\t');
                     if (f.Length != 9) throw new IOException("Invalid frame record");
+                    if (f[0].Length == 0 || frames.ContainsKey(f[0]) || Path.GetFileName(f[1]) != f[1] ||
+                        !f[1].EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("Invalid or duplicate frame " + f[0]);
                     Texture2D tex;
                     if (!textures.TryGetValue(f[1], out tex))
                     {
                         tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                        textures.Add(f[1], tex); // Own the texture before the first read or decode can fail.
                         if (!tex.LoadImage(File.ReadAllBytes(Path.Combine(dir, f[1])), true))
                             throw new IOException(f[1]);
                         tex.name = "Rose_" + f[1];
                         tex.filterMode = FilterMode.Bilinear;
                         tex.wrapMode = TextureWrapMode.Clamp;
-                        textures.Add(f[1], tex);
                     }
                     Rect rect = new Rect(int.Parse(f[2]), int.Parse(f[3]), int.Parse(f[4]), int.Parse(f[5]));
                     Vector2 pivot = new Vector2(float.Parse(f[6], invariant), float.Parse(f[7], invariant));
-                    Sprite sprite = Sprite.Create(tex, rect, pivot, float.Parse(f[8], invariant), 0, SpriteMeshType.FullRect);
+                    float ppu = float.Parse(f[8], invariant);
+                    if (rect.width <= 0 || rect.height <= 0 || rect.x < 0 || rect.y < 0 ||
+                        rect.xMax > tex.width || rect.yMax > tex.height ||
+                        !(ppu > 0) || float.IsInfinity(ppu) || float.IsNaN(pivot.x) || float.IsNaN(pivot.y) ||
+                        float.IsInfinity(pivot.x) || float.IsInfinity(pivot.y))
+                        throw new IOException("Invalid bounds, pivot or scale for " + f[0]);
+                    Sprite sprite = Sprite.Create(tex, rect, pivot, ppu, 0, SpriteMeshType.FullRect);
                     sprite.name = "Rose_" + f[0];
                     frames.Add(f[0], sprite);
                 }
@@ -86,6 +103,8 @@ namespace CupheadOnline.Sync
                 foreach (string line in File.ReadAllLines(Path.Combine(dir, "aliases.tsv")))
                 {
                     string[] fields = line.Split('\t');
+                    if (fields.Length != 2 || fields[0].Length == 0 || frames.ContainsKey(fields[0]) || !frames.ContainsKey(fields[1]))
+                        throw new IOException("Invalid or duplicate alias " + fields[0]);
                     frames.Add(fields[0], frames[fields[1]]);
                 }
                 Plugin.Log.LogInfo("Mercy animation library loaded " + frames.Count + " bindings from " + textures.Count + " pages");

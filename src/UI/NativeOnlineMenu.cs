@@ -41,6 +41,7 @@ namespace CupheadOnline.UI
         private static float copiedUntil;
         internal static bool Available { get { return screen != null && online != null; } }
         internal static bool IsOpen { get { return Available && page != Page.Closed && Main; } }
+        internal static bool TypingAddress { get { return editing && IsOpen && !string.IsNullOrEmpty(Input.inputString); } }
         private static bool Main { get { return (SlotSelectScreen.State)state.GetValue(screen)==SlotSelectScreen.State.MainMenu; } }
         private static Text[] Native { get { return (Text[])items.GetValue(screen); } }
         private static bool Press(CupheadButton action) { return (bool)button.Invoke(screen,new object[]{action}); }
@@ -117,7 +118,7 @@ namespace CupheadOnline.UI
             header.gameObject.SetActive(waiting);
             if(waiting) {
                 header.text=(Session.ThirdMode?"3 PLAYERS":"2 PLAYERS")+"   "+RoomBrowser.HostStatus+"\n"+
-                    Session.Status+"\nLAN / VPN: "+Overlay.HostEndpoint+"   "+(Time.unscaledTime<copiedUntil?"COPIED!":"[C] COPY IP")+"   [F8] LOBBY";
+                    Session.Status+"\nLAN / VPN: "+Overlay.HostEndpoint+"   "+(Time.unscaledTime<copiedUntil?"COPIED!":"[C] COPY IP")+"   ["+Plugin.OnlineKey+"] LOBBY";
                 if(Application.isFocused && !Overlay.Visible && !LocalSettings.Open && Input.GetKeyDown(KeyCode.C)) {
                     Overlay.CopyHostEndpoint(); copiedUntil=Time.unscaledTime+2;
                 }
@@ -286,16 +287,21 @@ namespace CupheadOnline.UI
         }
         private static void UpdatePage()
         {
-            if(Press(CupheadButton.Cancel) || LocalSettings.NativeBackDown) {Back();RenderIfOpen();return;}
+            // Printable keys belong to the address first. X and Z are also
+            // native Cancel and Confirm, so processing those first loses text.
+            string typed=editing ? Input.inputString : "";
+            bool paste=editing && (Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl)) && Input.GetKeyDown(KeyCode.V);
+            bool menuButtons=!paste && string.IsNullOrEmpty(typed);
+            if(LocalSettings.NativeBackDown || (menuButtons && Press(CupheadButton.Cancel))) {Back();RenderIfOpen();return;}
             if(editing) {
-                if((Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl)) && Input.GetKeyDown(KeyCode.V))
+                if(paste)
                     Try(()=>{string pasted=(GUIUtility.systemCopyBuffer??"").Trim();Overlay.ValidateEndpoint(pasted);address=pasted;});
-                else foreach(char c in Input.inputString) {
+                else foreach(char c in typed) {
                     if(c=='\b'){if(address.Length>0)address=address.Substring(0,address.Length-1);}
-                    else if(c=='\n'||c=='\r')editing=false;
-                    else if(address.Length<253 && (char.IsLetterOrDigit(c)||c=='.'||c==':'||c=='-'))address+=c;
+                    else if(c=='\n'||c=='\r'){editing=false;break;}
+                    else if(address.Length<253 && (char.IsLetterOrDigit(c)||c=='.'||c==':'||c=='-'||c=='/'))address+=c;
                 }
-                if(Press(CupheadButton.Accept))editing=false;
+                if(menuButtons && Press(CupheadButton.Accept))editing=false;
                 RenderIfOpen();return;
             }
             if(Press(CupheadButton.MenuDown))Move(1);

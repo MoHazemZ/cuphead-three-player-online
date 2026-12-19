@@ -15,7 +15,7 @@ namespace CupheadOnline.UI
         private static string Name(int seat)
         {
             string name=(Session.GuestName(seat)??"").Replace("<","").Replace(">","").Replace("\n"," ").Replace("\r"," ").Trim();
-            return "P"+seat+(name.Length==0?"":"   "+(name.Length<=14?name:name.Substring(0,13)+"…"));
+            return "P"+seat+(name.Length==0?"":"   "+(name.Length<=14?name:name.Substring(0,char.IsHighSurrogate(name[12])?12:13)+"…"));
         }
         internal static void Draw()
         {

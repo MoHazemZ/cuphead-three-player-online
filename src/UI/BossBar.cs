@@ -128,6 +128,7 @@ namespace CupheadOnline.UI
             float height=(numbers || details.Length>0?51:28)*scale;
             float x=margin+Mathf.Round((Screen.width-w-2*margin)*PartyOptions.X.Value/100f);
             float y=margin+Mathf.Round((Screen.height-height-2*margin)*PartyOptions.Y.Value/100f);
+            PartyHud.Reserve(new Rect(x-2,y,w+4,height+2));
             Color old=GUI.color;int depth=GUI.depth;
             GUI.depth=-5;
             Box(x-2,y+2,w+4,height,ink);

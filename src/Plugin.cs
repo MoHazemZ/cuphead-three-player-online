@@ -16,7 +16,7 @@ namespace CupheadOnline
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "dev.cupheadonline.mod";
-        public const string Version = "0.8.8";
+        public const string Version = "0.8.9";
         /// <summary>Unofficial mod: the name must not suggest it is made or endorsed by Studio MDHR.</summary>
         public const string DisplayName = "Cuphead three-player online (experimental)";
 
@@ -28,6 +28,8 @@ namespace CupheadOnline
         public static ConfigEntry<string> LastAddress;
         public static ConfigEntry<string> LastSteamId;
         public static ConfigEntry<KeyCode> MenuKey;
+        // Older configurations can bind Escape here, swallowing the native Back key.
+        internal static KeyCode OnlineKey { get { return MenuKey.Value == KeyCode.Escape ? KeyCode.F8 : MenuKey.Value; } }
         public static ConfigEntry<int> SendInterval;
         public static ConfigEntry<string> LastPartnerId;
         public static ConfigEntry<string> LastPartnerName;
@@ -106,7 +108,7 @@ namespace CupheadOnline
             StartCoroutine(UpdateCheck.Run());
             TestDriver.Start(this);
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) => { if (scene.name != HostSync.LoadHelperScene) dumpAt = Time.realtimeSinceStartup + 4f; };
-            Log.LogInfo(DisplayName + " " + Version + " loaded. Press " + MenuKey.Value + " for the online menu." +
+            Log.LogInfo(DisplayName + " " + Version + " loaded. Press " + OnlineKey + " for the online menu." +
                 (HookFailures.Count > 0 ? " " + HookFailures.Count + " game hook(s) failed: " + string.Join(", ", HookFailures.ToArray()) : ""));
         }
 
@@ -140,7 +142,7 @@ namespace CupheadOnline
             ClientMirror.Update();
             UI.LocalSettings.Tick();
             UI.RoomBrowser.Tick();
-            if (!UI.LocalSettings.Capturing && !UI.LocalSettings.Open && Input.GetKeyDown(MenuKey.Value)) { if (Overlay.Visible) Overlay.Visible=false; else if (!UI.NativeOnlineMenu.Shortcut()) Overlay.Visible=true; }
+            if (!UI.LocalSettings.Capturing && !UI.LocalSettings.Open && !UI.NativeOnlineMenu.TypingAddress && Input.GetKeyDown(OnlineKey)) { if (Overlay.Visible) Overlay.Visible=false; else if (!UI.NativeOnlineMenu.Shortcut()) Overlay.Visible=true; }
             bool diagnosticsHandled=DiagnosticsExport.Tick();
             if(!diagnosticsHandled && DebugDump.Enabled && Application.isFocused && Input.GetKeyDown(KeyCode.F9) &&
                 (Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl)) &&
@@ -155,6 +157,7 @@ namespace CupheadOnline
             try
             {
                 Session.PreUpdate();
+                ThreePlayerHudLayout.RefreshOrder();
                 SeatControls.UpdateSeat();
                 QuickReconnect.Track();
                 PersonalMenus.Tick();
@@ -263,6 +266,7 @@ namespace CupheadOnline
 
         private void OnGUI()
         {
+            UI.PartyHud.BeginLayout();
             UI.BossBar.Draw();
             UI.TeamResults.Draw();
             UI.PersonalCard.Draw();

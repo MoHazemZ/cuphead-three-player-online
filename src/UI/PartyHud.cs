@@ -18,7 +18,11 @@ namespace CupheadOnline.UI
         private static readonly string[] labels=new string[3];
         private static readonly Vector3[] positions=new Vector3[3];
         private static readonly bool[] located=new bool[3];
-        private static readonly Rect[] bounds=new Rect[3];
+        // Reserve the boss meter, connection readout and two marker parts before names.
+        private static readonly Rect[] bounds=new Rect[7];
+        private static int occupied;
+        internal static void BeginLayout(){occupied=0;}
+        internal static void Reserve(Rect box){bounds[occupied++]=box;}
         private static GUIStyle style;
         private static float nextSend,refresh;
         private static uint stamp;
@@ -103,7 +107,9 @@ namespace CupheadOnline.UI
             if(string.IsNullOrEmpty(badge))return;
             Prepare(Mathf.Clamp(Screen.height/60,12,20));
             float width=Mathf.Min(Screen.width-16,style.CalcSize(new GUIContent(badge)).x+24);
-            Render(new Rect(8,Screen.height-style.fontSize-14,width,style.fontSize+8),badge,.92f,alert?new Color(1,.5f,.25f):new Color(.57f,.96f,.76f));
+            var box=new Rect(8,Screen.height-style.fontSize-14,width,style.fontSize+8);
+            Reserve(box);
+            Render(box,badge,.92f,alert?new Color(1,.5f,.25f):new Color(.57f,.96f,.76f));
         }
         private static void Prepare(int size)
         {
@@ -120,8 +126,8 @@ namespace CupheadOnline.UI
         }
         internal static bool NamesVisible {get {
             return PartyOptions.Names.Value && (Session.IsHost || Session.IsClient) && !SceneLoader.CurrentlyLoading &&
-                !Overlay.Visible && !LocalSettings.BlocksNativePause && !NativeMenus.BackContext &&
-                (NativeMenus.InLevel || NativeMenus.DisplayScene.StartsWith("scene_map"));
+                !ClientMirror.Loading && !PersonalMenus.LocalOpen && !Overlay.Visible && !LocalSettings.BlocksNativePause &&
+                ((NativeMenus.InLevel && !NativeMenus.BackContext) || NativeMenus.AllowMapPause);
         }}
         internal static void BeginNames(){for(int i=0;i<3;i++)located[i]=false;}
         internal static void Locate(int owner,SpriteRenderer sprite,Camera camera)
@@ -136,10 +142,47 @@ namespace CupheadOnline.UI
             if(float.IsNaN(pos.x) || float.IsNaN(pos.y) || pos.x<0 || pos.x>Screen.width || pos.y<0 || pos.y>Screen.height+32)return;
             if(!located[i] || positions[i].y<pos.y){positions[i]=pos;located[i]=true;}
         }
+        // Move past the whole stack, including any earlier label we land on.
+        // As the search moves in only one direction it crosses each obstacle at most once.
+        private static bool Place(ref Rect box,int direction)
+        {
+            for(int pass=0;pass<=occupied;pass++) {
+                bool moved=false;
+                for(int n=0;n<occupied;n++) {
+                    if(!box.Overlaps(bounds[n]))continue;
+                    box.y=direction<0?bounds[n].y-box.height-3:bounds[n].yMax+3;
+                    if(box.y<4 || box.yMax>Screen.height-4)return false;
+                    moved=true;
+                }
+                if(!moved)return true;
+            }
+            return false;
+        }
+        internal static float Clearance(float x,float y,float width)
+        {
+            float bottom=Screen.height-2;
+            for(int i=0;i<occupied;i++) {
+                Rect box=bounds[i];
+                if(y<box.yMax && x+width*.5f>box.x && x-width*.5f<box.xMax)
+                    bottom=Mathf.Min(bottom,box.y-2);
+            }
+            return bottom-y;
+        }
+        // A user-positioned meter can cover the anchor itself. Only in that case
+        // move the marker past it, preferring the space immediately below.
+        internal static bool PlaceMarker(ref Rect box)
+        {
+            float preferred=box.y;
+            if(!Place(ref box,1)) {
+                box.y=preferred;
+                if(!Place(ref box,-1))return false;
+            }
+            Reserve(box);
+            return true;
+        }
         internal static void DrawNames()
         {
             int font=PartyOptions.NameSize.Value;Prepare(font);
-            int count=0;
             for(int seat=1;seat<=3;seat++) {
                 int i=Session.Number(seat)-1;
                 if(!located[i] || labels[i]==null)continue;
@@ -147,11 +190,12 @@ namespace CupheadOnline.UI
                 float y=Screen.height-positions[i].y-font-15;
                 var rect=new Rect(Mathf.Round(Mathf.Clamp(positions[i].x-width/2,6,Screen.width-width-6)),
                     Mathf.Round(Mathf.Clamp(y,4,Screen.height-font-12)),width,font+8);
-                for(int n=0;n<count;n++)if(rect.Overlaps(bounds[n])) {
-                    float up=bounds[n].y-rect.height-3;
-                    rect.y=up>=4?up:bounds[n].yMax+3;
+                float desired=rect.y;
+                if(!Place(ref rect,-1)) {
+                    rect.y=desired;
+                    if(!Place(ref rect,1))continue;
                 }
-                bounds[count++]=rect;
+                Reserve(rect);
                 Render(rect,labels[i],PartyOptions.NameAlpha.Value/100f,seat==1?new Color(1,.72f,.57f):seat==2?new Color(.6f,.88f,1):new Color(1,.83f,.45f));
             }
         }

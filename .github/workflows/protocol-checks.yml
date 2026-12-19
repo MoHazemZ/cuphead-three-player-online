@@ -1,5 +1,5 @@
 # YAML; Cuphead 1.3.4 x64 protocol correctness on .NET 10, without Unity/game dependencies.
-name: Protocol and session correctness
+name: Protocol, session and save backup checks
 
 on:
   push:
@@ -31,3 +31,5 @@ jobs:
         run: dotnet build tests/Session/SessionTests.csproj --configuration Release --nologo
       - name: Run session handshake and reconnect checks
         run: dotnet run --project tests/Session/SessionTests.csproj --configuration Release --no-build
+      - name: Check save backup rotation and failed copies with synthetic data
+        run: dotnet run --project tests/Backups/BackupChecks.csproj --configuration Release

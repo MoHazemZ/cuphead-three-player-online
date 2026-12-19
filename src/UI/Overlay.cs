@@ -80,12 +80,9 @@ namespace CupheadOnline.UI
 
         public static void Draw()
         {
-            if (address == null)
-            {
-                address = Plugin.LastAddress.Value;
-                steamId = Plugin.LastSteamId.Value;
-                portText = Plugin.Port.Value.ToString();
-            }
+            if (address == null) address = Plugin.LastAddress.Value;
+            if (steamId == null) steamId = Plugin.LastSteamId.Value;
+            if (portText == null) portText = Plugin.Port.Value.ToString();
             SampleRates();
             if (!NativeOnlineMenu.Available) DrawBadge();
             DrawSaveScreenSelector();
@@ -142,7 +139,7 @@ namespace CupheadOnline.UI
             }
             else if (Time.unscaledTime < hintUntil)
             {
-                text = "Online co-op: press " + Plugin.MenuKey.Value + " to host or join";
+                text = "Online co-op: press " + Plugin.OnlineKey + " to host or join";
                 if (Plugin.HookFailures.Count > 0) text += "  ·  " + Plugin.HookFailures.Count + " game hook(s) failed, see menu";
                 else if (UpdateCheck.NewerVersion != null) text += "  ·  v" + UpdateCheck.NewerVersion + " is out";
             }
@@ -242,9 +239,14 @@ namespace CupheadOnline.UI
             Plugin.ShowBossBar.Value=GUILayout.Toggle(Plugin.ShowBossBar.Value,"Show boss HP bar, numbers and phase progress");
             if(Session.Role==Role.Host) { CupheadOnline.Sync.BossScaling.Draw();HostParty.Draw(); }
             DiagnosticsExport.DrawControls();
-            if (Session.Reconnecting)
+            if (Session.Role == Role.Host && Session.ThirdMode)
             {
-                GUILayout.Label("Reconnecting automatically. The session ends if the link isn't back within " + (int)Session.ReconnectWindow + " s.");
+                for (int seat = 2; seat <= 3; seat++)
+                    if (Session.Reserved(seat)) GUILayout.Label("P" + seat + " is reserved for a reconnect. The other players can keep playing.");
+            }
+            else if (Session.Reconnecting)
+            {
+                GUILayout.Label("Reconnecting automatically for up to " + (int)Session.ReconnectWindow + " seconds.");
             }
             if (!string.IsNullOrEmpty(error)) GUILayout.Label("<color=#911c18>" + error + "</color>", Rich());
             if (Plugin.HookFailures.Count > 0)
@@ -475,6 +477,7 @@ namespace CupheadOnline.UI
             if(port<1 || port>65535)throw new ArgumentException("Enter a UDP port from 1 to 65535.");
             bool exactThird=(input ?? "").Trim().StartsWith("p3://",StringComparison.OrdinalIgnoreCase);
             if(exactThird && slot!=3)throw new ArgumentException("This invite is for P3. Choose Join as P3.");
+            if (exactThird && port == 1) throw new ArgumentException("A P3 invite needs a port from 2 to 65535.");
             if(slot==3 && !exactThird && port==65535)throw new ArgumentException("P3 needs a base port below 65535.");
             return port+(slot==3 && !exactThird?1:0);
         }

@@ -43,8 +43,10 @@ namespace CupheadOnline.Sync
         private static bool sceneDirty;
         private static bool active;
         private static int refreshCursor;
+        private static ushort sentSerial;
         private static float lastDiag;
-        private static int uiRefreshCursor;
+        private static readonly Func<Material, int> materialId = MaterialSync.HostId;
+        private static readonly HashSet<int> cameraDefs = new HashSet<int>();
 
         /// <summary>Send at most every N frames (1 = every frame). Configurable for slow links.</summary>
         public static int SendInterval = 1;
@@ -90,7 +92,7 @@ namespace CupheadOnline.Sync
         {
             if (scene.name == LoadHelperScene || UI.NativeShop.Loaded(scene,mode)) return;
             // Bump now (not at end of frame) so audio from the new scene's Awake/Start carries the new serial.
-            sceneSerial++;
+            if (++sceneSerial == 0) sceneSerial = 1;
             sceneDirty = true;
         }
 
@@ -102,7 +104,7 @@ namespace CupheadOnline.Sync
             // a removal this frame still reaches players already in the scene.
             foreach (Tracked<SpriteState> t in renderers.Values) if (t.Visible) t.FullSends = 3;
             foreach (Tracked<UiState> t in graphics.Values) if (t.Visible) t.FullSends = 3;
-            cameraIds.Clear();
+            cameraDefs.Clear();
             MaterialSync.ResendValues();
         }
 
@@ -111,14 +113,7 @@ namespace CupheadOnline.Sync
             active = true;
             RemoteInput.ResetSecond();
             RemoteInput.DriveHostPlayerTwo = true;
-            Sprites.ResetSent();
-            Materials.ResetSent();
-            Fonts.ResetSent();
-            MaterialSync.ResetHost();
-            cameraIds.Clear();
-            foreach (Tracked<SpriteState> t in renderers.Values) { t.Visible = false; }
-            foreach (Tracked<UiState> t in graphics.Values) { t.Visible = false; }
-            sceneDirty = true;
+            PrepareJoin();
         }
 
         public static void OnThirdClientJoined()
@@ -126,13 +121,18 @@ namespace CupheadOnline.Sync
             active = true;
             RemoteInput.ResetThird();
             RemoteInput.DriveHostPlayerThree = true;
+            PrepareJoin();
+        }
+
+        private static void PrepareJoin()
+        {
+            // Joining peers need the definitions. Keep the existing peer's
+            // visibility history so it still receives same-frame despawns.
             Sprites.ResetSent();
             Materials.ResetSent();
             Fonts.ResetSent();
             MaterialSync.ResetHost();
-            cameraIds.Clear();
-            foreach (Tracked<SpriteState> t in renderers.Values) t.Visible = false;
-            foreach (Tracked<UiState> t in graphics.Values) t.Visible = false;
+            cameraDefs.Clear();
             sceneDirty = true;
         }
 
@@ -162,6 +162,32 @@ namespace CupheadOnline.Sync
             OnSecondDisconnected();
             OnThirdDisconnected();
             RemoteInput.ResetHost();
+            ClearTracking();
+            Sprites.Clear();
+            Materials.Clear();
+            Fonts.Clear();
+            MaterialSync.ClearHost();
+            AudioSync.ClearWaiting();
+            sceneName = null;
+            sentSerial = 0;
+        }
+
+        private static void ClearTracking()
+        {
+            renderers.Clear();
+            graphics.Clear();
+            rendererIds.Reset();
+            graphicIds.Reset();
+            cameraIds.Clear();
+            cameraDefs.Clear();
+            tmpBreaks.Clear();
+            sceneSprites.Clear();
+            sceneMasks.Clear();
+            sceneCanvases.Clear();
+            sceneTexts.Clear();
+            graphicBuffer.Clear();
+            groupBuffer.Clear();
+            Array.Clear(frameCameras, 0, frameCameras.Length);
         }
 
         public static void Tick(Connection connection)
@@ -183,9 +209,17 @@ namespace CupheadOnline.Sync
             if (SendInterval > 1 && frame % SendInterval != 0) return;
             if (activeScene.name != sceneName) return; // mid-load
 
-            frameCameras = Camera.allCameras;
-            if(frameCupheadCameras.Length!=frameCameras.Length)frameCupheadCameras=new bool[frameCameras.Length];
-            for(int i=0;i<frameCameras.Length;i++)frameCupheadCameras[i]=frameCameras[i].GetComponent<AbstractCupheadCamera>()!=null;
+            int required = Camera.allCamerasCount;
+            if (required > frameCameras.Length)
+            {
+                frameCameras = new Camera[required];
+                frameCupheadCameras = new bool[required];
+            }
+            int previous = frameCameraCount;
+            frameCameraCount = required == 0 ? 0 : Camera.GetAllCameras(frameCameras);
+            if (previous > frameCameraCount) Array.Clear(frameCameras, frameCameraCount, previous - frameCameraCount);
+            for (int i = 0; i < frameCameraCount; i++)
+                frameCupheadCameras[i] = frameCameras[i].GetComponent<AbstractCupheadCamera>() != null;
             CollectSceneObjects(activeScene);
             MaterialSync.BeginHostFrame(frame);
             CaptureRenderers(connection, activeScene);
@@ -201,17 +235,22 @@ namespace CupheadOnline.Sync
             CaptureCameras(connection, activeScene);
             CaptureGraphics(connection, activeScene);
             MaterialSync.Flush(connection, sceneSerial, frame);
+            // Advance on captures, not rendered frames. Do not cut off the end
+            // of a bucket: the same IDs would miss every subsequent refresh.
+            refreshCursor = (refreshCursor + 1) % 30;
         }
 
         private static void SendScene(Connection connection, string name)
         {
             if (sceneSerial == 0) sceneSerial = 1;
-            sceneName = name;
-            // Everything currently tracked belongs to the old scene; the client wipes its mirror on Scene.
-            foreach (Tracked<SpriteState> t in renderers.Values) t.Visible = false;
-            foreach (Tracked<UiState> t in graphics.Values) t.Visible = false;
-            cameraIds.Clear();
-            tmpBreaks.Clear();
+            if (sentSerial != sceneSerial || sceneName != name)
+            {
+                ClearTracking();
+                MaterialSync.ClearHost();
+                sentSerial = sceneSerial;
+                sceneName = name;
+            }
+            else OnClientSceneReady(sceneSerial);
             NetWriter w = new NetWriter(96);
             w.U16(sceneSerial);
             w.Str(name);
@@ -236,14 +275,13 @@ namespace CupheadOnline.Sync
             int seen = (int)frame;
             BeginChunk(MsgType.Snapshot);
             rendererChunkCount = 0;
-            int refreshBudget = Math.Max(4, renderers.Count / 30);
 
             for (int i = 0; i < all.Count; i++)
             {
                 SpriteRenderer sr = all[i];
                 if (!sr.enabled || sr.sprite == null || sr.gameObject.scene != scene || !sr.isVisible) continue;
-                SpriteState st = SpriteState.Capture(sr, Sprites, MaterialSync.HostId);
-                EmitRenderer(connection, sr.GetInstanceID(), ref st, seen, ref refreshBudget);
+                SpriteState st = SpriteState.Capture(sr, Sprites, materialId);
+                EmitRenderer(connection, sr.GetInstanceID(), ref st, seen);
             }
             // SpriteMasks only write the stencil, so they are sent regardless of isVisible (few, and cheap).
             List<SpriteMask> masks = sceneMasks;
@@ -253,10 +291,9 @@ namespace CupheadOnline.Sync
                 SpriteMask sm = masks[i];
                 if (!sm.enabled || sm.sprite == null || sm.gameObject.scene != scene) continue;
                 SpriteState st = SpriteState.Capture(sm, Sprites);
-                EmitRenderer(connection, sm.GetInstanceID(), ref st, seen, ref refreshBudget);
+                EmitRenderer(connection, sm.GetInstanceID(), ref st, seen);
                 lastMaskCount++;
             }
-            refreshCursor++;
             // Defs go out (reliable) in the same flush as the snapshot that needs them.
             Sprites.FlushDefs(connection);
             Materials.FlushDefs(connection);
@@ -280,23 +317,20 @@ namespace CupheadOnline.Sync
             SendDespawns(connection, MsgType.Despawn);
         }
 
-        private static void EmitRenderer(Connection connection, int key, ref SpriteState st, int seen, ref int refreshBudget)
+        private static void EmitRenderer(Connection connection, int key, ref SpriteState st, int seen)
         {
             Tracked<SpriteState> t;
             if (!renderers.TryGetValue(key, out t))
             {
                 t = new Tracked<SpriteState> { Id = rendererIds.Take() };
+                if (t.Id == 0) return;
                 renderers[key] = t;
             }
             t.SeenFrame = seen;
             uint mask;
             if (!t.Visible) { t.Visible = true; t.FullSends = 3; }
             if (t.FullSends > 0) { t.FullSends--; mask = SpriteState.All; }
-            else
-            {
-                mask = st.Diff(ref t.Last);
-                if (refreshBudget > 0 && (t.Id % 30) == (refreshCursor % 30)) { mask = SpriteState.All; refreshBudget--; }
-            }
+            else mask = t.Id % 30 == refreshCursor ? SpriteState.All : st.Diff(ref t.Last);
             // Periodic full refreshes repair fields lost over UDP even while other fields keep changing.
             // Keep the transmitted baseline so small cumulative movements still cross the diff threshold.
             t.Last.Merge(ref st, mask);
@@ -307,20 +341,24 @@ namespace CupheadOnline.Sync
             st.Write(chunk, mask);
             if (chunk.Length > connection.MaxUnreliablePayload)
             {
-                // Roll the entity into a fresh chunk.
-                int len = chunk.Length - before;
-                byte[] tail = new byte[len];
-                Buffer.BlockCopy(chunk.Buffer, before, tail, 0, len);
-                chunk.Length = before;
-                EndChunk(connection, rendererChunkCount);
-                BeginChunk(MsgType.Snapshot);
-                chunk.Bytes(tail, 0, len);
+                CarryEntry(connection, before, rendererChunkCount);
                 rendererChunkCount = 0;
             }
             rendererChunkCount++;
         }
 
         private static MsgType chunkType = MsgType.Snapshot;
+
+        private static void CarryEntry(Connection connection, int before, int count)
+        {
+            // SendUnreliable owns a copy. The next header is the same size,
+            // so the trailing entry can move down within this buffer.
+            int length = chunk.Length - before;
+            chunk.Length = before;
+            EndChunk(connection, count);
+            BeginChunk(chunkType);
+            chunk.Bytes(chunk.Buffer, before, length);
+        }
 
         private static void BeginChunk(MsgType type)
         {
@@ -355,6 +393,7 @@ namespace CupheadOnline.Sync
         // ------------------------------------------------------------------ cameras
 
         private static Camera[] frameCameras = new Camera[0];
+        private static int frameCameraCount;
         private static bool[] frameCupheadCameras = new bool[0];
         private static readonly NetWriter cameraWriter = new NetWriter(256);
 
@@ -368,7 +407,7 @@ namespace CupheadOnline.Sync
             int countPos = w.Length;
             w.U8(0);
             int count = 0;
-            for (int i = 0; i < cams.Length && count < 16; i++)
+            for (int i = 0; i < frameCameraCount && count < 16; i++)
             {
                 Camera c = cams[i];
                 if (c.gameObject.scene != scene || c.targetTexture != null) continue;
@@ -376,8 +415,12 @@ namespace CupheadOnline.Sync
                 int id;
                 if (!cameraIds.TryGetValue(key, out id))
                 {
+                    if (cameraIds.Count == byte.MaxValue) continue;
                     id = cameraIds.Count + 1;
                     cameraIds[key] = id;
+                }
+                if (cameraDefs.Add(key))
+                {
                     NetWriter def = new NetWriter(96);
                     def.U16(sceneSerial);
                     def.U8((byte)id);
@@ -391,7 +434,7 @@ namespace CupheadOnline.Sync
                     def.F32(c.nearClipPlane);
                     def.F32(c.farClipPlane);
                     def.F32(c.fieldOfView);
-                    def.Bool(c.GetComponent<AbstractCupheadCamera>() != null);
+                    def.Bool(frameCupheadCameras[i]);
                     connection.SendReliable(MsgType.CameraDef, def);
                 }
                 Transform t = c.transform;
@@ -422,7 +465,6 @@ namespace CupheadOnline.Sync
             BeginChunk(MsgType.UiSnapshot);
             int inChunk = 0;
             Rect box = Letterbox.Pixels();
-            int refreshBudget = Math.Max(2, graphics.Count / 30);
             clipCache.Clear();
             alphaCache.Clear();
             lastClippedCount = 0;
@@ -452,15 +494,14 @@ namespace CupheadOnline.Sync
                     if (!g.enabled || UI.PrivatePause.IsPrivate(g.transform)) continue;
                     UiState st;
                     if (!CaptureGraphic(g, canvas, cam, box, out st)) continue;
-                    EmitGraphic(connection,g.GetInstanceID(),ref st,seen,ref refreshBudget,ref inChunk,max);
+                    EmitGraphic(connection,g.GetInstanceID(),ref st,seen,ref inChunk,max);
                 }
             }
             foreach(TMPro.TextMeshPro text in sceneTexts) {
                 UiState state;
                 if(CaptureWorldText(text,scene,box,out state))
-                    EmitGraphic(connection,text.GetInstanceID(),ref state,seen,ref refreshBudget,ref inChunk,max);
+                    EmitGraphic(connection,text.GetInstanceID(),ref state,seen,ref inChunk,max);
             }
-            uiRefreshCursor++;
             Sprites.FlushDefs(connection);
             Materials.FlushDefs(connection);
             Fonts.FlushDefs(connection);
@@ -483,24 +524,21 @@ namespace CupheadOnline.Sync
             SendDespawns(connection, MsgType.UiDespawn);
         }
 
-        private static void EmitGraphic(Connection connection,int key,ref UiState st,int seen,ref int refreshBudget,ref int inChunk,int max)
+        private static void EmitGraphic(Connection connection,int key,ref UiState st,int seen,ref int inChunk,int max)
         {
             Tracked<UiState> t;
             if (!graphics.TryGetValue(key, out t))
             {
                 t = new Tracked<UiState> { Id = graphicIds.Take() };
+                if (t.Id == 0) return;
                 graphics[key] = t;
             }
             t.SeenFrame = seen;
+            st.Text = NetWriter.UiLabel(st.Text, 16384);
             uint mask;
             if (!t.Visible) { t.Visible = true; t.FullSends = 3; }
             if (t.FullSends > 0) { t.FullSends--; mask = UiState.All; }
-            else
-            {
-                mask = st.Diff(ref t.Last);
-                if (refreshBudget > 0 && (t.Id % 30) == (uiRefreshCursor % 30)) { mask = UiState.All; refreshBudget--; }
-            }
-            t.Last.Merge(ref st, mask);
+            else mask = t.Id % 30 == refreshCursor ? UiState.All : st.Diff(ref t.Last);
             if (mask == 0) return;
             int before = chunk.Length;
             chunk.VarU(t.Id);
@@ -509,15 +547,27 @@ namespace CupheadOnline.Sync
             if (chunk.Length > max)
             {
                 int len = chunk.Length - before;
-                if (len + 6 > max) { chunk.Length = before; return; } // pathological text, skip
-                byte[] tail = new byte[len];
-                Buffer.BlockCopy(chunk.Buffer, before, tail, 0, len);
-                chunk.Length = before;
-                EndChunk(connection, inChunk);
-                BeginChunk(MsgType.UiSnapshot);
-                chunk.Bytes(tail, 0, len);
+                CarryEntry(connection, before, inChunk);
                 inChunk = 0;
+                if (len + 6 > max)
+                {
+                    // Give a large label its own complete snapshot. Its surrounding
+                    // graphics still travel in the usual best-effort chunks.
+                    if (mask != UiState.All)
+                    {
+                        BeginChunk(MsgType.UiSnapshot);
+                        chunk.VarU(t.Id);
+                        chunk.VarU(UiState.All);
+                        st.Write(chunk, UiState.All);
+                    }
+                    connection.SendUi(MsgType.UiSnapshot, chunk);
+                    BeginChunk(MsgType.UiSnapshot);
+                    t.FullSends = 0;
+                    t.Last = st;
+                    return;
+                }
             }
+            t.Last.Merge(ref st, mask);
             inChunk++;
         }
         private static bool CaptureWorldText(TMPro.TextMeshPro text,Scene scene,Rect box,out UiState state)
@@ -560,7 +610,7 @@ namespace CupheadOnline.Sync
             Camera best = null;
             Camera fallback = null;
             Camera[] cams = frameCameras;
-            for (int i = 0; i < cams.Length; i++)
+            for (int i = 0; i < frameCameraCount; i++)
             {
                 Camera c = cams[i];
                 if (c.gameObject.scene != scene || c.targetTexture != null) continue;
@@ -877,10 +927,12 @@ namespace CupheadOnline.Sync
         public ushort Take()
         {
             if (free.Count > 512) return free.Dequeue();
-            if (next == ushort.MaxValue) return free.Count > 0 ? free.Dequeue() : (ushort)1;
+            if (next == ushort.MaxValue) return free.Count > 0 ? free.Dequeue() : (ushort)0;
             return next++;
         }
 
         public void Release(ushort id) { free.Enqueue(id); }
+
+        internal void Reset() { next = 1; free.Clear(); }
     }
 }

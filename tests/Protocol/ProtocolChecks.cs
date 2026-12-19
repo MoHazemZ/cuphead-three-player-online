@@ -88,6 +88,36 @@ internal static class TestSuite
         byte[] copy=w.ToArray();w.Buffer[0]^=0xFF;Require(copy[0]!=w.Buffer[0],"ToArray lost copy semantics");
         Pass("100016 float bit patterns including signed zero/infinity/NaNs");Pass("UTF8 null/ASCII/Arabic/emoji/malformed surrogates/varint boundaries");Pass("writer growth/reset and primitive roundtrips");
     }
+    static void ReaderLimits()
+    {
+        var r = new NetReader(new byte[]{42, 11, 12, 13}, 1, 2);
+        bool rejected = false;
+        try { r.Skip(-1); } catch (FormatException) { rejected = true; }
+        Require(rejected && r.Position==1 && r.Remaining==2, "negative skip crossed the payload boundary");
+        rejected = false;
+        try { r.Skip(int.MaxValue); } catch (FormatException) { rejected = true; }
+        Require(rejected && r.U8()==11, "integer overflow crossed the payload boundary");
+        rejected = false;
+        try { r.PeekU8(int.MaxValue); } catch (FormatException) { rejected = true; }
+        Require(rejected && r.U8()==12, "peek overflow crossed the payload boundary");
+        foreach(var value in new byte[][] {
+            new byte[]{0x81,0x80,0x80,0x80,0x10},
+            new byte[]{0x80,0x80,0x80,0x80,0x80,0},
+            new byte[]{0xfe,0xff,0xff,0xff,0xff}
+        }) {
+            r.Reset(value,0,value.Length);
+            rejected=false;
+            try { r.VarU(); } catch (FormatException) { rejected = true; }
+            Require(rejected,"invalid fifth varint byte wrapped to a valid number");
+        }
+        var shortHeader=ReliablePacket(0,(byte)MsgType.Hello,new byte[]{1},1);
+        Require(!Protocol.IsConnectRequest(shortHeader,Protocol.HeaderSize+4) &&
+                !Protocol.IsConnectRequest(shortHeader,shortHeader.Length-1),"truncated Hello adopted a peer");
+        var empty=new NetWriter(0);empty.Str("OK");
+        Require(new NetReader(empty.Buffer,0,empty.Length).Str()=="OK","zero-capacity writer failed to grow");
+        Pass("reader bounds, truncated openers, 32-bit varints and zero-capacity growth");
+    }
+
     static void HeaderGolden()
     {
         Require(Protocol.Version==10 && Protocol.HeaderSize==13,"update golden packet tests when intentionally changing the protocol");
@@ -171,6 +201,119 @@ internal static class TestSuite
             Require(delivered.SequenceEqual(new[]{11,22}),"reliable reorder/duplicate delivery");
         }
         Pass("reliable caller mutation, independent ACK/retransmit, reorder/duplicate delivery, disposal");
+    }
+    static void UiFragments()
+    {
+        foreach (var original in new[] { MsgType.UiSnapshot, MsgType.NativeMenu })
+        foreach (int length in new[] { 1000, 1001, 1990, 5000, 65535 })
+        {
+            var first = new MemoryTransport();
+            var second = new MemoryTransport();
+            using var host = new Connection(first);
+            using var mirror = new Connection(second);
+            host.MirrorWorldTo = mirror;
+            var bytes = Payload(length, 88);
+            host.SendUi(original, Writer(bytes));
+            for (int i = 0; i < 3; i++) { host.Flush(); mirror.Flush(); }
+            foreach (var tx in new[] { first, second })
+            {
+                var rx = new MemoryTransport();
+                using var guest = new Connection(rx);
+                int delivered = 0;
+                guest.OnMessage += (kind, r) => {
+                    Require(kind == original, "unexpected UI type");
+                    var received = new byte[r.Remaining];
+                    for (int j = 0; j < received.Length; j++) received[j] = r.U8();
+                    Equal(received, bytes, "fragmented UI payload");
+                    delivered++;
+                };
+                Require(tx.Outgoing.All(p => p.Length <= tx.MaxDatagramSize), "oversized UI datagram");
+                foreach (var p in tx.Outgoing.Skip(1).Reverse()) rx.Incoming.Enqueue(p);
+                guest.Receive();
+                Require(delivered == 0, "incomplete UI was presented");
+                rx.Incoming.Enqueue(tx.Outgoing.First());
+                foreach (var p in tx.Outgoing) rx.Incoming.Enqueue(p);
+                guest.Receive();
+                Require(delivered == 1, "failed to recover a missing first UI datagram exactly once");
+            }
+        }
+        var io = new MemoryTransport();
+        using var c = new Connection(io);
+        bool refused = false;
+        try { c.SendUi(MsgType.PersonalCard, Writer(Payload(1100, 9))); } catch (ArgumentException) { refused = true; }
+        Require(refused && c.PendingReliableCount == 0, "private data entered the world stream");
+        refused = false;
+        try { c.SendUi(MsgType.UiSnapshot, Writer(Payload(65536, 9))); } catch (ArgumentOutOfRangeException) { refused = true; }
+        Require(refused && c.PendingReliableCount == 0, "oversized UI wrapped the length field");
+        Require(NetWriter.UiLabel("12\U0001F30E34", 4) == "12\u2026", "UI label split a surrogate");
+        var handled = new List<MsgType>();
+        c.OnMessage += (kind, r) => handled.Add(kind);
+        ushort seq = 0;
+        void Fragment(MsgType kind, int offset, int bytes)
+        {
+            var w = new NetWriter();
+            w.U8((byte)kind); w.U16(1001); w.U16((ushort)offset); w.Bytes(new byte[bytes], 0, bytes);
+            io.Incoming.Enqueue(ReliablePacket(seq++, (byte)MsgType.UiPart, w.ToArray()));
+        }
+        Fragment(MsgType.PersonalCard, 0, 995); Fragment(MsgType.PersonalCard, 995, 6);
+        Fragment(MsgType.UiSnapshot, 0, 995); Fragment(MsgType.UiSnapshot, 994, 7);
+        Fragment(MsgType.UiSnapshot, 0, 995); Fragment(MsgType.NativeMenu, 995, 6);
+        Fragment(MsgType.UiSnapshot, 0, 995);
+        io.Incoming.Enqueue(ReliablePacket(seq++, (byte)MsgType.Scene, new byte[]{1}));
+        Fragment(MsgType.UiSnapshot, 995, 6);
+        Fragment(MsgType.NativeMenu, 0, 995); Fragment(MsgType.NativeMenu, 995, 6);
+        c.Receive();
+        Require(handled.SequenceEqual(new[] { MsgType.Scene, MsgType.NativeMenu }), "invalid fragments leaked or blocked later UI");
+        Pass("public UI, mirrored ordered reassembly, duplicate and interrupted messages, size and privacy bounds");
+    }
+
+    static void AckBeforeFlush()
+    {
+        var transport = new MemoryTransport();
+        var connection = new Connection(transport);
+        var data = Writer(Payload(1000,23));
+        for (int i=0;i<40;i++) connection.SendReliable(MsgType.Scene,data);
+        connection.Flush();
+        var sent = Decode(transport,false);
+        Require(sent.Count>0 && sent.Count<40,"test did not cross a flush budget");
+        transport.Incoming.Enqueue(Ack((ushort)sent.Count,uint.MaxValue));
+        connection.Receive();
+        Require(connection.PendingReliableCount==40-sent.Count,"selective ACK discarded never-sent data");
+        transport.Incoming.Enqueue(Ack(40));
+        connection.Receive();
+        Require(connection.PendingReliableCount==40-sent.Count,"cumulative ACK discarded never-sent data");
+        transport.Outgoing.Clear();
+        connection.Flush();
+        Require(Decode(transport,false).Count==40-sent.Count,"second batch lost before flush");
+        transport.Incoming.Enqueue(Ack(40));
+        connection.Receive();
+        Require(connection.PendingReliableCount==0,"valid cumulative ACK ignored");
+        connection.SendReliable(MsgType.Scene,data);
+        connection.Dispose();
+        connection.SendReliable(MsgType.Scene,data);
+        Require(connection.PendingReliableCount==0,"closed connection still queues data");
+        Pass("unsent data survives cumulative and selective ACKs across flush limits");
+    }
+    static void BackloggedPeer()
+    {
+        var transport = new MemoryTransport();
+        using var link = new Connection(transport);
+        using var other = new Connection(new MemoryTransport());
+        var data = Writer(new byte[] { 9 });
+        for (int i=0;i<2100;i++) link.SendReliable(MsgType.Scene,data);
+        link.Flush();
+        Require(Decode(transport,false).Count==2049,"sent data outside the receive window");
+        transport.Incoming.Enqueue(Ack(2049));
+        link.Receive();
+        transport.Outgoing.Clear();
+        link.Flush();
+        Require(Decode(transport,false).Count==51,"queue failed to advance after ACK");
+        for (int i=0;i<10000;i++) link.SendReliable(MsgType.Scene,data);
+        link.MirrorWorldTo=other;
+        link.SendReliable(MsgType.Scene,data);
+        Require(link.TimedOut && link.PendingReliableCount==8192,"unbounded stalled link");
+        Require(!other.TimedOut && other.PendingReliableCount==1,"stalled guest interrupted healthy guest");
+        Pass("receiver window, slow peer backlog bound and independent mirror");
     }
     static void DatagramIntegrity()
     {
@@ -262,6 +405,7 @@ internal static class TestSuite
         // A cumulative ACK can cross 65535. A selective ACK marks +32 but never +33.
         typeof(Connection).GetField("nextSendSeq",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(guest,(ushort)65530);
         for(int i=0;i<80;i++)guest.SendReliable(MsgType.Characters,Writer(new byte[]{1}));
+        guest.Flush();
         rx.Incoming.Enqueue(Ack(2,1u<<31,42));
         guest.Receive();
         Require(guest.PendingReliableCount==71,"selective ACK boundary after wrap");
@@ -345,7 +489,7 @@ internal static class TestSuite
     {
         string output=args.Length>0?args[0]:null;
         try {
-            Discovery();
+            ReaderLimits();Discovery();AckBeforeFlush();BackloggedPeer();UiFragments();
             JoinAndBurst();
             PrivateCards();
             DatagramIntegrity();Codecs();HeaderGolden();UnreliableLifetime();MirroredLifetime();ReliableLifetime();RestartOwnership();ClientHandshakeIsolation();Require(CupheadOnline.Plugin.Log.Errors.Count==0,"unexpected production protocol logs: "+string.Join(";",CupheadOnline.Plugin.Log.Errors));

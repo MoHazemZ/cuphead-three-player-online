@@ -39,10 +39,24 @@ namespace CupheadOnline.Sync
         public static void Load()
         {
             string portrait = Path.Combine(Path.Combine(Paths.PluginPath, "CupheadOnline3P"), "third-player-sprite-sheet.png");
-            if (File.Exists(portrait))
+            if (Sheet == null && File.Exists(portrait))
             {
-                Sheet = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                Sheet.LoadImage(File.ReadAllBytes(portrait));
+                Texture2D candidate = null;
+                try
+                {
+                    byte[] bytes = File.ReadAllBytes(portrait);
+                    candidate = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                    if (!candidate.LoadImage(bytes) || candidate.width < 4 || candidate.height < 3)
+                        throw new IOException("Invalid portrait sheet");
+                    Sheet = candidate;
+                }
+                catch (Exception error)
+                {
+                    // The portrait is optional. Continue loading the animation
+                    // library and multiplayer hooks even if the file is locked.
+                    if (candidate != null) UnityEngine.Object.Destroy(candidate);
+                    Plugin.Log.LogWarning("Mercy portrait unavailable: " + error.Message);
+                }
             }
             CustomAnimationLibrary.Load();
         }
@@ -51,7 +65,10 @@ namespace CupheadOnline.Sync
         {
             if (root == null || (uint)slot >= 3) return;
             PlayerPresentation.Track(root,slot);
-            owners.Add(new Owner { root = root, slot = slot });
+            var entry = new Owner { root = root, slot = slot };
+            for (int i = owners.Count - 1; i >= 0; --i)
+                if (owners[i].root == root) { owners[i] = entry; return; }
+            owners.Add(entry);
         }
 
         public static void Restore()

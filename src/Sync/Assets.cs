@@ -1,3 +1,4 @@
+// C# 7.3, Cuphead.exe GOG 1.3.4 x64, BepInEx 5 / Unity 2017.4.9f1.
 using System;
 using System.Collections.Generic;
 using CupheadOnline.Net;
@@ -87,6 +88,16 @@ namespace CupheadOnline.Sync
             return id;
         }
 
+        internal void Clear()
+        {
+            pending.Clear();
+            idByInstance.Clear();
+            keys.Clear();
+            keys.Add(null);
+            sent.Clear();
+            sent.Add(true);
+        }
+
         /// <summary>Forget what the client knows (new client joined).</summary>
         public void ResetSent()
         {
@@ -152,6 +163,8 @@ namespace CupheadOnline.Sync
         private float rebuildInterval = 0.5f;
         private bool missedSinceIndex;
         public int Version { get; private set; }
+        internal readonly HashSet<int> Changed = new HashSet<int>();
+        private readonly List<KeyValuePair<int, string>> definitions = new List<KeyValuePair<int, string>>();
 
         public ClientAssetTable(Func<T, string> keyOf, Func<string, T> fallback = null)
         {
@@ -162,22 +175,35 @@ namespace CupheadOnline.Sync
         public void ReadDefs(NetReader r)
         {
             int count = r.U16();
+            if (count > r.Remaining / 2) throw new FormatException("Truncated asset list");
+            definitions.Clear();
             for (int i = 0; i < count; i++)
             {
                 int id = (int)r.VarU();
-                keyById[id] = r.Str();
-                resolved.Remove(id);
+                if (id <= 0) throw new FormatException("Invalid asset ID");
+                definitions.Add(new KeyValuePair<int, string>(id, r.Str()));
             }
-            rebuildInterval = 0.5f; // new names may refer to freshly loaded assets
-            Version++;
+            if (r.Remaining != 0) throw new FormatException("Invalid asset list");
+            bool updated = false;
+            foreach (var entry in definitions)
+            {
+                string old;
+                if (keyById.TryGetValue(entry.Key, out old) && old == entry.Value) continue;
+                keyById[entry.Key] = entry.Value;
+                resolved.Remove(entry.Key);
+                Changed.Add(entry.Key);
+                updated = true;
+            }
+            definitions.Clear();
+            if (updated) { rebuildInterval = 0.5f; Version++; }
         }
 
         public void ClearAll()
         {
             keyById.Clear();
-            resolved.Clear();
-            index = null;
-            Version++;
+            Changed.Clear();
+            definitions.Clear();
+            Invalidate();
         }
 
         /// <summary>Scene changed: loaded assets changed, rebuild lazily.</summary>
@@ -224,15 +250,14 @@ namespace CupheadOnline.Sync
                 resolved[id] = indexed;
                 return indexed;
             }
-            // One unbound atlas sprite must not cancel a different sprite's pending refresh.
-            if (indexed == null) missedSinceIndex = true;
             asset = fallback != null ? fallback(key) : null;
             if (asset != null)
             {
                 resolved[id] = asset;
                 return asset;
             }
-            return indexed; // may still bind later; not cached so we retry
+            missedSinceIndex = true; // includes a previously indexed sprite with no bound texture
+            return indexed;
         }
 
         private void BuildIndex()
@@ -242,7 +267,9 @@ namespace CupheadOnline.Sync
             for (int i = 0; i < all.Length; i++)
             {
                 T a = all[i];
-                if (a == null) continue;
+                // The old and replacement views briefly coexist on a reconnect.
+                // Never index a clone that will be destroyed when they switch.
+                if (a == null || ClientMirror.RetiringAsset(a)) continue;
                 string k;
                 try { k = keyOf(a); }
                 catch { continue; }

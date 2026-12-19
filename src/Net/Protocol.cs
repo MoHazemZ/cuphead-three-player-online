@@ -37,6 +37,7 @@ namespace CupheadOnline.Net
         MenuTurn = 38,    // optional host -> guests, shop/equipment player (legacy receivers ignore it)
         MapActivity = 39, // host -> party, public map activity flags only
         PersonalCard = 40, // host -> individual visitor, private equipment and shop data
+        UiPart = 45,      // optional ordered fragment of a public UI snapshot or native menu
         GhostState = 44,  // host -> guests, scene and players whose ghosts left parry range
         PartyInfo = 42,   // host -> guests, public names and link samples
         TeamSummary = 43, // host -> guests, final level statistics
@@ -64,8 +65,11 @@ namespace CupheadOnline.Net
         /// </summary>
         public static bool IsConnectRequest(byte[] buffer, int length)
         {
-            return IsHello(buffer, length) && length >= HeaderSize + 4 && buffer[HeaderSize] == 1 &&
-                buffer[HeaderSize + 1] == 0 && buffer[HeaderSize + 2] == 0 && buffer[HeaderSize + 3] == (byte)MsgType.Hello;
+            if (!IsHello(buffer, length) || length < HeaderSize + 6 || buffer[HeaderSize] != 1 ||
+                buffer[HeaderSize + 1] != 0 || buffer[HeaderSize + 2] != 0 ||
+                buffer[HeaderSize + 3] != (byte)MsgType.Hello) return false;
+            int size = buffer[HeaderSize + 4] | buffer[HeaderSize + 5] << 8;
+            return size > 0 && size <= length - HeaderSize - 6;
         }
     }
 
@@ -82,16 +86,20 @@ namespace CupheadOnline.Net
 
         public NetWriter(int capacity = 256)
         {
-            Buffer = new byte[capacity];
+            if (capacity < 0) throw new ArgumentOutOfRangeException("capacity");
+            Buffer = new byte[Math.Max(1, capacity)];
         }
 
         public void Reset() { Length = 0; }
 
         private void Ensure(int extra)
         {
-            if (Length + extra <= Buffer.Length) return;
-            int size = Buffer.Length * 2;
-            while (size < Length + extra) size *= 2;
+            if (extra < 0 || Length < 0 || Length > int.MaxValue - extra)
+                throw new ArgumentOutOfRangeException("extra");
+            int required = Length + extra;
+            if (required <= Buffer.Length) return;
+            int size = Math.Max(1, Buffer.Length);
+            while (size < required) size = size <= int.MaxValue / 2 ? size * 2 : required;
             Array.Resize(ref Buffer, size);
         }
 
@@ -135,6 +143,16 @@ namespace CupheadOnline.Net
             U8((byte)v);
         }
 
+        // One serialized UI message contains one label or two native menu fields.
+        // Keep its UTF-8 size within a ushort without splitting a surrogate pair.
+        internal static string UiLabel(string s, int limit)
+        {
+            if (s == null || s.Length <= limit) return s;
+            int end = limit - 1;
+            if (char.IsHighSurrogate(s[end - 1])) end--;
+            return s.Substring(0, end) + "\u2026";
+        }
+
         public void Str(string s)
         {
             if (s == null) s = string.Empty;
@@ -172,6 +190,9 @@ namespace CupheadOnline.Net
 
         public void Reset(byte[] buffer, int offset, int length)
         {
+            if (buffer == null) throw new ArgumentNullException("buffer");
+            if (offset < 0 || length < 0 || offset > buffer.Length - length)
+                throw new ArgumentOutOfRangeException("length");
             this.buffer = buffer;
             position = offset;
             end = offset + length;
@@ -179,17 +200,18 @@ namespace CupheadOnline.Net
 
         public int Remaining { get { return end - position; } }
         public int Position { get { return position; } }
+        internal NetReader Slice() { return new NetReader(buffer, position, Remaining); }
 
         public byte PeekU8(int offset)
         {
             if(offset<0)throw new ArgumentOutOfRangeException("offset");
-            Need(offset+1);
+            if (offset >= Remaining) throw new FormatException("Truncated network message");
             return buffer[position+offset];
         }
 
         private void Need(int n)
         {
-            if (position + n > end) throw new FormatException("Truncated network message");
+            if (n < 0 || n > Remaining) throw new FormatException("Truncated network message");
         }
 
         public byte U8() { Need(1); return buffer[position++]; }
@@ -231,11 +253,21 @@ namespace CupheadOnline.Net
             while (true)
             {
                 byte b = U8();
+                if (shift == 28 && b > 15) throw new FormatException("Bad varint");
                 result |= (uint)(b & 0x7F) << shift;
                 if ((b & 0x80) == 0) return result;
                 shift += 7;
                 if (shift > 28) throw new FormatException("Bad varint");
             }
+        }
+
+        // Bound variable-length arrays by the bytes available before allocating.
+        internal int Count(int bytesPerEntry)
+        {
+            if (bytesPerEntry < 1) throw new ArgumentOutOfRangeException("bytesPerEntry");
+            uint count = VarU();
+            if (count > (uint)(Remaining / bytesPerEntry)) throw new FormatException("Truncated array");
+            return (int)count;
         }
 
         public string Str()

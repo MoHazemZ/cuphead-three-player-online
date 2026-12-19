@@ -1,3 +1,4 @@
+// C# 7.3, Cuphead.exe GOG 1.3.4 x64, BepInEx 5 / Unity 2017.4.9f1.
 using System;
 using System.Collections.Generic;
 using CupheadOnline.Net;
@@ -131,6 +132,12 @@ namespace CupheadOnline.Sync
 
         public static void BeginHostFrame(uint frame) { hostFrame = frame; }
 
+        internal static void ClearHost()
+        {
+            hostMats.Clear();
+            layoutByShader.Clear();
+        }
+
         /// <summary>A new client knows nothing; resend layouts and values.</summary>
         public static void ResetHost()
         {
@@ -257,10 +264,22 @@ namespace CupheadOnline.Sync
         /// <summary>Client: material ids whose resolved material changed (base -> clone); renderers using them must rebind.</summary>
         public static readonly HashSet<int> Rebind = new HashSet<int>();
 
+        // Keep only the clones used by the frozen view alive until the first
+        // complete replacement frame. The next connection gets fresh layouts.
+        internal static void DetachClones(ICollection<UnityEngine.Object> retained)
+        {
+            foreach (ClientMat cm in clientMats.Values)
+            {
+                if (cm.Clone != null) retained.Add(cm.Clone);
+                cm.Clone = null;
+            }
+        }
+
         public static void ClearClient()
         {
             foreach (ClientMat cm in clientMats.Values) if (cm.Clone != null) UnityEngine.Object.Destroy(cm.Clone);
             clientMats.Clear();
+            updates.Clear();
             Rebind.Clear();
         }
 
@@ -274,54 +293,76 @@ namespace CupheadOnline.Sync
                 cm.Base = null;
                 cm.UseClone = false;
                 cm.Dirty = true;
-                if (cm.Overridden != null) Array.Clear(cm.Overridden, 0, cm.Overridden.Length);
+                cm.LastFrame = 0;
+                Array.Clear(cm.Has, 0, cm.Has.Length);
             }
         }
 
         public static void OnLayout(NetReader r)
         {
             int id = (int)r.VarU();
-            int n = (int)r.VarU();
+            if (id <= 0) throw new FormatException("Invalid material ID");
+            int n = r.Count(2);
             Layout layout = new Layout { Names = new string[n], IsVector = new bool[n] };
             for (int i = 0; i < n; i++)
             {
                 layout.Names[i] = r.Str();
                 layout.IsVector[i] = r.Bool();
             }
+            if (r.Remaining != 0) throw new FormatException("Invalid material layout");
             ClientMat cm;
-            if (clientMats.TryGetValue(id, out cm) && cm.Clone != null) UnityEngine.Object.Destroy(cm.Clone);
+            if (clientMats.TryGetValue(id, out cm))
+            {
+                bool same = cm.Layout.Names.Length == n;
+                for (int i = 0; same && i < n; i++)
+                    same = layout.Names[i] == cm.Layout.Names[i] && layout.IsVector[i] == cm.Layout.IsVector[i];
+                if (same) return; // the host repeats definitions on a late join
+                if (cm.Clone != null) UnityEngine.Object.Destroy(cm.Clone);
+                Rebind.Add(id);
+            }
             clientMats[id] = new ClientMat { Layout = layout, Values = new Vector4[n], Has = new bool[n], Overridden = new bool[n], Dirty = true };
         }
 
+        private struct PropertyUpdate
+        {
+            public ClientMat Mat;
+            public int Index;
+            public Vector4 Value;
+        }
+
+        private static readonly List<PropertyUpdate> updates = new List<PropertyUpdate>();
+
         public static void OnProps(NetReader r)
         {
-            r.U16(); // scene serial; material ids are session-wide
+            if (!ClientMirror.Live(r.U16())) return;
             uint frame = r.U32();
+            updates.Clear();
             while (r.Remaining > 0)
             {
                 int id = (int)r.VarU();
-                int count = (int)r.VarU();
+                int count = r.Count(5);
                 ClientMat cm;
-                clientMats.TryGetValue(id, out cm);
-                if (cm == null)
-                {
-                    // Layout not here yet: values cannot be decoded (vector or float); drop the rest of this chunk.
-                    return;
-                }
-                bool stale = frame < cm.LastFrame;
+                // Without a layout there is no way to distinguish a float from a vector.
+                if (!clientMats.TryGetValue(id, out cm) || count > cm.Values.Length) return;
                 for (int k = 0; k < count; k++)
                 {
                     int i = (int)r.VarU();
-                    if (i >= cm.Values.Length) return; // layout changed underneath; resync on the next refresh
+                    if ((uint)i >= (uint)cm.Values.Length) return;
                     Vector4 v = new Vector4(r.F32(), 0f, 0f, 0f);
                     if (cm.Layout.IsVector[i]) { v.y = r.F32(); v.z = r.F32(); v.w = r.F32(); }
-                    if (stale) continue;
-                    if (!cm.Has[i] || cm.Values[i] != v) cm.Dirty = true;
-                    cm.Values[i] = v;
-                    cm.Has[i] = true;
+                    if (frame >= cm.LastFrame) updates.Add(new PropertyUpdate { Mat = cm, Index = i, Value = v });
                 }
-                if (!stale) cm.LastFrame = frame;
             }
+            foreach (var update in updates)
+            {
+                ClientMat cm = update.Mat;
+                int i = update.Index;
+                if (!cm.Has[i] || cm.Values[i] != update.Value) cm.Dirty = true;
+                cm.Values[i] = update.Value;
+                cm.Has[i] = true;
+                cm.LastFrame = frame;
+            }
+            updates.Clear();
         }
 
         /// <summary>Client: the material to draw host material id with (a clone when the host changed its parameters).</summary>

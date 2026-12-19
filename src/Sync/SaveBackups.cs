@@ -52,7 +52,7 @@ namespace CupheadOnline.Sync
             {
                 string folder = SaveFolder;
                 if (!Directory.Exists(folder)) return;
-                string[] saves = Directory.GetFiles(folder, "*.sav");
+                string[] saves = SaveFiles(folder);
                 if (saves.Length == 0) return;
                 Directory.CreateDirectory(BackupRoot);
                 if (SameAsNewest(saves))
@@ -69,6 +69,10 @@ namespace CupheadOnline.Sync
                 {
                     foreach (string save in saves)
                         File.Copy(save, Path.Combine(stage, Path.GetFileName(save)));
+                    // The cloud sync client may have rewritten a slot during
+                    // the copy. Do not publish or prune until the set matches.
+                    if (!MatchesFolder(SaveFiles(folder), stage))
+                        throw new IOException("Save files changed while being copied. Previous backups were kept.");
                     DateTime stamp = DateTime.Now;
                     do
                     {
@@ -94,16 +98,44 @@ namespace CupheadOnline.Sync
             }
         }
 
+        private static string[] SaveFiles(string folder)
+        {
+            // On older .NET runtimes "*.sav" can also match longer extensions.
+            var files = new List<string>();
+            foreach (string file in Directory.GetFiles(folder))
+                if (string.Equals(Path.GetExtension(file), ".sav", StringComparison.OrdinalIgnoreCase))
+                    files.Add(file);
+            return files.ToArray();
+        }
+
         private static bool SameAsNewest(string[] saves)
         {
             List<string> backups = Backups();
-            if (backups.Count == 0) return false;
-            string newest = backups[backups.Count - 1];
-            if (Directory.GetFiles(newest, "*.sav").Length != saves.Length) return false;
+            return backups.Count != 0 && MatchesFolder(saves, backups[backups.Count - 1]);
+        }
+
+        private static bool MatchesFolder(string[] saves, string folder)
+        {
+            if (SaveFiles(folder).Length != saves.Length) return false;
+            byte[] left = new byte[8192], right = new byte[8192];
             foreach (string save in saves)
             {
-                string copy = Path.Combine(newest, Path.GetFileName(save));
-                if (!File.Exists(copy) || !SameBytes(File.ReadAllBytes(save), File.ReadAllBytes(copy))) return false;
+                string copy = Path.Combine(folder, Path.GetFileName(save));
+                if (!File.Exists(copy)) return false;
+                using (var source = File.OpenRead(save))
+                using (var backup = File.OpenRead(copy))
+                {
+                    if (source.Length != backup.Length) return false;
+                    long remaining = source.Length;
+                    while (remaining > 0)
+                    {
+                        int n = (int)Math.Min(remaining, left.Length);
+                        ReadBlock(source, left, n);
+                        ReadBlock(backup, right, n);
+                        for (int i = 0; i < n; i++) if (left[i] != right[i]) return false;
+                        remaining -= n;
+                    }
+                }
             }
             return true;
         }
@@ -155,11 +187,15 @@ namespace CupheadOnline.Sync
             }
         }
 
-        private static bool SameBytes(byte[] a, byte[] b)
+        private static void ReadBlock(Stream source, byte[] bytes, int length)
         {
-            if (a.Length != b.Length) return false;
-            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
-            return true;
+            int offset = 0;
+            while (offset < length)
+            {
+                int n = source.Read(bytes, offset, length - offset);
+                if (n == 0) throw new EndOfStreamException("Save file changed during comparison");
+                offset += n;
+            }
         }
     }
 }

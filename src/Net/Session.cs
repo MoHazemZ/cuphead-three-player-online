@@ -34,10 +34,18 @@ namespace CupheadOnline.Net
         internal static bool GuestConnected(int seat) {return (seat==2 || seat==3) && (Number(seat)==2?SecondConnected:ThirdConnected);}
         internal static bool Reserved(int seat) {return Number(seat)==2?Reconnecting:ThirdReconnecting;}
         internal static string GuestName(int seat) {return Number(seat)==2?RemoteName:ThirdName;}
-        private static string PartyStatus() {
-            return "P2 "+(GuestConnected(2)?"connected":"open")+(ThirdMode?" / P3 "+(GuestConnected(3)?"connected":"open"):"");
+        private static string SeatStatus(int seat)
+        {
+            return "P" + seat + (GuestConnected(seat) ? " connected" : Reserved(seat) ? " reconnecting" : " open");
+        }
+        private static string PartyStatus()
+        {
+            return SeatStatus(2) + (ThirdMode ? " / " + SeatStatus(3) : "");
         }
         internal interface IPendingPeer {
+            // Reopening a UDP socket changes the port. Preserve the address
+            // and display name only for this lobby's short reconnect window.
+            string ReconnectId { get; }
             void ReleasePendingPeer();
         }
         internal interface ISeatTransport : IPendingPeer {
@@ -96,13 +104,23 @@ namespace CupheadOnline.Net
         private static uint helloNonce;
         private static uint acceptedNonce;
         private static uint acceptedThirdNonce;
+        private static readonly string[] guestIds = new string[4], guestNames = new string[4];
         private static uint nextNonce=(uint)new System.Random().Next(1,int.MaxValue);
         private static readonly Queue<uint> secondNonceOrder=new Queue<uint>(),thirdNonceOrder=new Queue<uint>();
         private static readonly HashSet<uint> secondNonces=new HashSet<uint>(),thirdNonces=new HashSet<uint>();
-        private static void RememberNonce(uint nonce,Queue<uint> order,HashSet<uint> seen)
+        // Openers identify the advertised seat. Its listener moves to the
+        // other native controller after a promotion, so use the public number.
+        private static bool SeenOpener(int seat, uint nonce)
         {
-            if(!seen.Add(nonce))return;order.Enqueue(nonce);
-            if(order.Count>64)seen.Remove(order.Dequeue());
+            return (seat == 2 ? secondNonces : thirdNonces).Contains(nonce);
+        }
+        private static void RememberNonce(int seat, uint nonce)
+        {
+            var order = seat == 2 ? secondNonceOrder : thirdNonceOrder;
+            var seen = seat == 2 ? secondNonces : thirdNonces;
+            if (!seen.Add(nonce)) return;
+            order.Enqueue(nonce);
+            if (order.Count > 64) seen.Remove(order.Dequeue());
         }
         private static bool? runInBackgroundBefore;
         private static double connectStarted;
@@ -123,7 +141,7 @@ namespace CupheadOnline.Net
             Stop("restart");
             IDatagramTransport transport = listen();
             openTransport = listen;
-            localName = playerName;
+            localName = PlayerLabel(playerName);
             Role = Role.Host;
             CharacterSelection.ResetHost();
             PersonalMenus.Reset();
@@ -162,7 +180,7 @@ namespace CupheadOnline.Net
             Stop("restart");
             IDatagramTransport transport = dial();
             openTransport = dial;
-            localName = playerName;
+            localName = PlayerLabel(playerName);
             ClientSlot = initialSlot = slot;
             Role = Role.Client;
             Dial(transport);
@@ -347,6 +365,8 @@ namespace CupheadOnline.Net
             openThirdTransport = null;
             acceptedThirdNonce = 0;
             secondNonces.Clear();thirdNonces.Clear();secondNonceOrder.Clear();thirdNonceOrder.Clear();
+            Array.Clear(guestIds, 0, guestIds.Length);
+            Array.Clear(guestNames, 0, guestNames.Length);
             ClientSlot = initialSlot = 0;
             swapped = false;
             Reconnecting = false;
@@ -384,7 +404,7 @@ namespace CupheadOnline.Net
             }
             if (Reconnecting && (ThirdMode ? !SecondConnected : State != LinkState.Connected) && Time.realtimeSinceStartup > reconnectDeadline)
             {
-                if (Role == Role.Host && ThirdMode) { Reconnecting = false; CharacterSelection.Broadcast(); }
+                if (Role == Role.Host && ThirdMode) { Reconnecting = false; Status = PartyStatus(); CharacterSelection.Broadcast(); }
                 else
                 {
                     Stop(Role == Role.Host ? RemoteName + " did not come back" : "lost the connection to the host");
@@ -394,6 +414,7 @@ namespace CupheadOnline.Net
             if (ThirdReconnecting && Time.realtimeSinceStartup > thirdReconnectDeadline)
             {
                 ThirdReconnecting = false;
+                Status = PartyStatus();
                 CharacterSelection.Broadcast();
             }
             if (IsHost) RemoteInput.ReleaseIfStale(Connection==null?0:Connection.Now,ThirdConnection==null?0:ThirdConnection.Now);
@@ -453,6 +474,34 @@ namespace CupheadOnline.Net
             Connection.SendReliable(MsgType.Hello, w);
         }
 
+        private static string PlayerLabel(string name)
+        {
+            // Use the same length as the name field. Keep menu formatting
+            // and line breaks out of remote labels and connection status.
+            string label = (name ?? "").Replace("\r"," ").Replace("\n"," ").Replace("\t"," ")
+                .Replace("<","").Replace(">","").Trim();
+            if (label.Length <= 24) return label;
+            return label.Substring(0, char.IsHighSurrogate(label[23]) ? 23 : 24);
+        }
+
+        private static bool MatchesGuest(Connection link, int native, string name, bool reserved)
+        {
+            IPendingPeer peer = link.Transport as IPendingPeer;
+            string id = peer == null ? link.Transport.PeerDescription : peer.ReconnectId;
+            if (reserved && (guestIds[native] != id || guestNames[native] != name))
+            {
+                var reply = new NetWriter(96);
+                reply.Str("P" + Number(native) + " is reserved for a reconnecting player.");
+                reply.U32(link.ReceivingHelloGeneration);
+                link.RejectHello(reply);
+                if (peer != null) peer.ReleasePendingPeer();
+                return false;
+            }
+            guestIds[native] = id;
+            guestNames[native] = name;
+            return true;
+        }
+
         private static void HostOnMessage(MsgType type, NetReader r)
         {
             switch (type)
@@ -464,7 +513,7 @@ namespace CupheadOnline.Net
                     bool shape=r.Remaining==5;
                     uint nonce=shape?r.U32():0;int slot=shape?r.U8():0;
                     bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==Number(2) && nonce==Connection.ReceivingHelloGeneration;
-                    if(valid && secondNonces.Contains(nonce))return;
+                    if (valid && SeenOpener(slot, nonce)) return;
                     if(SecondConnected) {
                         // Invalid/same-generation openers cannot tear down or pollute a live peer's reliable stream.
                         if(!valid || nonce==acceptedNonce)return;
@@ -474,6 +523,8 @@ namespace CupheadOnline.Net
                         Connection.RejectHello(reject);
                         return;
                     }
+                    name = PlayerLabel(name);
+                    if (!MatchesGuest(Connection, 2, name, Reconnecting)) return;
                     bool rejoined=SecondConnected || Reconnecting;
                     Connection=Connection.RestartAfterHello();
                     Connection.OnMessage+=HostOnMessage;
@@ -481,8 +532,9 @@ namespace CupheadOnline.Net
                     State = LinkState.Connected;
                     SecondConnected = true;
                     Reconnecting = false;
-                    acceptedNonce = nonce;RememberNonce(nonce,secondNonceOrder,secondNonces);
-                    Status = rejoined ? RemoteName + " reconnected" : RemoteName + " joined - joining the map automatically";
+                    acceptedNonce = nonce;RememberNonce(slot, nonce);
+                    Status = ThirdMode ? PartyStatus() :
+                        rejoined ? RemoteName + " reconnected" : RemoteName + " joined - joining the map automatically";
                     NetWriter welcome = new NetWriter(64);
                     welcome.Str(localName);
                     welcome.U8((byte)Number(2));welcome.U32(nonce);
@@ -538,7 +590,7 @@ namespace CupheadOnline.Net
                     bool shape=r.Remaining==5;
                     uint nonce=shape?r.U32():0;int slot=shape?r.U8():0;
                     bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==Number(3) && nonce==ThirdConnection.ReceivingHelloGeneration;
-                    if(valid && thirdNonces.Contains(nonce))return;
+                    if (valid && SeenOpener(slot, nonce)) return;
                     if(ThirdConnected) {
                         if(!valid || nonce==acceptedThirdNonce)return;
                     } else if(!valid) {
@@ -546,13 +598,15 @@ namespace CupheadOnline.Net
                         reject.Str("Expected P"+Number(3)+" and protocol "+Protocol.Version+", game "+Application.version);reject.U32(ThirdConnection.ReceivingHelloGeneration);
                         ThirdConnection.RejectHello(reject);return;
                     }
+                    name = PlayerLabel(name);
+                    if (!MatchesGuest(ThirdConnection, 3, name, ThirdReconnecting)) return;
                     bool rejoined=ThirdConnected || ThirdReconnecting;
                     ThirdConnection=ThirdConnection.RestartAfterHello();
                     ThirdConnection.OnMessage+=HostThirdOnMessage;
                     ThirdName = string.IsNullOrEmpty(name) ? "Player "+Number(3) : name;
                     ThirdConnected = true;
                     ThirdReconnecting = false;
-                    acceptedThirdNonce = nonce;RememberNonce(nonce,thirdNonceOrder,thirdNonces);
+                    acceptedThirdNonce = nonce;RememberNonce(slot, nonce);
                     RefreshBroadcast();
                     Status = PartyStatus();
                     NetWriter welcome = new NetWriter(64);
@@ -632,7 +686,7 @@ namespace CupheadOnline.Net
                         Stop("Host needs v0.8.1 or newer; install the same mod release on every PC.");State=LinkState.Failed;return;
                     }
                     if(r.Remaining!=4 || r.U32()!=helloNonce)return;
-                    RemoteName=hostName;
+                    RemoteName=PlayerLabel(hostName);
                     if (assignedSlot != ClientSlot)
                     {
                         Stop("host assigned unexpected player slot " + assignedSlot);

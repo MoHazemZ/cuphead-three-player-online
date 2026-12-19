@@ -63,7 +63,14 @@ namespace CupheadOnline.Sync
                 Plugin.Log.LogError("[test] script not found: " + path);
                 return;
             }
-            runner.StartCoroutine(Run(File.ReadAllLines(path)));
+            string[] lines;
+            try { lines = File.ReadAllLines(path); }
+            catch (Exception error)
+            {
+                Plugin.Log.LogError("[test] cannot open script: " + error.Message);
+                return;
+            }
+            runner.StartCoroutine(Run(lines));
         }
 
         public static void Update()
@@ -78,9 +85,31 @@ namespace CupheadOnline.Sync
 
         private static IEnumerator Run(string[] lines)
         {
+            IEnumerator commands = RunCommands(lines);
+            try
+            {
+                while (commands.MoveNext()) yield return commands.Current;
+            }
+            finally
+            {
+                // An ended script must not keep swallowing the real player's input.
+                if (HostPad != null && HostPad.Latest == pad) HostPad = null;
+                if (RemoteInput.Scripted == pad) RemoteInput.Scripted = null;
+                pad = null;
+                KeyboardPulse = 0;
+            }
+        }
+
+        private static IEnumerator RunCommands(string[] lines)
+        {
             float deadline = Time.realtimeSinceStartup + 60f;
             bool offlineScript = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CUPHEAD_ONLINE"));
             while (!offlineScript && Session.Role == Role.None && Time.realtimeSinceStartup < deadline) yield return null;
+            if (!offlineScript && Session.Role == Role.None)
+            {
+                Log("FAIL online session did not start");
+                yield break;
+            }
             if (Session.Role == Role.Host || offlineScript)
             {
                 role = Session.Role == Role.Host ? "host" : "offline";
@@ -100,6 +129,17 @@ namespace CupheadOnline.Sync
                 if (line.Length == 0 || line[0] == '#') continue;
                 string[] a = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
                 Log("> " + line);
+                switch (a[0])
+                {
+                    case "waitscene": case "tap": case "hold": case "level": case "scene":
+                    case "hudweapon": case "secondary": case "down": case "up": case "tapuntil":
+                        if (a.Length < (a[0] == "tapuntil" ? 3 : 2))
+                        {
+                            Log("FAIL missing argument on line " + (n + 1));
+                            continue;
+                        }
+                        break;
+                }
                 switch (a[0])
                 {
                     case "wait":
@@ -184,22 +224,23 @@ namespace CupheadOnline.Sync
                     {
                         try
                         {
-                            if (a.Length > 2) Level.SetCurrentMode((Level.Mode)Enum.Parse(typeof(Level.Mode), a[2], true));
-                            SceneLoader.LoadLevel((Levels)Enum.Parse(typeof(Levels), a[1], true), SceneLoader.Transition.Fade);
+                            Levels level = ParseValue<Levels>(a[1]);
+                            if (a.Length > 2) Level.SetCurrentMode(ParseValue<Level.Mode>(a[2]));
+                            SceneLoader.LoadLevel(level, SceneLoader.Transition.Fade);
                         }
                         catch (Exception ex) { Log("FAIL level " + a[1] + ": " + ex.Message); }
                         break;
                     }
                     case "scene":
                     {
-                        try { SceneLoader.LoadScene((Scenes)Enum.Parse(typeof(Scenes), a[1], true), SceneLoader.Transition.Fade, SceneLoader.Transition.Iris); }
+                        try { SceneLoader.LoadScene(ParseValue<Scenes>(a[1]), SceneLoader.Transition.Fade, SceneLoader.Transition.Iris); }
                         catch (Exception ex) { Log("FAIL scene " + a[1] + ": " + ex.Message); }
                         break;
                     }
                     case "hudweapon":
                         try
                         {
-                            Weapon weapon = (Weapon)Enum.Parse(typeof(Weapon), a[1], true);
+                            Weapon weapon = ParseValue<Weapon>(a[1]);
                             foreach (LevelHUDPlayer hud in UnityEngine.Object.FindObjectsOfType<LevelHUDPlayer>())
                                 HarmonyLib.AccessTools.Method(typeof(LevelHUDPlayer), "OnWeaponChanged").Invoke(hud, new object[] { weapon });
                         }
@@ -211,7 +252,7 @@ namespace CupheadOnline.Sync
                     case "secondary":
                         try
                         {
-                            Weapon weapon = (Weapon)Enum.Parse(typeof(Weapon), a[1], true);
+                            Weapon weapon = ParseValue<Weapon>(a[1]);
                             PlayerData.Data.Loadouts.GetPlayerLoadout(PlayerId.PlayerOne).secondaryWeapon = weapon;
                             PlayerData.Data.Loadouts.GetPlayerLoadout(PlayerId.PlayerTwo).secondaryWeapon = weapon;
                         }
@@ -245,6 +286,11 @@ namespace CupheadOnline.Sync
                         // align [PERIOD]: wait for the next multiple of PERIOD seconds of wall-clock time (default 30)
                         long period = (long)(F(a, 1, 30f) * TimeSpan.TicksPerSecond);
                         long nowTicks = DateTime.UtcNow.Ticks;
+                        if (period <= 0 || period > DateTime.MaxValue.Ticks - nowTicks)
+                        {
+                            Log("FAIL invalid align period");
+                            break;
+                        }
                         DateTime target = new DateTime(nowTicks - nowTicks % period + period, DateTimeKind.Utc);
                         while (DateTime.UtcNow < target) yield return null;
                         Log("aligned at " + target.ToString("HH:mm:ss"));
@@ -338,17 +384,28 @@ namespace CupheadOnline.Sync
         private static float F(string[] a, int i, float fallback)
         {
             float v;
-            return a.Length > i && float.TryParse(a[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : fallback;
+            return a.Length > i && float.TryParse(a[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)
+                && !float.IsNaN(v) && !float.IsInfinity(v) ? v : fallback;
+        }
+
+        private static T ParseValue<T>(string name) where T : struct
+        {
+            object parsed = Enum.Parse(typeof(T), name, true);
+            if (!Enum.IsDefined(typeof(T), parsed)) throw new ArgumentException("Unknown " + typeof(T).Name);
+            return (T)parsed;
         }
 
         private static int Button(string name)
         {
-            try { return (int)(CupheadButton)Enum.Parse(typeof(CupheadButton), name, true); }
-            catch
+            try
             {
-                Log("unknown button " + name);
-                return -1;
+                int id = (int)ParseValue<CupheadButton>(name);
+                if ((uint)id < PadState.ActionCount) return id;
             }
+            catch (ArgumentException) { }
+            catch (OverflowException) { }
+            Log("FAIL unknown button " + name);
+            return -1;
         }
 
         /// <summary>Pattern: names separated by '|', each may end with '*' for a prefix match.</summary>

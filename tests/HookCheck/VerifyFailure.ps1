@@ -33,5 +33,10 @@ $lines = @(& dotnet run --project $checker_path --configuration Release --no-res
 $checker_exit = $LASTEXITCODE
 $lines | ForEach-Object { Write-Output $_ }
 if ($checker_exit -ne 1 -or ($lines -join "`n") -notmatch '__CupheadProtocolChecks_DeliberatelyMissingMethod__') { throw 'The checker did not reject the deliberate missing hook as expected.' }
-Write-Output 'PASS: HookCheck rejected the deliberate missing Harmony target.'
+$errors_found = @($lines | Where-Object { "$_".Contains('error: ') })
+if ($errors_found.Count -ne 3 -or ($lines -join "`n") -notmatch 'AccessTools\.DeclaredField.*InheritedField' -or
+    ($lines -join "`n") -notmatch 'AccessTools\.PropertySetter.*GetterOnly') {
+    throw 'Expected exactly three failures including a declared-only field and a missing property setter.'
+}
+Write-Output 'PASS: HookCheck rejected all three broken targets and accepted both valid inherited lookups.'
 exit 0

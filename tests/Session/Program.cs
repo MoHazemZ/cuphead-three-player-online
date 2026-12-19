@@ -12,6 +12,7 @@ internal static class Program
     {
         internal readonly Queue<byte[]> Incoming=new Queue<byte[]>(),Outgoing=new Queue<byte[]>();
         internal int Opens, Releases;
+        internal string Identity = "returning-peer";
         internal Pipe Open(){Opens++;return new Pipe(this);}
     }
     private sealed class Pipe:IDatagramTransport,Session.ISeatTransport
@@ -22,7 +23,8 @@ internal static class Program
         public void SwapPorts(Session.ISeatTransport other){if(other==this)throw new Exception("same port");}
         public void SetSeat(int initial,int current){if(initial<2 || current<2)throw new Exception("bad route");}
         public bool HasPeer {get{return !Closed;}}
-        public string PeerDescription {get{return "test-peer";}}
+        public string PeerDescription {get{return wire.Identity;}}
+        public string ReconnectId {get{return wire.Identity;}}
         public int MaxDatagramSize {get{return 1200;}}
         public void Send(byte[] data,int length){if(Closed)throw new Exception("send on closed pipe");var copy=new byte[length];Buffer.BlockCopy(data,0,copy,0,length);wire.Outgoing.Enqueue(copy);}
         public bool TryReceive(out byte[] data,out int length){if(Closed || wire.Incoming.Count==0){data=null;length=0;return false;}data=wire.Incoming.Dequeue();length=data.Length;return true;}
@@ -30,9 +32,9 @@ internal static class Program
     }
     private static int assertions;
     private static void Require(bool condition,string text){assertions++;if(!condition)throw new Exception(text);}
-    private static byte[] Hello(int slot,uint nonce,byte version=Protocol.Version,string game="1.3.4",bool extra=false,ushort ack=0)
+    private static byte[] Hello(int slot,uint nonce,byte version=Protocol.Version,string game="1.3.4",bool extra=false,ushort ack=0,string name=null)
     {
-        var payload=new NetWriter();payload.U8(version);payload.Str("Player "+slot);payload.Str(game);payload.U32(nonce);payload.U8((byte)slot);if(extra)payload.U8(99);
+        var payload=new NetWriter();payload.U8(version);payload.Str(name??"Player "+slot);payload.Str(game);payload.U32(nonce);payload.U8((byte)slot);if(extra)payload.U8(99);
         var packet=new NetWriter();packet.U8(Protocol.Magic0);packet.U8(Protocol.Magic1);packet.U8(Protocol.Version);packet.U16(ack);packet.U32(0);packet.U32(nonce);
         packet.U8(1);packet.U16(0);packet.U8((byte)MsgType.Hello);packet.U16((ushort)payload.Length);packet.Bytes(payload.Buffer,0,payload.Length);return packet.ToArray();
     }
@@ -176,6 +178,43 @@ internal static class Program
         Session.Stop("done");
     }
 
+    private static void CheckReservedGuest(int seat, bool trio)
+    {
+        var p2 = new Wire();
+        var p3 = new Wire();
+        if (trio) Session.StartHostThree(p2.Open, p3.Open, "Host");
+        else Session.StartHost(p2.Open, "Host");
+        p2.Incoming.Enqueue(Hello(2, 6002));
+        if (trio) p3.Incoming.Enqueue(Hello(3, 6003));
+        Session.PreUpdate(); Session.PostUpdate();
+        var wire = seat == 2 ? p2 : p3;
+        var peer = Session.GuestLink(5 - seat);
+        string method = trio ? (seat == 2 ? "DropSecond" : "DropThird") : "LoseConnection";
+        typeof(Session).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)
+            .Invoke(null, trio ? new object[]{"timeout", true} : new object[]{"timeout"});
+        Require(Session.Reserved(seat), "missing reservation for P" + seat);
+        Clear(p2,p3);
+        wire.Identity = "different-peer";
+        wire.Incoming.Enqueue(Hello(seat, 7001));
+        Session.PreUpdate();
+        Require(!Session.GuestConnected(seat) && Session.Reserved(seat),
+            "a direct join from another PC took the reserved P" + seat + " seat");
+        Require(wire.Outgoing.Count == 1 && wire.Outgoing.Dequeue()[Protocol.HeaderSize + 3] == (byte)MsgType.Reject,
+            "reserved guest rejection should be immediate");
+        wire.Identity = "returning-peer";
+        wire.Incoming.Enqueue(Hello(seat, 7002, name:"another player"));
+        Session.PreUpdate();
+        Require(!Session.GuestConnected(seat) && Session.Reserved(seat),
+            "a different player sharing the same network took a reserved seat");
+        Clear(p2,p3);
+        wire.Incoming.Enqueue(Hello(seat, 7003));
+        Session.PreUpdate(); Session.PostUpdate();
+        Require(HasWelcome(wire, seat) && CharacterSelection.Rejoined[seat] && !Session.Reserved(seat),
+            "original guest could not recover P" + seat);
+        if (trio) Require(Session.GuestLink(5 - seat) == peer, "reservation check changed the other connection");
+        Session.Stop("reservation checks");
+    }
+
     private static void RunParty()
     {
         var a=new Wire();var b=new Wire();Session.StartHostThree(a.Open,b.Open,"Host");
@@ -186,10 +225,18 @@ internal static class Program
         Require(Session.IsHost && Session.GuestLink(2)==survivor && Session.GuestConnected(2) && !Session.GuestConnected(3),"P3 promoted in place");
         Require(!Session.RemoveGuest(2,first),"old confirmation cannot remove promoted player");
         Clear(a,b);
+        // Port 3 is now owned by the old P2 listener. A delayed duplicate
+        // from the promoted guest must not join again as their own teammate.
+        a.Incoming.Enqueue(Hello(3,1003));Session.PreUpdate();Session.PostUpdate();
+        Require(!Session.GuestConnected(3) && Session.GuestLink(2)==survivor,
+            "a delayed P3 opener reclaimed the new P3 seat after promotion");
+        Clear(a,b);
         a.Incoming.Enqueue(Hello(3,1004));Session.PreUpdate();Session.PostUpdate();
         Require(HasWelcome(a,3) && Session.GuestConnected(3),"replacement joins as P3");
         var replacement=Session.GuestLink(3);
         Require(Session.RemoveGuest(2,survivor) && Session.GuestLink(2)==replacement && Session.Number(2)==2,"second consecutive promotion restores identity order");
+        b.Incoming.Enqueue(Hello(3,1004));Session.PreUpdate();
+        Require(!Session.GuestConnected(3),"a second socket swap forgot the previous opener");
         Require(Session.RemoveGuest(2,replacement) && !Session.IsHost && Session.Role==Role.Host,"removing last guest keeps lobby open");
         Session.Stop("done");
         a=new Wire();b=new Wire();Session.StartHostThree(a.Open,b.Open,"Host");
@@ -209,7 +256,7 @@ internal static class Program
     }
     public static int Main()
     {
-        try{CheckWaitingSeats();RunSeat(2);RunSeat(3);RunParty();RunClientHandshake();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation and host-only removal/promotion; assertions="+assertions);return 0;}
+        try{CheckReservedGuest(2,false);CheckReservedGuest(2,true);CheckReservedGuest(3,true);CheckWaitingSeats();RunSeat(2);RunSeat(3);RunParty();RunClientHandshake();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation and host-only removal/promotion; assertions="+assertions);return 0;}
         catch(Exception error){Console.Error.WriteLine(error);return 1;}
         finally{Session.Stop("cleanup");}
     }

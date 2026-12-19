@@ -14,14 +14,13 @@ namespace CupheadOnline.Sync
         private static readonly List<SpriteRenderer> spriteBuffer=new List<SpriteRenderer>();
         private static readonly List<SpriteRenderer> deadGuests=new List<SpriteRenderer>();
         private static readonly List<SpriteRenderer> arrowSprites=new List<SpriteRenderer>();
-        private static readonly Dictionary<SpriteRenderer,byte> guest_kinds=new Dictionary<SpriteRenderer,byte>();
+        private struct GuestSprite {public byte owner,kind; public Vector3 anchor;}
         private struct Original {public SpriteRenderer sprite; public Color color;}
         private struct PlayerRoot {public Component root;public byte owner;}
         private static readonly List<Original> originals=new List<Original>();
         private static readonly List<PlayerRoot> roots=new List<PlayerRoot>();
         private static readonly List<PlayerRoot> shotRoots=new List<PlayerRoot>();
-        private static readonly Dictionary<SpriteRenderer,byte> guests=new Dictionary<SpriteRenderer,byte>();
-        private static readonly Dictionary<SpriteRenderer,Vector3> guest_anchors=new Dictionary<SpriteRenderer,Vector3>();
+        private static readonly Dictionary<SpriteRenderer,GuestSprite> guests=new Dictionary<SpriteRenderer,GuestSprite>();
         private static Texture2D cursor,arrow;
         private static GUISkin arrowSkin;
         private static GUIStyle arrowStyle;
@@ -50,7 +49,11 @@ namespace CupheadOnline.Sync
         }
         internal static void Track(Component root,PlayerId id)
         {
-            if(root!=null && (int)id>=0 && (int)id<3)roots.Add(new PlayerRoot {root=root,owner=(byte)((int)id+1)});
+            if(root==null || (uint)id>=3)return;
+            var entry=new PlayerRoot {root=root,owner=(byte)((int)id+1)};
+            for(int i=roots.Count-1;i>=0;i--)
+                if(roots[i].root==root){roots[i]=entry;return;}
+            roots.Add(entry);
         }
         internal static byte Owner(Renderer renderer) {byte owner,kind;Describe(renderer,out owner,out kind);return owner;}
         internal static void Describe(Renderer renderer,out byte owner,out byte kind)
@@ -108,7 +111,11 @@ namespace CupheadOnline.Sync
         }
         internal static void Guest(SpriteRenderer renderer,byte owner,Vector3 anchor,byte kind)
         {
-            if(renderer!=null){guests[renderer]=owner;guest_anchors[renderer]=anchor;guest_kinds[renderer]=kind;}
+            if(renderer==null)return;
+            // Mirrored renderer IDs can be reused for scenery. A stale owner here
+            // would dim an unrelated sprite and make the arrow follow it.
+            if(owner<1 || owner>3){guests.Remove(renderer);return;}
+            guests[renderer]=new GuestSprite{owner=owner,anchor=anchor,kind=kind};
         }
         internal static void Install()
         {
@@ -117,7 +124,7 @@ namespace CupheadOnline.Sync
         }
         internal static void Uninstall()
         {
-            Restore();Camera.onPreCull-=BeforeCamera;Camera.onPostRender-=AfterCamera;guests.Clear();guest_anchors.Clear();guest_kinds.Clear();ShotOwnership.Roots.Clear();
+            Restore();Camera.onPreCull-=BeforeCamera;Camera.onPostRender-=AfterCamera;guests.Clear();ShotOwnership.Roots.Clear();
             if(cursor!=null)Object.Destroy(cursor);
             if(arrow!=null)Object.Destroy(arrow);
         }
@@ -153,17 +160,21 @@ namespace CupheadOnline.Sync
             if(Session.Role==Role.Client) {
                 var dead=deadGuests;dead.Clear();
                 foreach(var item in guests) {
-                    if(item.Key==null)dead.Add(item.Key);else {byte kind;guest_kinds.TryGetValue(item.Key,out kind);Apply(item.Key,item.Value,kind,camera);}
+                    if(item.Key==null)dead.Add(item.Key);
+                    else Apply(item.Key,item.Value.owner,item.Value.kind,camera);
                 }
-                foreach(var item in dead){guests.Remove(item);guest_anchors.Remove(item);guest_kinds.Remove(item);}
+                foreach(var item in dead)guests.Remove(item);
                 dead.Clear();
             } else {
+                ShotOwnership.Prune();
+                bool fadeShots=LocalSettings.HideTeammateShots.Value || LocalSettings.TeammateShotOpacity.Value<1f;
+                if(!fadeShots && !LocalSettings.HideTeammates.Value && LocalSettings.TeammateOpacity.Value>=1f)return;
                 for(int i=roots.Count-1;i>=0;i--) {
                     if(roots[i].root==null){roots.RemoveAt(i);continue;}
                     roots[i].root.GetComponentsInChildren<SpriteRenderer>(false,spriteBuffer);
                     foreach(var sprite in spriteBuffer){byte owner,kind;Describe(sprite,out owner,out kind);Apply(sprite,owner,kind,camera);}
                 }
-                ShotOwnership.Prune();
+                if(!fadeShots)return;
                 shotRoots.Clear();foreach(var shot in ShotOwnership.Roots)shotRoots.Add(new PlayerRoot {root=shot.Key,owner=shot.Value});
                 foreach(var shot in shotRoots) {
                     if(shot.root==null)continue;
@@ -173,13 +184,12 @@ namespace CupheadOnline.Sync
             }
         }
         private static void AfterCamera(Camera camera) {Restore();}
-        private static void Locate(SpriteRenderer sprite,byte owner,bool names)
+        private static void Locate(SpriteRenderer sprite,byte owner,bool names,GuestSprite guest)
         {
             int local=Session.Role==Role.Client?Session.NativeSlot:1;
             if((owner!=local && !names) || sprite==null || sprite.sprite==null || !sprite.enabled || !sprite.gameObject.activeInHierarchy)return;
-            byte kind=0;
-            if(Session.Role==Role.Client)guest_kinds.TryGetValue(sprite,out kind);
-            else {byte ignored;Describe(sprite,out ignored,out kind);}
+            byte kind=guest.kind;
+            if(Session.Role!=Role.Client){byte ignored;Describe(sprite,out ignored,out kind);}
             if((kind & Projectile)!=0)return;
             Camera camera=Session.Role==Role.Client?ClientMirror.ProjectionCamera(sprite):
                 CupheadLevelCamera.Current!=null?CupheadLevelCamera.Current.camera:
@@ -189,8 +199,7 @@ namespace CupheadOnline.Sync
                 if(names && (kind & Revive)==0 && Multiplier(owner,kind)>0f)PartyHud.Locate(owner,sprite,camera);
                 return;
             }
-            Vector3 anchor;
-            if(Session.Role!=Role.Client || !guest_anchors.TryGetValue(sprite,out anchor))anchor=Anchor(sprite,owner);
+            Vector3 anchor=Session.Role==Role.Client?guest.anchor:Anchor(sprite,owner);
             Vector3 point=camera.WorldToScreenPoint(anchor);
             // Cuphead uses orthographic cameras with a negative near clip. A visible player can have z == 0.
             if(float.IsNaN(point.x)||float.IsNaN(point.y)||(!camera.orthographic && point.z<=0) ||
@@ -201,7 +210,7 @@ namespace CupheadOnline.Sync
         {
             for(int i=roots.Count-1;i>=0;i--)if(roots[i].root==null)roots.RemoveAt(i);
             if(Session.Role!=Role.None)return;
-            Restore();deadGuests.Clear();arrowSprites.Clear();ShotOwnership.Roots.Clear();ShotOwnership.PendingExplosions.Clear();guests.Clear();guest_anchors.Clear();guest_kinds.Clear();
+            Restore();deadGuests.Clear();arrowSprites.Clear();ShotOwnership.Roots.Clear();ShotOwnership.PendingExplosions.Clear();guests.Clear();
         }
         private static Texture2D Shape(bool is_cursor)
         {
@@ -232,9 +241,53 @@ namespace CupheadOnline.Sync
             texture.wrapMode=TextureWrapMode.Clamp;texture.hideFlags=HideFlags.HideAndDontSave;
             texture.SetPixels32(pixels);texture.Apply(false,true);return texture;
         }
+        // ThreePlayerHudLayout anchors each native HP readout one third of
+        // the way across the play area. Keep the arrow tip at the floor,
+        // shortening the shaft and moving the seat label beside it if needed.
+        private static float MarkerSpace(float x,float y,float size)
+        {
+            Rect area=Letterbox.Pixels();
+            float scale=area.width/1280f;
+            float top=Screen.height-area.y-72*scale;
+            if(y>top+42*scale)return Screen.height-y;
+            for(int i=0;i<3;i++) {
+                if(i>0 && !CharacterSelection.Present(i+1))continue;
+                float left=area.x+i*area.width/3;
+                if(x+size*.5f>=left+32*scale && x-size*.5f<=left+134*scale)return top-y-2;
+            }
+            return Screen.height-y;
+        }
+        private static int MarkerLayout(Vector3 bottom,int requested,out Rect tip,out Rect badge)
+        {
+            float y=Mathf.Round(Mathf.Clamp(Screen.height-bottom.y,0,Screen.height-36));
+            float size=Mathf.Min(Mathf.Clamp(requested,24,120),Screen.height-y-12);
+            float edge=Mathf.Ceil(size*.5f);
+            float x=Mathf.Round(Mathf.Clamp(bottom.x,edge,Screen.width-edge));
+            float nativeSpace=MarkerSpace(x,y,size);
+            float space=Mathf.Min(nativeSpace,PartyHud.Clearance(x,y,size));
+            bool compact=space<size+Mathf.Clamp(Mathf.RoundToInt(size*.34f),12,26)+7;
+            if(compact)size=Mathf.Min(size,Mathf.Max(16,Mathf.Floor(space)));
+            tip=new Rect(x-size*.5f,y,size,size);
+            badge=default(Rect);
+            if(!PartyHud.PlaceMarker(ref tip)) {
+                tip=default(Rect);
+                return 0;
+            }
+            int font=Mathf.Clamp(Mathf.RoundToInt(size*.34f),12,26);
+            badge=new Rect(x-font,tip.yMax+1,font*2,font+6);
+            if(compact) {
+                float right=tip.xMax+1;
+                badge.x=right+badge.width<=Screen.width?right:tip.x-1-badge.width;
+                float baseY=tip.y==y?Mathf.Min(tip.yMax,y+nativeSpace):tip.yMax;
+                badge.y=Mathf.Clamp(baseY-badge.height,2,Screen.height-badge.height-2);
+            }
+            if(!PartyHud.PlaceMarker(ref badge))return 0;
+            return font;
+        }
         internal static void Draw()
         {
             if(Event.current.type!=EventType.Repaint)return;
+            int depth=GUI.depth;
             GUI.depth=-200;
             has_local=false;
             bool show_arrow=Session.Role!=Role.None && LocalSettings.LocalArrow.Value && NativeMenus.InLevel && !GhostWatch.OutOfRange &&
@@ -242,40 +295,41 @@ namespace CupheadOnline.Sync
             bool names=PartyHud.NamesVisible;
             if(names)PartyHud.BeginNames();
             if((show_arrow || names) && Session.Role==Role.Client) {
-                foreach(var pair in guests)Locate(pair.Key,pair.Value,names);
+                foreach(var pair in guests)Locate(pair.Key,pair.Value.owner,names,pair.Value);
             } else if((show_arrow || names) && Session.Role==Role.Host) {
                 foreach(var item in roots)if(item.root!=null && (item.root is AbstractPlayerController || item.root is MapPlayerController || item.root is PlayerDeathEffect)) {
                     item.root.GetComponentsInChildren<SpriteRenderer>(false,arrowSprites);
-                    foreach(var sprite in arrowSprites)Locate(sprite,item.owner,names);
+                    foreach(var sprite in arrowSprites)Locate(sprite,item.owner,names,default(GuestSprite));
                 }
             }
             arrowSprites.Clear();
             Color old=GUI.color;GUI.color=Color.white;
-            if(names)PartyHud.DrawNames();
-            if(show_arrow && has_local) {
-                if(arrow==null)arrow=Shape(false);
-                float y=Mathf.Round(Mathf.Clamp(Screen.height-local_bottom.y,0,Screen.height-36));
-                float size=Mathf.Min(Mathf.Clamp(LocalSettings.ArrowSize.Value,24,120),Screen.height-y-12);
-                float x=Mathf.Round(Mathf.Clamp(local_bottom.x,size*.46f,Screen.width-size*.46f));
-                GUI.DrawTexture(new Rect(x-size*.5f,y,size,size),arrow);
-                if(arrowStyle==null || arrowSkin!=GUI.skin) {
-                    arrowSkin=GUI.skin;arrowStyle=new GUIStyle(arrowSkin.label) {alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,padding=new RectOffset()};
-                    arrowStyle.normal.textColor=new Color(1f,.87f,.27f);
+            if(show_arrow && has_local && Screen.width>=160 && Screen.height>=80) {
+                Rect tip,badge;
+                int font=MarkerLayout(local_bottom,LocalSettings.ArrowSize.Value,out tip,out badge);
+                if(tip.width>0) {
+                    if(arrow==null)arrow=Shape(false);
+                    GUI.DrawTexture(tip,arrow);
                 }
-                int font=Mathf.Clamp(Mathf.RoundToInt(size*.34f),12,26);
-                arrowStyle.fontSize=font;
-                int local=Session.Role==Role.Client?Session.ClientSlot:1;
-                Rect badge=new Rect(x-font,Mathf.Min(y+size-5,Screen.height-font-6),font*2,font+6);
-                GUI.color=new Color32(30,13,32,255);GUI.DrawTexture(badge,Texture2D.whiteTexture);GUI.color=Color.white;
-                GUI.Label(badge,playerLabels[Mathf.Clamp(local-1,0,2)],arrowStyle);
+                if(font>0) {
+                    if(arrowStyle==null || arrowSkin!=GUI.skin) {
+                        arrowSkin=GUI.skin;arrowStyle=new GUIStyle(arrowSkin.label) {alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,padding=new RectOffset()};
+                        arrowStyle.normal.textColor=new Color(1f,.87f,.27f);
+                    }
+                    arrowStyle.fontSize=font;
+                    int local=Session.Role==Role.Client?Session.ClientSlot:1;
+                    GUI.color=new Color32(30,13,32,255);GUI.DrawTexture(badge,Texture2D.whiteTexture);GUI.color=Color.white;
+                    GUI.Label(badge,playerLabels[Mathf.Clamp(local-1,0,2)],arrowStyle);
+                }
             }
+            if(names)PartyHud.DrawNames();
             if(LocalSettings.AimCursor) {
                 if(cursor==null)cursor=Shape(true);
                 Rect area;Vector2 pos=LocalSettings.AimPoint(out area);
                 float size=Mathf.Clamp(LocalSettings.CrosshairSize.Value,16,120);
                 GUI.DrawTexture(new Rect(pos.x-size*.5f,Screen.height-pos.y-size*.5f,size,size),cursor);
             }
-            GUI.color=old;
+            GUI.color=old;GUI.depth=depth;
         }
     }
 }

@@ -58,6 +58,7 @@ namespace CupheadOnline.Sync
             return Session.Role == Role.Host && (seat == 2 ? Session.Reconnecting : Session.ThirdReconnecting);
         }
         private static bool HoldsCharacter(int seat) { return Active(seat) || Reserved(seat); }
+        internal static bool Present(int seat) {return Active(Session.Number(seat));}
         public static int Choice(int seat) { return choices[seat-1]; }
         internal static string SeatLabel(int seat)
         {

@@ -175,8 +175,9 @@ namespace CupheadOnline.Sync
                 lastTurn=turn;
             }
             last_context=context;last_title=title;last_description=description;last_sent=Time.unscaledTime;
-            var w=new NetWriter();w.U8(context);w.Str(title);w.Str(description);
-            connection.SendReliable(MsgType.NativeMenu,w);
+            var w=new NetWriter();w.U8(context);
+            w.Str(NetWriter.UiLabel(title,8192));w.Str(NetWriter.UiLabel(description,8192));
+            connection.SendUi(MsgType.NativeMenu,w);
         }
         internal static void Receive(NetReader r)
         {

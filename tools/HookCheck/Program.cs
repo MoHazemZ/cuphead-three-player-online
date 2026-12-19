@@ -1,3 +1,4 @@
+// C# / .NET 8+ build verification for Cuphead.exe GOG 1.3.4 x64, Unity 2017.4.9.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -125,7 +126,8 @@ namespace HookCheck
             if (type == null) { Errors.Add(where + ": patched type " + t.Type.FullName + " not found"); return; }
             string name = t.Kind == 1 ? "get_" + t.Method : t.Kind == 2 ? "set_" + t.Method : t.Kind == 3 ? ".ctor" : t.Kind == 4 ? ".cctor" : t.Method;
             if (name == null) { Errors.Add(where + ": no target method in its [HarmonyPatch] attributes"); return; }
-            bool found = Hierarchy(type).SelectMany(d => d.Methods).Any(m => m.Name == name && (t.Args == null || SameParameters(m, t.Args)));
+            IEnumerable<TypeDefinition> candidates = name == ".ctor" || name == ".cctor" ? new[] { type } : Hierarchy(type);
+            bool found = candidates.SelectMany(d => d.Methods).Any(m => m.Name == name && (t.Args == null || SameParameters(m, t.Args)));
             if (!found) Errors.Add(where + ": patch target " + described + " not found");
         }
 
@@ -143,7 +145,8 @@ namespace HookCheck
 
         private static readonly HashSet<string> MemberLookups = new HashSet<string>
         {
-            "Method", "DeclaredMethod", "Field", "DeclaredField", "Property", "DeclaredProperty", "PropertyGetter", "PropertySetter",
+            "Method", "DeclaredMethod", "Field", "DeclaredField", "Property", "DeclaredProperty",
+            "PropertyGetter", "PropertySetter", "DeclaredPropertyGetter", "DeclaredPropertySetter",
         };
 
         private static void ScanLookups(MethodDefinition method)
@@ -170,9 +173,18 @@ namespace HookCheck
                 string name = (string)nameIns.Operand;
                 members++;
                 bool found;
-                if (call.Name.Contains("Field")) found = Hierarchy(owner).Any(d => d.Fields.Any(f => f.Name == name));
-                else if (call.Name.Contains("Propert")) found = Hierarchy(owner).Any(d => d.Properties.Any(p => p.Name == name));
-                else found = Hierarchy(owner).Any(d => d.Methods.Any(m => m.Name == name));
+                IEnumerable<TypeDefinition> candidates = call.Name.StartsWith("Declared", StringComparison.Ordinal)
+                    ? new[] { owner } : Hierarchy(owner);
+                if (call.Name.EndsWith("Field", StringComparison.Ordinal))
+                    found = candidates.Any(d => d.Fields.Any(f => f.Name == name));
+                else if (call.Name.Contains("Property"))
+                {
+                    var property = candidates.SelectMany(d => d.Properties).FirstOrDefault(p => p.Name == name);
+                    found = property != null &&
+                        (!call.Name.EndsWith("Getter", StringComparison.Ordinal) || property.GetMethod != null) &&
+                        (!call.Name.EndsWith("Setter", StringComparison.Ordinal) || property.SetMethod != null);
+                }
+                else found = candidates.Any(d => d.Methods.Any(m => m.Name == name));
                 if (!found) Errors.Add(where + ": AccessTools." + call.Name + "(" + owner.FullName + ", \"" + name + "\") finds nothing");
             }
         }

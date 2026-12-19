@@ -1,6 +1,18 @@
-Cuphead 3P 0.8.8 - Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.8.9 - Windows GOG 1.3.4 + The Delicious Last Course
 
-NEW IN 0.8.8
+NEW IN 0.8.9
+
+- Close Cuphead and extract one Copy-Paste archive beside Cuphead.exe on every PC. Keep the same version on every PC. This update uses protocol 10.
+- In character selection Left moves backward and Right moves forward. The host skips characters held by other players. If the Mercy portrait is unavailable, the selector can use his idle sprite.
+- While typing an address, X and Z enter text. Enter or Esc finishes editing. Esc again goes Back. Esc is reserved for Back and pause. An older binding that used Esc for the online panel now uses F8.
+- After a timeout, keep the same player name and network address while reconnecting. A changed UDP source port is OK. The host checks the previous address and name to reduce accidental seat swaps. Two people sharing both values can still match. Play with people you trust.
+- On reconnect, a still picture can stay visible briefly while the same scene reloads. Once the camera is ready, the mod allows up to two more seconds for missing artwork. If the host entered a level while you were offline, you load that level.
+- In a 3-player room, a timed-out seat reopens after 60 seconds. A 2-player session ends if the missing guest does not return within that time. Leaving normally releases the seat.
+- Removing P2 while P3 is connected moves P3 to P2. The health bars follow the new order. Teammate names can appear on the map. The local arrow shortens near the boss bar or connection display, and teammate names move clear of the arrow.
+- Long mirrored labels appear together when all pieces arrive. Older clients can miss them. The host periodically refreshes every visible character and menu graphic even in busy scenes.
+- When the mod backs up saves, it checks the copied files before rotating older backups. If a save changes during the copy, the previous backups stay in place.
+
+FROM 0.8.8
 
 - Rose is now Mercy. The name appears in character selection, on the plum equipment card and in results. Saved picks and bindings carry over. Keep the RoseFrames folder and rose-equipment-front.png filenames unchanged.
 
@@ -84,7 +96,7 @@ This release uses network protocol 10. Builds using protocol 9 or earlier cannot
 - A fresh connection generation isolates new joins from delayed packets from old connections. Valid same-peer redials can use their first Hello. Returning-player input and pause state reset separately, while the other player remains connected. Each player's stale-input timeout uses that player's own connection clock.
 - Build.ps1 now checks named game hooks before packaging. Source includes portable protocol/session tests and a CI workflow; no game DLLs are needed for those tests.
 
-The full plum Mercy card, character animation pack, native menus/HUD, mouse aiming, local visibility controls, optional Ready, three-seat limit and DLC files are included.
+The archive includes Mercy’s plum card and animation pack, native menus and HUD support, mouse aiming, local visibility controls, optional Ready, a three-player limit and the GOG compatibility plugin. Use your own installation of the game and DLC.
 
 RETAINED FROM 0.8.0 - BOSS CARD BACK / DIFFICULTY, OPTIONAL READY, PERFORMANCE
 

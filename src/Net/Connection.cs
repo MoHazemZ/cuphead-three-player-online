@@ -18,6 +18,14 @@ namespace CupheadOnline.Net
     {
         public const int MaxReliablePayload = 1000;
         private const int MessageOverhead = 6;
+        private const int UiHeader = 5; // original type, total bytes, offset
+        private const int UiChunk = MaxReliablePayload - UiHeader;
+        private byte[] partialUi;
+        private MsgType partialType;
+        private int partialOffset;
+        private const int ReceiveWindow = 2048;
+        // Never let an unresponsive receiver wrap the reliable sequence space.
+        private const int ReliableLimit = 8192;
         private const double TimeoutSeconds = 12.0;
 
         private sealed class Pending
@@ -53,14 +61,14 @@ namespace CupheadOnline.Net
         private ushort nextRecvSeq;
         private double lastReceive;
         private double lastSend;
-        private bool disposed;
+        private bool disposed, reliableOverflow;
 
         public event MessageHandler OnMessage;
 
         public double Now { get { return clock.Elapsed.TotalSeconds; } }
         public double RttSeconds { get; private set; }
         public double LatestRttSeconds { get; private set; }
-        public bool TimedOut { get { return transport.HasPeer && lastReceive > 0 && Now - lastReceive > TimeoutSeconds; } }
+        public bool TimedOut { get { return reliableOverflow || (transport.HasPeer && lastReceive > 0 && Now - lastReceive > TimeoutSeconds); } }
         public bool HasReceived { get { return lastReceive > 0; } }
         /// <summary>Test hook: drop all traffic in both directions until this time (DateTime.UtcNow ticks).</summary>
         public static long TestDropUntil;
@@ -100,7 +108,7 @@ namespace CupheadOnline.Net
             replacement.generation=receivingHelloGeneration;
             replacement.nextRecvSeq=1;
             replacement.lastReceive=Math.Max(double.Epsilon,replacement.Now);
-            disposed=true;MirrorWorldTo=null;OnMessage=null;
+            disposed=true;MirrorWorldTo=null;OnMessage=null;partialUi=null;
             unacked.Clear();unreliable.Clear();queuedPayload.Reset();outOfOrder.Clear();
             return replacement;
         }
@@ -123,14 +131,43 @@ namespace CupheadOnline.Net
 
         public void SendReliable(MsgType type, NetWriter payload)
         {
+            if (disposed) return;
             if (payload.Length > MaxReliablePayload) throw new ArgumentException("Reliable payload too large: " + payload.Length);
-            unacked.AddLast(new Pending { Seq = nextSendSeq++, Type = type, Payload = payload.ToArray() });
             if (MirrorWorldTo != null && IsWorldMessage(type)) MirrorWorldTo.SendReliable(type, payload);
+            // Re-enter the usual reconnect flow before sequence comparisons become
+            // ambiguous. A stalled guest must not stall the other guest's stream.
+            if (reliableOverflow || unacked.Count >= ReliableLimit) { reliableOverflow = true; return; }
+            unacked.AddLast(new Pending { Seq = nextSendSeq++, Type = type, Payload = payload.ToArray() });
+        }
+
+        private static bool PublicUi(MsgType type)
+        {
+            return type == MsgType.UiSnapshot || type == MsgType.NativeMenu;
+        }
+
+        // Keep ordinary labels on their original path. Only an oversized public
+        // label needs multiple consecutive entries in the ordered stream.
+        internal void SendUi(MsgType type, NetWriter payload)
+        {
+            if (!PublicUi(type)) throw new ArgumentException("Expected public UI", "type");
+            if (payload.Length > ushort.MaxValue) throw new ArgumentOutOfRangeException("payload");
+            if (payload.Length <= MaxReliablePayload) { SendReliable(type, payload); return; }
+            var part = new NetWriter(MaxReliablePayload);
+            for (int offset = 0; offset < payload.Length; offset += UiChunk)
+            {
+                part.Reset();
+                part.U8((byte)type);
+                part.U16((ushort)payload.Length);
+                part.U16((ushort)offset);
+                part.Bytes(payload.Buffer, offset, Math.Min(UiChunk, payload.Length - offset));
+                SendReliable(MsgType.UiPart, part);
+            }
         }
 
         /// <summary>Queues an unreliable message for the next Flush. Payload bytes are copied.</summary>
         public void SendUnreliable(MsgType type, NetWriter payload)
         {
+            if (disposed) return;
             int offset = queuedPayload.Length;
             queuedPayload.Bytes(payload.Buffer, 0, payload.Length);
             unreliable.Add(new Queued { Type = type, Offset = offset, Length = payload.Length });
@@ -226,7 +263,7 @@ namespace CupheadOnline.Net
                         {
                             HandleReliable(seq, type, data, start, len);
                         }
-                        else
+                        else if (type != MsgType.UiPart)
                         {
                             Dispatch(type, data, start, len);
                         }
@@ -249,7 +286,7 @@ namespace CupheadOnline.Net
                 LinkedListNode<Pending> next = node.Next;
                 short delta = (short)(node.Value.Seq - ack);
                 // Pending messages are ordered. The 32-bit selective ACK cannot name any later ones.
-                if (delta > 32) break;
+                if (node.Value.LastSent < 0 || delta > 32) break;
                 if (delta < 0 || (delta >= 1 && delta <= 32 && (sack & (1u << (delta - 1))) != 0)) unacked.Remove(node);
                 node = next;
             }
@@ -278,7 +315,7 @@ namespace CupheadOnline.Net
             }
             if (delta > 0)
             {
-                if (delta > 2048) return; // nonsense; never buffer unboundedly
+                if (delta > ReceiveWindow) return; // nonsense; never buffer unboundedly
                 if (!outOfOrder.ContainsKey(seq))
                 {
                     byte[] copy = new byte[len];
@@ -288,17 +325,57 @@ namespace CupheadOnline.Net
                 return;
             }
             nextRecvSeq++;
-            Dispatch(type, data, start, len);
+            DispatchOrdered(type, data, start, len);
             KeyValuePair<MsgType, byte[]> buffered;
             while (!disposed && outOfOrder.TryGetValue(nextRecvSeq, out buffered))
             {
                 outOfOrder.Remove(nextRecvSeq);
                 nextRecvSeq++;
-                Dispatch(buffered.Key, buffered.Value, 0, buffered.Value.Length);
+                DispatchOrdered(buffered.Key, buffered.Value, 0, buffered.Value.Length);
             }
         }
 
         private readonly NetReader dispatchReader = new NetReader(new byte[0], 0, 0);
+
+        private void DispatchOrdered(MsgType type, byte[] data, int start, int len)
+        {
+            // Delivery here is already ordered and deduplicated. An interruption
+            // abandons the entire label. Never dispatch partial UTF-8 or commands.
+            if (type != MsgType.UiPart)
+            {
+                partialUi = null;
+                Dispatch(type, data, start, len);
+                return;
+            }
+            if (len <= UiHeader || len > MaxReliablePayload) { partialUi = null; return; }
+            dispatchReader.Reset(data, start, len);
+            MsgType original = (MsgType)dispatchReader.U8();
+            int total = dispatchReader.U16();
+            int offset = dispatchReader.U16();
+            int bytes = len - UiHeader;
+            if (!PublicUi(original) || total <= MaxReliablePayload || bytes != Math.Min(UiChunk, total - offset))
+            {
+                partialUi = null;
+                return;
+            }
+            if (offset == 0)
+            {
+                partialUi = new byte[total];
+                partialType = original;
+                partialOffset = 0;
+            }
+            if (partialUi == null || total != partialUi.Length || original != partialType || offset != partialOffset)
+            {
+                partialUi = null;
+                return;
+            }
+            Buffer.BlockCopy(data, start + UiHeader, partialUi, offset, bytes);
+            partialOffset += bytes;
+            if (partialOffset != total) return;
+            var complete = partialUi;
+            partialUi = null;
+            Dispatch(original, complete, 0, total);
+        }
 
         private void Dispatch(MsgType type, byte[] data, int start, int len)
         {
@@ -375,6 +452,7 @@ namespace CupheadOnline.Net
             int byteBudget = 32 * 1024; // cap reliable bytes per flush (first sends and resends)
             foreach (Pending p in unacked)
             {
+                if ((ushort)(p.Seq - unacked.First.Value.Seq) > ReceiveWindow) break;
                 if (p.LastSent >= 0 && now - p.LastSent < p.Interval) continue;
                 int size = MessageOverhead + p.Payload.Length;
                 if (byteBudget < size) break;
@@ -450,6 +528,13 @@ namespace CupheadOnline.Net
         {
             if (disposed) return;
             disposed = true;
+            MirrorWorldTo = null;
+            OnMessage = null;
+            unacked.Clear();
+            unreliable.Clear();
+            queuedPayload.Reset();
+            outOfOrder.Clear();
+            partialUi = null;
             transport.Dispose();
         }
     }

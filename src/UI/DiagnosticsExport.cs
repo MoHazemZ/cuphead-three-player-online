@@ -61,7 +61,7 @@ namespace CupheadOnline.UI
 
         private static bool ShortcutConflict(KeyCode key)
         {
-            if(key==KeyCode.Escape || key==KeyCode.F10 || key==KeyCode.F11 || (Plugin.MenuKey!=null && key==Plugin.MenuKey.Value))return true;
+            if(key==KeyCode.Escape || key==KeyCode.F10 || key==KeyCode.F11 || (Plugin.MenuKey!=null && key==Plugin.OnlineKey))return true;
             ConfigEntry<KeyCode> binding;
             foreach(string name in privateMenuKeys)
                 if(Plugin.Instance.Config.TryGetEntry<KeyCode>("Local controls",name,out binding) && binding.Value==key)return true;

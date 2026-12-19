@@ -85,7 +85,25 @@ internal static class Program
                 SaveBackups.BackUp();
             Require(CupheadOnline.Plugin.Log.Warnings == 1 && Directory.GetDirectories(backups).Length == 4,
                 "unreadable input affected the last complete snapshot");
-            Console.WriteLine("PASS isolated backup rotation, deduplication, rapid changes, unrelated folders and locked saves");
+            // Keep an empty save and a mixed-case extension, but never rotate a .sav.old file.
+            string mixedCase = Path.Combine(folder, "mixed.SAV");
+            File.WriteAllText(mixedCase, "");
+            File.WriteAllText(Path.Combine(folder, "notes.sav.old"), "not a save");
+            byte[] blocks = new byte[8192 * 3 + 1];
+            File.WriteAllBytes(save, blocks);
+            SaveBackups.BackUp();
+            var first = Directory.GetDirectories(backups).OrderBy(x=>x).ToArray();
+            SaveBackups.BackUp();
+            Require(first.SequenceEqual(Directory.GetDirectories(backups).OrderBy(x=>x)), "large unchanged save rotated");
+            blocks[blocks.Length - 1] = 3;
+            File.WriteAllBytes(save, blocks);
+            SaveBackups.BackUp();
+            var last = Directory.GetDirectories(backups).Except(first).Single();
+            Require(File.ReadAllBytes(Path.Combine(last,"slot.sav")).SequenceEqual(blocks), "tail change was lost");
+            Require(File.Exists(Path.Combine(last,"mixed.SAV")) && Directory.GetFiles(last).Length==3,
+                "incorrect extension matching or missing zero-length file");
+            Require(CupheadOnline.Plugin.Log.Warnings == 1, "extra backup warning");
+            Console.WriteLine("PASS isolated rotation, deduplication, locked saves, multiblock comparisons, empty files and extension filtering");
         }
         finally { root.Delete(true); }
     }

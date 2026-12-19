@@ -25,6 +25,8 @@ namespace CupheadOnline.Net
         private Socket socket;
         private readonly int originalPort;
 
+        string Session.IPendingPeer.ReconnectId { get { return peer == null ? null : peer.Address.ToString(); } }
+
         void Session.IPendingPeer.ReleasePendingPeer()
         {
             if (isHost) peer = null;
@@ -151,6 +153,8 @@ namespace CupheadOnline.Net
         private readonly byte[] recvBuffer = new byte[4096];
         private Callback<P2PSessionRequest_t> sessionRequest;
 
+        string Session.IPendingPeer.ReconnectId { get { return hasPeer ? peer.m_SteamID.ToString() : null; } }
+
         void Session.IPendingPeer.ReleasePendingPeer()
         {
             if (!isHost || !hasPeer) return;
@@ -229,14 +233,15 @@ namespace CupheadOnline.Net
             data = recvBuffer;
             length = 0;
             uint size;
-            while (SteamNetworking.IsP2PPacketAvailable(out size, Channel))
+            int budget = 64;
+            while (budget-- > 0 && SteamNetworking.IsP2PPacketAvailable(out size, Channel))
             {
                 if (size > recvBuffer.Length)
                 {
                     // Drain oversized junk.
                     byte[] big = new byte[size];
                     CSteamID junkFrom;
-                    SteamNetworking.ReadP2PPacket(big, size, out size, out junkFrom, Channel);
+                    if (!SteamNetworking.ReadP2PPacket(big, size, out size, out junkFrom, Channel)) return false;
                     continue;
                 }
                 CSteamID from;
