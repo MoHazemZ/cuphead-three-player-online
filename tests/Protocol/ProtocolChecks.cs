@@ -120,16 +120,16 @@ internal static class TestSuite
 
     static void HeaderGolden()
     {
-        Require(Protocol.Version==10 && Protocol.HeaderSize==13,"update golden packet tests when intentionally changing the protocol");
+        Require(Protocol.Version==11 && Protocol.HeaderSize==13,"update golden packet tests when intentionally changing the protocol");
         byte[] header=Ack(0x1234,0x89ABCDEF,0x13579BDF);
-        Equal(header,new byte[]{0xC0,0x9E,10,0x34,0x12,0xEF,0xCD,0xAB,0x89,0xDF,0x9B,0x57,0x13},"v10 header endian/layout");
-        Require(Protocol.IsHello(header,header.Length) && !Protocol.IsHello(header,header.Length-1),"v10 minimum header length");
-        byte[] older=(byte[])header.Clone();older[2]=9;Require(!Protocol.IsHello(older,older.Length),"older protocol accepted");
+        Equal(header,new byte[]{0xC0,0x9E,11,0x34,0x12,0xEF,0xCD,0xAB,0x89,0xDF,0x9B,0x57,0x13},"v11 header endian/layout");
+        Require(Protocol.IsHello(header,header.Length) && !Protocol.IsHello(header,header.Length-1),"v11 minimum header length");
+        byte[] older=(byte[])header.Clone();older[2]=10;Require(!Protocol.IsHello(older,older.Length),"older protocol accepted");
         byte[] opener=ReliablePacket(0,(byte)MsgType.Hello,new byte[]{42,0,0,0},42);
         Require(Protocol.IsConnectRequest(opener,opener.Length),"valid reliable sequence-zero opener not classified");
         byte[] nonzero=ReliablePacket(1,(byte)MsgType.Hello,new byte[]{42,0,0,0},42);Require(!Protocol.IsConnectRequest(nonzero,nonzero.Length),"nonzero sequence classified as opener");
         opener[Protocol.HeaderSize]=0;Require(!Protocol.IsConnectRequest(opener,opener.Length),"unreliable Hello classified as opener");
-        Pass("protocol v10 13-byte header golden endian layout, generation field, older-version rejection and opener framing");
+        Pass("protocol v11 13-byte header golden endian layout, generation field, older-version rejection and opener framing");
     }
     static void UnreliableLifetime()
     {
@@ -145,7 +145,7 @@ internal static class TestSuite
             for(int i=0;i<expected.Count;i++)Equal(messages[i].Payload,expected[i],"arena growth/cross-message corruption "+i);
             t.Outgoing.Clear();c.SendUnreliable(MsgType.Input,Writer(new byte[]{91,92}));c.Flush();messages=Decode(t);Require(messages.Count==1,"queue not reset after flush");Equal(messages[0].Payload,new byte[]{91,92},"queue reset payload");
             t.Outgoing.Clear();int boundary=t.MaxDatagramSize-Protocol.HeaderSize-4;byte[] edge=Payload(boundary,0x22);
-            Require(c.MaxUnreliablePayload+Protocol.HeaderSize+6==t.MaxDatagramSize,"caller payload budget did not account for v10 header");
+            Require(c.MaxUnreliablePayload+Protocol.HeaderSize+6==t.MaxDatagramSize,"caller payload budget did not account for v11 header");
             c.SendUnreliable(MsgType.Input,Writer(edge));c.SendUnreliable(MsgType.Input,Writer(Payload(boundary+1,0x44)));c.Flush();messages=Decode(t);
             Require(messages.Count==1 && t.Outgoing.Count==1 && t.Outgoing[0].Length==t.MaxDatagramSize,"MTU boundary or one-byte oversize handling changed");Equal(messages[0].Payload,edge,"MTU boundary payload corrupted");
         }

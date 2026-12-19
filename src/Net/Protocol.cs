@@ -15,6 +15,9 @@ namespace CupheadOnline.Net
         Pong = 6,         // either          (unreliable) echoed timestamp
         SeatOrder = 7,    // host -> one client (reliable)  swapped native seats, public seat
         BossHealth = 8,   // host -> all clients (unreliable) scene, frame, effective HP and phase
+        Admission = 9,    // host -> pending guest, challenge or approval wait
+        Intermission = 12, // host -> individual guest, authoritative reconnect and resume hold
+        SceneRequest = 13, // guest -> host, request fresh scene state after a stalled load
         Input = 10,       // client -> host  (unreliable) remote controller state
         SceneReady = 11,  // client -> host  (reliable)  client finished loading scene serial N
         Scene = 20,       // host -> client  (reliable)  scene to mirror
@@ -49,7 +52,7 @@ namespace CupheadOnline.Net
     {
         public const byte Magic0 = 0xC0;
         public const byte Magic1 = 0x9E;
-        public const byte Version = 10;
+        public const byte Version = 11;
         public const int HeaderSize = 13; // magic(2) version(1) ack(2) sack(4) generation(4)
         public const int DefaultPort = 27960;
 

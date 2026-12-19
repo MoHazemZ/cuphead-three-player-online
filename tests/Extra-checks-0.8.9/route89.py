@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(dir=root,prefix='route89-') as td:
   args+=['/reference:"'+str(p)+'"' for p in ref.glob('*.dll')]+['"'+str(f)+'"' for f in sources]
   (d/'csc.rsp').write_text('\n'.join(args),encoding='utf-8')
   run([dotnet,sdk/'Roslyn/bincore/csc.dll','@csc.rsp'],260)
- build('library','SeatPeer.dll',[repo/'src/Net'/n for n in ['Protocol.cs','Connection.cs','Session.cs']]+['Udp.cs','Stub.cs',root/'SeatPeer89.cs'])
+ build('library','SeatPeer.dll',[repo/'src/Net'/n for n in ['Protocol.cs','PathProbe.cs','Connection.cs','LinkHealth.cs','Intermission.cs','RoomAccess.cs','Session.cs']]+['Udp.cs','Stub.cs',root/'SeatPeer89.cs'])
  build('exe','SeatRun.dll',[root/'SeatRun89.cs'])
  (d/'SeatRun.runtimeconfig.json').write_text(json.dumps({'runtimeOptions':{'tfm':'net10.0','framework':{'name':'Microsoft.NETCore.App','version':'10.0.0'}}}),encoding='utf-8')
  run([dotnet,d/'SeatRun.dll'],235)

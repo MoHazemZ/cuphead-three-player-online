@@ -16,7 +16,7 @@ namespace CupheadOnline
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "dev.cupheadonline.mod";
-        public const string Version = "0.8.9";
+        public const string Version = "0.9.0";
         /// <summary>Unofficial mod: the name must not suggest it is made or endorsed by Studio MDHR.</summary>
         public const string DisplayName = "Cuphead three-player online (experimental)";
 
@@ -63,6 +63,7 @@ namespace CupheadOnline
             Instance = this;
             Log = Logger;
             UI.LocalSettings.Init();
+            UI.RoomPanel.Init();
             ThirdPlayerSkin.Load();
             CustomP1Selector.Init();
             RoseEquipmentCard.Load();
@@ -142,7 +143,8 @@ namespace CupheadOnline
             ClientMirror.Update();
             UI.LocalSettings.Tick();
             UI.RoomBrowser.Tick();
-            if (!UI.LocalSettings.Capturing && !UI.LocalSettings.Open && !UI.NativeOnlineMenu.TypingAddress && Input.GetKeyDown(OnlineKey)) { if (Overlay.Visible) Overlay.Visible=false; else if (!UI.NativeOnlineMenu.Shortcut()) Overlay.Visible=true; }
+            PathProbe.Tick();
+            if (!UI.RoomPanel.Modal && !UI.LocalSettings.Capturing && !UI.LocalSettings.Open && !UI.NativeOnlineMenu.TypingAddress && Input.GetKeyDown(OnlineKey)) { if (Overlay.Visible) Overlay.Visible=false; else if (RoomPanel.HasRequest || Intermission.Missing!=0 || !UI.NativeOnlineMenu.Shortcut()) Overlay.Visible=true; }
             bool diagnosticsHandled=DiagnosticsExport.Tick();
             if(!diagnosticsHandled && DebugDump.Enabled && Application.isFocused && Input.GetKeyDown(KeyCode.F9) &&
                 (Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl)) &&
@@ -157,6 +159,7 @@ namespace CupheadOnline
             try
             {
                 Session.PreUpdate();
+                UI.LocalSettings.TickPause();
                 ThreePlayerHudLayout.RefreshOrder();
                 SeatControls.UpdateSeat();
                 QuickReconnect.Track();
@@ -267,6 +270,7 @@ namespace CupheadOnline
         private void OnGUI()
         {
             UI.PartyHud.BeginLayout();
+            MercyEffects.Draw();
             UI.BossBar.Draw();
             UI.TeamResults.Draw();
             UI.PersonalCard.Draw();
@@ -274,10 +278,12 @@ namespace CupheadOnline
             UI.LocalSettings.Draw();
             NativeMenus.Draw();
             PlayerPresentation.Draw();
+            UI.RoomPanel.Draw();
         }
 
         private void OnDestroy()
         {
+            PathProbe.Stop();
             UI.RoomBrowser.Stop();
             DiagnosticsExport.Shutdown();
             if (debugListener != null)

@@ -178,6 +178,7 @@ namespace CupheadOnline.Net
         {
             if (slot != 2 && slot != 3) throw new ArgumentOutOfRangeException("slot");
             Stop("restart");
+            RoomAccess.Reset(false);
             IDatagramTransport transport = dial();
             openTransport = dial;
             localName = PlayerLabel(playerName);
@@ -204,6 +205,7 @@ namespace CupheadOnline.Net
             Connection = new Connection(transport);
             Connection.OnMessage += ClientOnMessage;
             helloNonce=++nextNonce;if(helloNonce==0)helloNonce=++nextNonce;
+            RoomAccess.ClearChallenge();
             Connection.BeginHandshake(helloNonce);
             connectStarted = Connection.Now;
             lastHelloSent = -10;
@@ -236,7 +238,7 @@ namespace CupheadOnline.Net
                 DropSecond(why, true);
                 return;
             }
-            if (Role == Role.Host) UI.LocalSettings.SetSlotPaused(2, false);
+            if (Role == Role.Host) {Intermission.Lost(2,true);UI.LocalSettings.SetSlotPaused(2, false);}
             if (Role == Role.Client) { UI.LocalSettings.EndSession();PersonalMenus.Reset(); }
             else PersonalMenus.ResetSeat(2);
             Plugin.Log.LogInfo("Connection lost (" + why + "); reconnecting for up to " + ReconnectWindow + " s");
@@ -274,8 +276,9 @@ namespace CupheadOnline.Net
             if (Connection != null) { Connection.Dispose(); Connection = null; }
             SecondConnected = false;
             Reconnecting = reconnecting;
+            if(!reconnecting)RoomAccess.Forget(2);
             CharacterSelection.Broadcast();
-            HostSync.OnSecondDisconnected();
+            if(Intermission.Lost(2,reconnecting))RemoteInput.ResetSecond();else HostSync.OnSecondDisconnected();
             reconnectDeadline = Time.realtimeSinceStartup + ReconnectWindow;
             try
             {
@@ -298,9 +301,10 @@ namespace CupheadOnline.Net
             if (ThirdConnection != null) { ThirdConnection.Dispose(); ThirdConnection = null; }
             ThirdConnected = false;
             ThirdReconnecting = reconnecting;
+            if(!reconnecting)RoomAccess.Forget(3);
             if (Connection != null) Connection.MirrorWorldTo = null;
             CharacterSelection.Broadcast();
-            HostSync.OnThirdDisconnected();
+            if(Intermission.Lost(3,reconnecting))RemoteInput.ResetThird();else HostSync.OnThirdDisconnected();
             thirdReconnectDeadline = Time.realtimeSinceStartup + ReconnectWindow;
             try
             {
@@ -336,6 +340,8 @@ namespace CupheadOnline.Net
 
         public static void Stop(string reason)
         {
+            Intermission.Reset();
+            RoomAccess.Reset(reason=="restart" && Role==Role.None);
             UI.LocalSettings.EndSession();
             PersonalMenus.Reset();
             if (ThirdConnection != null)
@@ -404,7 +410,11 @@ namespace CupheadOnline.Net
             }
             if (Reconnecting && (ThirdMode ? !SecondConnected : State != LinkState.Connected) && Time.realtimeSinceStartup > reconnectDeadline)
             {
-                if (Role == Role.Host && ThirdMode) { Reconnecting = false; Status = PartyStatus(); CharacterSelection.Broadcast(); }
+                if (Role == Role.Host && ThirdMode) {
+                    Reconnecting = false; RoomAccess.Forget(2);
+                    if(Intermission.Forget(2))HostSync.OnSecondDisconnected();
+                    Status = PartyStatus(); CharacterSelection.Broadcast();
+                }
                 else
                 {
                     Stop(Role == Role.Host ? RemoteName + " did not come back" : "lost the connection to the host");
@@ -414,6 +424,7 @@ namespace CupheadOnline.Net
             if (ThirdReconnecting && Time.realtimeSinceStartup > thirdReconnectDeadline)
             {
                 ThirdReconnecting = false;
+                RoomAccess.Forget(3);if(Intermission.Forget(3))HostSync.OnThirdDisconnected();
                 Status = PartyStatus();
                 CharacterSelection.Broadcast();
             }
@@ -426,7 +437,7 @@ namespace CupheadOnline.Net
                     lastHelloSent = now;
                     SendHello(); // reliable: the connection layer retransmits until the host acks
                 }
-                if (!Reconnecting && now - connectStarted > 20.0)
+                if (!Reconnecting && now - connectStarted > (RoomAccess.Challenged ? 45.0 : 20.0))
                 {
                     Stop("could not reach host");
                     State = LinkState.Failed;
@@ -463,7 +474,15 @@ namespace CupheadOnline.Net
             suppressedErrors = 0;
         }
 
-        private static void SendHello()
+        internal static bool SubmitPassword(string value)
+        {
+            if(Role!=Role.Client || State!=LinkState.Connecting || Connection==null ||
+                !RoomAccess.Submit(value,helloNonce,ClientSlot,localName))return false;
+            SendHello(true); Status="Checking room password ...";
+            return true;
+        }
+
+        private static void SendHello(bool replace=false)
         {
             NetWriter w = new NetWriter(64);
             w.U8(Protocol.Version);
@@ -471,7 +490,9 @@ namespace CupheadOnline.Net
             w.Str(Application.version);
             w.U32(helloNonce); // newer field: hosts before 0.1.3 stop reading after the game version
             w.U8((byte)ClientSlot);
-            Connection.SendReliable(MsgType.Hello, w);
+            RoomAccess.WriteTicket(w);
+            if(replace)Connection.UpdateHello(w);
+            else Connection.SendReliable(MsgType.Hello, w);
         }
 
         private static string PlayerLabel(string name)
@@ -484,7 +505,7 @@ namespace CupheadOnline.Net
             return label.Substring(0, char.IsHighSurrogate(label[23]) ? 23 : 24);
         }
 
-        private static bool MatchesGuest(Connection link, int native, string name, bool reserved)
+        private static bool MatchesGuest(Connection link, int native, string name, bool reserved, NetReader r)
         {
             IPendingPeer peer = link.Transport as IPendingPeer;
             string id = peer == null ? link.Transport.PeerDescription : peer.ReconnectId;
@@ -494,9 +515,11 @@ namespace CupheadOnline.Net
                 reply.Str("P" + Number(native) + " is reserved for a reconnecting player.");
                 reply.U32(link.ReceivingHelloGeneration);
                 link.RejectHello(reply);
-                if (peer != null) peer.ReleasePendingPeer();
+                // A stray opener on the established socket must not detach the live guest.
+                if (peer != null && !GuestConnected(Number(native))) peer.ReleasePendingPeer();
                 return false;
             }
+            if(!RoomAccess.Admit(link,native,id,name,reserved,r,Time.realtimeSinceStartup))return false;
             guestIds[native] = id;
             guestNames[native] = name;
             return true;
@@ -510,7 +533,7 @@ namespace CupheadOnline.Net
                 {
                     if(Connection==null || !Connection.ReceivingHello)return;
                     byte version=r.U8();string name=r.Str();string gameVersion=r.Str();
-                    bool shape=r.Remaining==5;
+                    bool shape=r.Remaining==21 || r.Remaining==53;
                     uint nonce=shape?r.U32():0;int slot=shape?r.U8():0;
                     bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==Number(2) && nonce==Connection.ReceivingHelloGeneration;
                     if (valid && SeenOpener(slot, nonce)) return;
@@ -524,7 +547,7 @@ namespace CupheadOnline.Net
                         return;
                     }
                     name = PlayerLabel(name);
-                    if (!MatchesGuest(Connection, 2, name, Reconnecting)) return;
+                    if (!MatchesGuest(Connection, 2, name, Reconnecting || SecondConnected,r)) return;
                     bool rejoined=SecondConnected || Reconnecting;
                     Connection=Connection.RestartAfterHello();
                     Connection.OnMessage+=HostOnMessage;
@@ -542,6 +565,7 @@ namespace CupheadOnline.Net
                     if(swapped)SendOrder(2);
                     if(rejoined)UI.LocalSettings.SetSlotPaused(2,false);
                     UI.LocalSettings.SendMask(Connection);
+                    Intermission.Joined(2,rejoined,Time.realtimeSinceStartup);
                     CharacterSelection.Join(2,rejoined);
                     PersonalMenus.ResetSeat(2);
                     RefreshBroadcast();
@@ -566,9 +590,12 @@ namespace CupheadOnline.Net
                 case MsgType.PrivatePause:
                     if (SecondConnected && r.Remaining == 1) UI.LocalSettings.SetSlotPaused(2, r.Bool());
                     break;
+                case MsgType.SceneRequest:
+                    if(SecondConnected && r.Remaining==0 && Connection.AllowSceneRequest())HostSync.ResendScene();
+                    break;
                 case MsgType.SceneReady:
                     if (SecondConnected && r.Remaining==2) {
-                        ushort serial=r.U16();HostSync.OnClientSceneReady(serial);PersonalMenus.Ready(2,serial);
+                        ushort serial=r.U16();HostSync.OnClientSceneReady(serial);PersonalMenus.Ready(2,serial);Intermission.Ready(2,serial);
                     }
                     break;
                 case MsgType.Bye:
@@ -587,7 +614,7 @@ namespace CupheadOnline.Net
                 {
                     if(ThirdConnection==null || !ThirdConnection.ReceivingHello)return;
                     byte version=r.U8();string name=r.Str();string gameVersion=r.Str();
-                    bool shape=r.Remaining==5;
+                    bool shape=r.Remaining==21 || r.Remaining==53;
                     uint nonce=shape?r.U32():0;int slot=shape?r.U8():0;
                     bool valid=shape && nonce!=0 && version==Protocol.Version && gameVersion==Application.version && slot==Number(3) && nonce==ThirdConnection.ReceivingHelloGeneration;
                     if (valid && SeenOpener(slot, nonce)) return;
@@ -599,7 +626,7 @@ namespace CupheadOnline.Net
                         ThirdConnection.RejectHello(reject);return;
                     }
                     name = PlayerLabel(name);
-                    if (!MatchesGuest(ThirdConnection, 3, name, ThirdReconnecting)) return;
+                    if (!MatchesGuest(ThirdConnection, 3, name, ThirdReconnecting || ThirdConnected,r)) return;
                     bool rejoined=ThirdConnected || ThirdReconnecting;
                     ThirdConnection=ThirdConnection.RestartAfterHello();
                     ThirdConnection.OnMessage+=HostThirdOnMessage;
@@ -616,6 +643,7 @@ namespace CupheadOnline.Net
                     if(swapped)SendOrder(3);
                     if(rejoined)UI.LocalSettings.SetSlotPaused(3,false);
                     UI.LocalSettings.SendMask(ThirdConnection);
+                    Intermission.Joined(3,rejoined,Time.realtimeSinceStartup);
                     CharacterSelection.Join(3,rejoined);
                     PersonalMenus.ResetSeat(3);
                     HostSync.OnThirdClientJoined();
@@ -638,9 +666,12 @@ namespace CupheadOnline.Net
                 case MsgType.PrivatePause:
                     if (ThirdConnected && r.Remaining == 1) UI.LocalSettings.SetSlotPaused(3, r.Bool());
                     break;
+                case MsgType.SceneRequest:
+                    if(ThirdConnected && r.Remaining==0 && ThirdConnection.AllowSceneRequest())HostSync.ResendScene();
+                    break;
                 case MsgType.SceneReady:
                     if (ThirdConnected && r.Remaining==2) {
-                        ushort serial=r.U16();HostSync.OnClientSceneReady(serial);PersonalMenus.Ready(3,serial);
+                        ushort serial=r.U16();HostSync.OnClientSceneReady(serial);PersonalMenus.Ready(3,serial);Intermission.Ready(3,serial);
                     }
                     break;
                 case MsgType.Bye:
@@ -677,13 +708,20 @@ namespace CupheadOnline.Net
                 case MsgType.PrivatePause:
                     if (State == LinkState.Connected && r.Remaining == 1) UI.LocalSettings.ReceiveMask(r.U8());
                     break;
+                case MsgType.Intermission:
+                    if(IsClient)Intermission.Receive(r,Time.realtimeSinceStartup,Connection.RttSeconds);
+                    break;
+                case MsgType.Admission:
+                    if(State==LinkState.Connecting && RoomAccess.OnRequest(r,helloNonce))
+                        Status=RoomAccess.Waiting?"Waiting for the host to approve ...":RoomAccess.Prompt?"Room password required":"Checking room password ...";
+                    break;
                 case MsgType.Welcome:
                 {
                     if (State == LinkState.Connected) return;
                     bool rejoined = Reconnecting && ClientMirror.Mirroring;
                     string hostName=r.Str();int assignedSlot=r.U8();
                     if(r.Remaining==0) {
-                        Stop("Host needs v0.8.1 or newer; install the same mod release on every PC.");State=LinkState.Failed;return;
+                        Stop("Use the same v0.9.0 mod release on every PC.");State=LinkState.Failed;return;
                     }
                     if(r.Remaining!=4 || r.U32()!=helloNonce)return;
                     RemoteName=PlayerLabel(hostName);
@@ -693,6 +731,7 @@ namespace CupheadOnline.Net
                         State = LinkState.Failed;
                         return;
                     }
+                    RoomAccess.ClearChallenge();
                     Connection.CompleteHandshake();
                     State = LinkState.Connected;
                     Reconnecting = false;

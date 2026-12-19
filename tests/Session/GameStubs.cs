@@ -54,7 +54,7 @@ namespace CupheadOnline.Sync
         public static void OnSecondDisconnected(){DroppedSecond++;}
         public static void OnThirdDisconnected(){DroppedThird++;}
         public static void OnSessionEnded(){}
-        public static void OnClientSceneReady(ushort serial){}
+        public static int Resends;public static void ResendScene(){Resends++;}public static void OnClientSceneReady(ushort serial){}
         public static void Tick(Connection connection){}
     }
     public static class CharacterSelection
@@ -72,7 +72,7 @@ namespace CupheadOnline.Sync
     public static class RemoteInput
     {
         public static int SecondInputs,ThirdInputs;public static uint LastSecond,LastThird;
-        public static void ResetHost(){}
+        public static void ResetHost(){} public static void ResetSecond(){} public static void ResetThird(){}
         public static void ReleaseIfStale(double second,double third){}
         public static void OnInputMessage(NetReader reader,double now){SecondInputs++;LastSecond=reader.U32();}
         public static void OnThirdInputMessage(NetReader reader,double now){ThirdInputs++;LastThird=reader.U32();}

@@ -108,7 +108,7 @@ namespace CupheadOnline.UI
         }
         internal static void Tick()
         {
-            if(!Available)return;
+            if(!Available || RoomPanel.Modal)return;
             if(template.font!=null) {
                 online.font=template.font; header.font=template.font;
                 foreach(Text row in rows)row.font=template.font;
@@ -127,7 +127,7 @@ namespace CupheadOnline.UI
         internal static bool UpdateMain(SlotSelectScreen instance)
         {
             if(instance!=screen || !Available)return true;
-            if(Overlay.Visible || LocalSettings.Open)return false;
+            if(Overlay.Visible || LocalSettings.Open || RoomPanel.Modal)return false;
             if((float)elapsed.GetValue(screen)<.75f)return true;
             Measure();
             if(!Application.isFocused)return false;
@@ -167,6 +167,7 @@ namespace CupheadOnline.UI
         }
         private static void Open(Page next)
         {
+            if(next==Page.Address || page==Page.Address)PathProbe.Clear();
             if(next==Page.Search){room=null;RoomBrowser.Search();}
             else RoomBrowser.EndSearch();
             Measure(); page=next; selected=0; editing=false; error="";
@@ -176,6 +177,7 @@ namespace CupheadOnline.UI
         }
         private static void Close()
         {
+            if(page==Page.Address)PathProbe.Clear();
             RoomBrowser.EndSearch();
             page=Page.Closed;editing=false;
             foreach(Text row in rows)row.gameObject.SetActive(false);
@@ -193,7 +195,8 @@ namespace CupheadOnline.UI
                 Add("BACK",Close);
             } else if(page==Page.Host) {
                 Add("HOST - 2 PLAYERS",()=>Host(false));Add("HOST - 3 PLAYERS",()=>Host(true));
-                Add("",()=>Plugin.ListRoom.Value=!Plugin.ListRoom.Value,true);
+                Add("",()=>{if(RoomAccess.Locked)RoomPanel.ShowFromTitle();else Plugin.ListRoom.Value=!Plugin.ListRoom.Value;},true);
+                Add("ROOM OPTIONS",RoomPanel.ShowFromTitle,true);
                 Add("BACK",()=>Open(Page.Root));
             } else if(page==Page.Join) {
                 Add("FIND SESSIONS",()=>Open(Page.Search));
@@ -207,19 +210,30 @@ namespace CupheadOnline.UI
                 Add("BACK",()=>Open(Page.Join),true);
             } else if(page==Page.Address) {
                 Add("",()=>editing=!editing,true);
-                Add("PASTE IP",()=>{string pasted=(GUIUtility.systemCopyBuffer??"").Trim();Overlay.ValidateEndpoint(pasted);address=pasted;});
+                Add("PASTE IP",()=>{string pasted=(GUIUtility.systemCopyBuffer??"").Trim();Overlay.ValidateEndpoint(pasted);PathProbe.Clear();address=pasted;});
                 Add("CONNECT AS P"+joinSlot,()=>{Overlay.JoinEndpoint(address,joinSlot);Open(Page.Guest);});
-                Add("BACK",()=>Open(Page.Join));
-                Add("Host base IP:port - P3 uses the next UDP port",null,true);
+                Add("TEST CONNECTION",()=>Overlay.Probe(address,joinSlot),true);
+                Add("BACK",()=>Open(Page.Join),true);
+                Add("",null,true);
             } else if(page==Page.Guest) {
                 Add("",null,true);Add("LOBBY / CHARACTERS",()=>{Close();Overlay.Visible=true;});
                 Add("CANCEL CONNECTION",()=>{Session.Stop("you disconnected");Open(Page.Join);});
             }
             while(selected<entries.Count-1 && entries[selected].Action==null)selected++;
-            while(rows.Count<entries.Count+1)rows.Add(Clone(""));
+            while(rows.Count<entries.Count+1) {
+                Text row=Clone("");
+                // The title artwork has bright highlights behind the bottom two rows.
+                var outline=row.GetComponent<UnityEngine.UI.Outline>() ?? row.gameObject.AddComponent<UnityEngine.UI.Outline>();
+                outline.effectColor=new Color(0,0,0,.9f);
+                outline.effectDistance=new Vector2(2,-2);
+                outline.useGraphicAlpha=false;
+                rows.Add(row);
+            }
             if(layout) {
-                // A layout group must see only the active submenu rows, in action order.
-                foreach(Text row in rows)row.transform.SetAsLastSibling();
+                // Put connection feedback above the choices on the dark part of the backdrop.
+                if(page==Page.Address)rows[5].transform.SetAsLastSibling();
+                for(int i=0;i<rows.Count;i++)
+                    if(page!=Page.Address || i!=5)rows[i].transform.SetAsLastSibling();
             }
         }
         private static int RoomIndex()
@@ -241,7 +255,7 @@ namespace CupheadOnline.UI
         private static void JoinThird(){JoinRoom(3);}
         private static void Render()
         {
-            if(page==Page.Host)entries[2].Label="LIST ON LAN / RADMIN - "+(Plugin.ListRoom.Value?"ON":"OFF");
+            if(page==Page.Host)entries[2].Label=RoomAccess.Locked?"ROOM LOCKED - HIDDEN":"LIST ON LAN / RADMIN - "+(Plugin.ListRoom.Value?"ON":"OFF");
             if(page==Page.Search) {
                 int index=RoomIndex();
                 if(index<0) {
@@ -265,6 +279,7 @@ namespace CupheadOnline.UI
                 }
                 if(entries[selected].Action==null)MoveSilently();
             }
+            if(page==Page.Address)entries[5].Label=PathProbe.Result??"Host base IP:port - P3 uses the next UDP port";
             if(page==Page.Address)entries[0].Label=(editing?"> ":"IP: ")+(address.Length==0?"ENTER ADDRESS":address)+(editing && (Time.unscaledTime%1)<.5f?"_":"");
             if(page==Page.Guest)entries[0].Label=Session.Status;
             for(int i=0;i<rows.Count;i++) {
@@ -272,10 +287,12 @@ namespace CupheadOnline.UI
                 row.gameObject.SetActive(i<entries.Count || feedback);
                 if(!row.gameObject.activeSelf)continue;
                 bool small=feedback || entries[i].Small;
-                row.fontSize=Mathf.Max(12,Mathf.RoundToInt(template.fontSize*(small?.55f:1)));
+                bool status=page==Page.Address && i==5;
+                row.fontSize=Mathf.Max(12,Mathf.RoundToInt(template.fontSize*(small?.72f:1)));
                 row.text=feedback?error:entries[i].Label;
-                row.color=feedback?new Color(1,.55f,.4f):(Color)(i==selected?selectedColor:normalColor).GetValue(screen);
-                if(!layout)row.rectTransform.anchoredPosition=first+step*i;
+                row.color=feedback?new Color(1,.65f,.5f):status?new Color(1,.85f,.5f):
+                    i==selected?(Color)selectedColor.GetValue(screen):new Color(.71f,.68f,.63f);
+                if(!layout)row.rectTransform.anchoredPosition=first+step*(status?-1:i);
             }
         }
         private static void Back()
@@ -294,6 +311,7 @@ namespace CupheadOnline.UI
             bool menuButtons=!paste && string.IsNullOrEmpty(typed);
             if(LocalSettings.NativeBackDown || (menuButtons && Press(CupheadButton.Cancel))) {Back();RenderIfOpen();return;}
             if(editing) {
+                string previous=address;
                 if(paste)
                     Try(()=>{string pasted=(GUIUtility.systemCopyBuffer??"").Trim();Overlay.ValidateEndpoint(pasted);address=pasted;});
                 else foreach(char c in typed) {
@@ -301,6 +319,7 @@ namespace CupheadOnline.UI
                     else if(c=='\n'||c=='\r'){editing=false;break;}
                     else if(address.Length<253 && (char.IsLetterOrDigit(c)||c=='.'||c==':'||c=='-'||c=='/'))address+=c;
                 }
+                if(address!=previous)PathProbe.Clear();
                 if(menuButtons && Press(CupheadButton.Accept))editing=false;
                 RenderIfOpen();return;
             }

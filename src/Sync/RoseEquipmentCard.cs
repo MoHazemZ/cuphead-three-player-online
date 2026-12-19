@@ -85,7 +85,9 @@ namespace CupheadOnline.Sync
         private static readonly FieldInfo mugChaos=AccessTools.Field(typeof(MapEquipUICard),"mugmanChaos");
         private static readonly FieldInfo cupSecond=AccessTools.Field(typeof(MapEquipUICard),"cuphead2POverlay");
         private static readonly FieldInfo mugFirst=AccessTools.Field(typeof(MapEquipUICard),"mugman1POverlay");
-        private struct Plate {public Image image;public Sprite originalOverride;public bool enabled,background;}
+        private float firstShown;
+        private void OnEnable(){firstShown=Time.unscaledTime;}
+        private struct Plate {public Image image,expression;public Sprite originalOverride;public bool enabled,background;}
         private readonly List<Plate> plates=new List<Plate>();
         internal void Initialize(AbstractMapEquipUICardSide owner)
         {
@@ -185,6 +187,20 @@ namespace CupheadOnline.Sync
                     plates[i]=plate;
                 }
                 if(plate.background) {
+                    bool portrait=replace && MercyArt.Portrait(0)!=null;
+                    if(portrait && plate.expression==null) {
+                        // Stay on the actual native front plate. Its mask, animation,
+                        // order and scaling also apply while the book turns over.
+                        var face=Element("Mercy expression",plate.image.transform,new Vector2(.102f,.273f),new Vector2(.898f,.886f));
+                        plate.expression=face.gameObject.AddComponent<Image>();plate.expression.raycastTarget=false;plates[i]=plate;
+                    }
+                    if(plate.expression!=null) {
+                        if(plate.expression.enabled!=portrait)plate.expression.enabled=portrait;
+                        if(portrait) {
+                            var cel=MercyArt.Portrait(Time.unscaledTime-firstShown);
+                            if(plate.expression.sprite!=cel)plate.expression.sprite=cel;
+                        }
+                    }
                     if(replace) {
                         if(plate.image.overrideSprite!=RoseEquipmentCard.FrontArtwork)plate.image.overrideSprite=RoseEquipmentCard.FrontArtwork;
                     } else plate.image.overrideSprite=plate.originalOverride;

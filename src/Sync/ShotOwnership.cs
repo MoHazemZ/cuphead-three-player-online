@@ -59,7 +59,7 @@ namespace CupheadOnline.Sync
         }
         internal static T Mark<T>(T result,object source) where T:Component
         {
-            if(result==null || Session.Role==Role.None)return result;
+            if(result==null || (Session.Role==Role.None && !MercyEffects.Pink))return result;
             var projectile=result as AbstractProjectile;
             if(projectile!=null && !projectile.CompareTag("PlayerProjectile"))return result;
             byte owner=Player(source);

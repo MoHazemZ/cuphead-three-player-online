@@ -1,0 +1,421 @@
+{
+  "version": "0.9.0",
+  "protocol": 11,
+  "game": "Windows GOG 1.3.4 x64 with DLC, Unity 2017.4.9f1 and BepInEx 5.4.23.5",
+  "scope": "Scripted local Unity processes, temporary save copies and a loopback UDP relay. No separate PCs, physical input, real Radmin or Steam play.",
+  "archives": {
+    "Cuphead-3P-0.9.0-Copy-Paste.zip": "a99bc92431fd9b6130042667accbf9e1bc019523ad7361d543e8cd948f960ea8",
+    "Cuphead-3P-0.9.0-Copy-Paste.rar": "5e3b14f1992f626a9da4432f7e2faaf79eb1a267d08c14ea659a0b7755ac7d4c"
+  },
+  "mod_sha256": "23407bf238904a5893e5b2801d0a00b58961e73dcf9a150fd32285fd0e4673a2",
+  "automated": {
+    "session_assertions": 276,
+    "protocol_floats": 100016,
+    "protocol_strings": 13,
+    "protocol_messages": 229,
+    "udp_checks": 73,
+    "runtime_metadata_checks": 36
+  },
+  "scripted": {
+    "passed": 13,
+    "logs": 31,
+    "screenshots": 214,
+    "runs": {
+      "trio-discovery90b": {
+        "scenario": "Private discovery, guest connection tests, live map join",
+        "passed": true,
+        "screenshots": 7,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 799,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 4829,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "3": {
+            "job_temp_alloc": 1812,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "duodelay90-b": {
+        "scenario": "Impaired UDP, guest return, new scene and stale load handling",
+        "passed": true,
+        "screenshots": 4,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 1233,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 9065,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "trio-90e": {
+        "scenario": "Approval, protected pause and recovery, character effects and shared results",
+        "passed": true,
+        "screenshots": 43,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 1532,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 7511,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "3": {
+            "job_temp_alloc": 6799,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "clean-install90": {
+        "scenario": "Fresh ZIP install, title menu, defaults, diagnostic redaction",
+        "passed": true,
+        "screenshots": 5,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 826,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "duo-stone90b": {
+        "scenario": "Whetstone timing for P1, card and win",
+        "passed": true,
+        "screenshots": 50,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 414,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 2089,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "trio-aim90": {
+        "scenario": "Ground aim directions, player marker and plane mode",
+        "passed": true,
+        "screenshots": 6,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 1674,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 3341,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "3": {
+            "job_temp_alloc": 5929,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "trio-boss90": {
+        "scenario": "Difficulty controls and Ready",
+        "passed": true,
+        "screenshots": 16,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 3441,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 11426,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "3": {
+            "job_temp_alloc": 10681,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "title90": {
+        "scenario": "Selector directions, text entry and Back",
+        "passed": true,
+        "screenshots": 1,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 242,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "duo-guest90": {
+        "scenario": "P2 Whetstone, revival and damage credit",
+        "passed": true,
+        "screenshots": 18,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 191,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 757,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "trio-guest90": {
+        "scenario": "P3 Whetstone, revival and damage credit",
+        "passed": true,
+        "screenshots": 27,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 1621,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 4169,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "3": {
+            "job_temp_alloc": 4946,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "trio-earned90b": {
+        "scenario": "Root Pack boss clear and statistics",
+        "passed": true,
+        "screenshots": 14,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 504,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 2825,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "3": {
+            "job_temp_alloc": 146,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "trio-dlc90b": {
+        "scenario": "DLC card, shop, separate purchases and exits",
+        "passed": true,
+        "screenshots": 21,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 1441,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 3672,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "3": {
+            "job_temp_alloc": 4105,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      },
+      "duo-dlcreturn90": {
+        "scenario": "Rejoin on DLC boss transition with Whetstone and countdown",
+        "passed": true,
+        "screenshots": 2,
+        "unity_logs": {
+          "1": {
+            "job_temp_alloc": 1035,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          },
+          "2": {
+            "job_temp_alloc": 2909,
+            "missing_script": 5,
+            "input_layout": 1,
+            "bepinex_warnings": 0
+          }
+        }
+      }
+    }
+  },
+  "observations": {
+    "guest_whetstone_frames_per_view": {
+      "P2": [
+        8,
+        8
+      ],
+      "P3": [
+        8,
+        8,
+        8
+      ]
+    },
+    "root_pack": {
+      "players": [
+        "Mercy",
+        "Cuphead",
+        "Mugman"
+      ],
+      "boss_percent": [
+        26,
+        28,
+        46
+      ],
+      "invincibility": true
+    },
+    "dlc_balances": [
+      [
+        5,
+        5,
+        3
+      ],
+      [
+        1,
+        5,
+        3
+      ],
+      [
+        1,
+        5,
+        0
+      ]
+    ],
+    "relay": {
+      "total": 29156,
+      "discarded": 948,
+      "spikes": 266,
+      "forwarded": 28208
+    }
+  },
+  "frame_pacing": {
+    "setup": "Two 960 x 600 hidden windows on one PC in Glumstone. VSync off. No simulated loss. Three 45 second periods. Exclude the first five seconds of each. A target of -1 means uncapped. These are temporary test settings.",
+    "players": {
+      "1": [
+        {
+          "target": 60,
+          "seconds": 40.013,
+          "frames": 2413,
+          "fps": 60.31,
+          "job_warnings": 0,
+          "warnings_per_thousand_frames": 0.0,
+          "managed_max_mib": 87.91,
+          "peak_pending": 1
+        },
+        {
+          "target": -1,
+          "seconds": 40.007,
+          "frames": 7226,
+          "fps": 180.62,
+          "job_warnings": 2223,
+          "warnings_per_thousand_frames": 307.64,
+          "managed_max_mib": 87.2,
+          "peak_pending": 0
+        },
+        {
+          "target": 60,
+          "seconds": 40.004,
+          "frames": 2412,
+          "fps": 60.29,
+          "job_warnings": 0,
+          "warnings_per_thousand_frames": 0.0,
+          "managed_max_mib": 85.01,
+          "peak_pending": 1
+        }
+      ],
+      "2": [
+        {
+          "target": 60,
+          "seconds": 40.002,
+          "frames": 2413,
+          "fps": 60.32,
+          "job_warnings": 0,
+          "warnings_per_thousand_frames": 0.0,
+          "managed_max_mib": 101.98,
+          "peak_pending": 0
+        },
+        {
+          "target": -1,
+          "seconds": 40.003,
+          "frames": 14046,
+          "fps": 351.12,
+          "job_warnings": 5085,
+          "warnings_per_thousand_frames": 362.02,
+          "managed_max_mib": 93.03,
+          "peak_pending": 0
+        },
+        {
+          "target": 60,
+          "seconds": 40.009,
+          "frames": 2415,
+          "fps": 60.36,
+          "job_warnings": 0,
+          "warnings_per_thousand_frames": 0.0,
+          "managed_max_mib": 96.14,
+          "peak_pending": 0
+        }
+      ]
+    }
+  }
+}

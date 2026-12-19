@@ -24,6 +24,7 @@ namespace CupheadOnline.Sync
             public bool Visible;
             public int FullSends;   // > 0: send all fields
             public int SeenFrame;
+            public uint ForSecond,ForThird;
         }
 
         public static readonly HostAssetTable<Sprite> Sprites = new HostAssetTable<Sprite>(AssetKeys.SpriteWithAtlas, MsgType.SpriteDef);
@@ -51,6 +52,45 @@ namespace CupheadOnline.Sync
         /// <summary>Send at most every N frames (1 = every frame). Configurable for slow links.</summary>
         public static int SendInterval = 1;
 
+        // Select by native controller. An existing P3 keeps its traffic policy
+        // after promotion. Overrides last for this room only.
+        internal static readonly int[] Pace=new int[4];
+        private static readonly SnapshotStream stream2=new SnapshotStream(),stream3=new SnapshotStream();
+        private static bool split;
+        internal static int Interval(int native)
+        {
+            int value=Pace[native];
+            if(value==0)return Math.Max(1,SendInterval);
+            if(value<=3)return value;
+            var link=native==2?Session.Connection:Session.ThirdConnection;
+            return Math.Max(Math.Max(1,SendInterval),link==null?1:link.SuggestedInterval);
+        }
+        private sealed class SnapshotStream
+        {
+            private readonly NetWriter batch=new NetWriter(1400);
+            private Connection link;
+            private bool due;
+            private void Header(){batch.Reset();batch.U16(sceneSerial);batch.U32(frame);}
+            internal void Begin(Connection connection,int interval)
+            {
+                link=connection;due=frame%interval==0;Header();
+            }
+            internal void Add(ushort id,ref SpriteState state,uint changed,ref uint pending,bool urgent)
+            {
+                if(link==null){pending=0;return;}
+                // Accumulate dirty fields, never whole obsolete snapshots. On
+                // the next scheduled frame send their current values together.
+                pending|=changed;
+                if(pending==0 || (!due && !urgent))return;
+                int before=batch.Length;
+                batch.VarU(id);batch.VarU(pending);state.Write(batch,pending);pending=0;
+                if(batch.Length<=link.MaxUnreliablePayload)return;
+                int length=batch.Length-before;
+                batch.Length=before;Send();Header();batch.Bytes(batch.Buffer,before,length);
+            }
+            private void Send(){if(link!=null && batch.Length>6)link.SendLocal(MsgType.Snapshot,batch);}
+            internal void Flush(){Send();link=null;}
+        }
         private static readonly NetWriter chunk = new NetWriter(1400);
         private static readonly List<ushort> despawns = new List<ushort>();
         private static readonly List<int> scratchKeys = new List<int>();
@@ -124,6 +164,8 @@ namespace CupheadOnline.Sync
             PrepareJoin();
         }
 
+        internal static void ResendScene(){if(active)PrepareJoin();}
+
         private static void PrepareJoin()
         {
             // Joining peers need the definitions. Keep the existing peer's
@@ -156,6 +198,7 @@ namespace CupheadOnline.Sync
 
         public static void OnSessionEnded()
         {
+            Array.Clear(Pace,0,Pace.Length);split=false;
             if (!active) return;
             active = false;
             GhostWatch.Reset();UI.PartyHud.Reset();UI.TeamResults.Reset();
@@ -206,7 +249,15 @@ namespace CupheadOnline.Sync
             UI.TeamResults.Send(connection,sceneSerial,activeScene.name);
             AudioSync.FlushBatch(connection);
             frame++;
-            if (SendInterval > 1 && frame % SendInterval != 0) return;
+            int second=Interval(2),third=Interval(3);
+            bool separate=(Session.SecondConnected && second!=SendInterval) || (Session.ThirdConnected && third!=SendInterval);
+            if(split!=separate) {
+                split=separate;
+                foreach(var item in renderers.Values){item.ForSecond=item.ForThird=0;if(item.Visible)item.FullSends=3;}
+            }
+            if(split) {
+                if((!Session.SecondConnected || frame%second!=0) && (!Session.ThirdConnected || frame%third!=0))return;
+            } else if (SendInterval > 1 && frame % SendInterval != 0) return;
             if (activeScene.name != sceneName) return; // mid-load
 
             int required = Camera.allCamerasCount;
@@ -222,6 +273,10 @@ namespace CupheadOnline.Sync
                 frameCupheadCameras[i] = frameCameras[i].GetComponent<AbstractCupheadCamera>() != null;
             CollectSceneObjects(activeScene);
             MaterialSync.BeginHostFrame(frame);
+            if(split) {
+                stream2.Begin(Session.SecondConnected?Session.Connection:null,second);
+                stream3.Begin(Session.ThirdConnected?Session.ThirdConnection:null,third);
+            }
             CaptureRenderers(connection, activeScene);
             if (Time.unscaledTime - lastDiag > 5f)
             {
@@ -297,7 +352,8 @@ namespace CupheadOnline.Sync
             // Defs go out (reliable) in the same flush as the snapshot that needs them.
             Sprites.FlushDefs(connection);
             Materials.FlushDefs(connection);
-            EndChunk(connection, rendererChunkCount);
+            if(split){stream2.Flush();stream3.Flush();}
+            else EndChunk(connection, rendererChunkCount);
 
             // Hidden or destroyed renderers.
             despawns.Clear();
@@ -306,7 +362,7 @@ namespace CupheadOnline.Sync
             {
                 Tracked<SpriteState> t = kv.Value;
                 if (t.SeenFrame == seen) continue;
-                if (t.Visible) { t.Visible = false; despawns.Add(t.Id); }
+                if (t.Visible) { t.Visible = false; t.ForSecond=t.ForThird=0; despawns.Add(t.Id); }
                 if (seen - t.SeenFrame > 600) scratchKeys.Add(kv.Key); // long gone: recycle
             }
             for (int i = 0; i < scratchKeys.Count; i++)
@@ -329,11 +385,17 @@ namespace CupheadOnline.Sync
             t.SeenFrame = seen;
             uint mask;
             if (!t.Visible) { t.Visible = true; t.FullSends = 3; }
+            bool urgent=t.FullSends>0;
             if (t.FullSends > 0) { t.FullSends--; mask = SpriteState.All; }
             else mask = t.Id % 30 == refreshCursor ? SpriteState.All : st.Diff(ref t.Last);
             // Periodic full refreshes repair fields lost over UDP even while other fields keep changing.
             // Keep the transmitted baseline so small cumulative movements still cross the diff threshold.
             t.Last.Merge(ref st, mask);
+            if(split) {
+                stream2.Add(t.Id,ref st,mask,ref t.ForSecond,urgent);
+                stream3.Add(t.Id,ref st,mask,ref t.ForThird,urgent);
+                return;
+            }
             if (mask == 0) return;
             int before = chunk.Length;
             chunk.VarU(t.Id);

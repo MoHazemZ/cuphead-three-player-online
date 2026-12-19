@@ -1,6 +1,16 @@
-# Changes from v0.7.4 to v0.8.9
+# Changes from v0.7.4 to v0.9.0
 
-v0.8.9 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+v0.9.0 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+
+## v0.9.0 — Mercy's ki scythe and online rooms
+
+- Mercy folds his arms, animates on the plum equipment card and celebrates with a rose-pink energy scythe. His Whetstone spin uses eight new drawings. Boss entrances, defeats and revivals have their own effects. F11 includes optional pink shot glow. Keep the same powers, damage, weapon names and timing.
+- Hosts can choose a three-second countdown after the last pause closes and a temporary hold if a guest drops out of a fight. The native pause menu can interrupt the countdown. Both switches start off.
+- Add room passwords, host approval, a lock that hides the listing, and a temporary reconnect ticket. Access settings last for the room. Use a trusted network.
+- Test the selected IP port before joining. Review the last 30 seconds of replies, timing variation and missed checks in F8. Save the history with local F9 diagnostics.
+- Adjust P2 and P3 sprite update rates separately. Auto is opt-in. Guests can turn on short movement smoothing for teammates in F11. The receiving player requests a current scene after delays during a transition.
+- Add a boss damage share column to optional team statistics. Move multiplayer results labels clear of the stats table.
+- Protocol 11 requires everyone to update together. The four new sheets are included in the full download.
 
 ## v0.8.9 — Room recovery, menu input and rendering
 

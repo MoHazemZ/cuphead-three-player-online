@@ -63,6 +63,9 @@ public static class SeatPeer
         UnityEngine.Time.realtimeSinceStartup=UnityEngine.Time.unscaledTime=(float)clock.Elapsed.TotalSeconds;
         switch(command)
         {
+            case "probe":PathProbe.Begin("127.0.0.1",n,2);break;
+            case "probe-state":return PathProbe.Busy?"busy":PathProbe.Result;
+            case "lock":RoomAccess.Configure("",false,n!=0);break;
             case "host":
                 basePort=n;Session.StartHostThree(()=>new Loopback(n,true),()=>new Loopback(n+1,true),"Host");break;
             case "second": Session.StartClient(()=>new Loopback(n,false),"Second",2);break;
@@ -74,7 +77,7 @@ public static class SeatPeer
                 break;
             case "skip":skipWelcome=true;break;
             case "tick":
-                Session.PreUpdate();Session.PostUpdate();
+                PathProbe.Tick();Session.PreUpdate();Session.PostUpdate();
                 if(Plugin.Log.Errors.Count!=0)throw new Exception(String.Join(" ",Plugin.Log.Errors));
                 break;
             case "loss":Connection.TestDropUntil=DateTime.UtcNow.AddSeconds(n).Ticks;break;

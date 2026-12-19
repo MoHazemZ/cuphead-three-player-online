@@ -14,7 +14,7 @@ namespace CupheadOnline.Net
     ///   flags(u8: bit0 reliable) [seq u16 if reliable] type(u8) length(u16) payload
     /// Reliable messages are delivered in order exactly once; unreliable ones best-effort.
     /// </summary>
-    public sealed class Connection : IDisposable
+    public sealed partial class Connection : IDisposable
     {
         public const int MaxReliablePayload = 1000;
         private const int MessageOverhead = 6;
@@ -114,8 +114,19 @@ namespace CupheadOnline.Net
         }
 
         /// <summary>Reply only to an unestablished opener, using its generation so the joining client can read Reject.</summary>
-        public void RejectHello(NetWriter payload)
+        public void RejectHello(NetWriter payload) {ReplyHello(MsgType.Reject,payload);}
+
+        internal void UpdateHello(NetWriter payload)
         {
+            if(disposed || !awaitingWelcome || payload.Length>MaxReliablePayload)return;
+            var head=unacked.First;
+            if(head==null || head.Value.Seq!=0 || head.Value.Type!=MsgType.Hello)return;
+            head.Value.Payload=payload.ToArray();head.Value.LastSent=-1;head.Value.Interval=0;
+        }
+
+        internal void ReplyHello(MsgType type,NetWriter payload)
+        {
+            if(type!=MsgType.Reject && type!=MsgType.Admission)throw new ArgumentException("Invalid admission reply");
             if(disposed || !dispatchingHello)throw new InvalidOperationException("A live reliable Hello is required");
             // Reply to this opener only. Never put a reject in the listening seat's
             // sequence space. A retried Hello gets the same sequence-zero reply.
@@ -123,7 +134,7 @@ namespace CupheadOnline.Net
             BeginDatagram(1, 0, receivingHelloGeneration);
             datagram.U8(1);
             datagram.U16(0);
-            datagram.U8((byte)MsgType.Reject);
+            datagram.U8((byte)type);
             datagram.U16((ushort)payload.Length);
             datagram.Bytes(payload.Buffer, 0, payload.Length);
             EmitDatagram();
@@ -167,16 +178,21 @@ namespace CupheadOnline.Net
         /// <summary>Queues an unreliable message for the next Flush. Payload bytes are copied.</summary>
         public void SendUnreliable(MsgType type, NetWriter payload)
         {
+            SendLocal(type,payload);
+            if (MirrorWorldTo != null && IsWorldMessage(type)) MirrorWorldTo.SendUnreliable(type, payload);
+        }
+        internal void SendLocal(MsgType type,NetWriter payload)
+        {
             if (disposed) return;
             int offset = queuedPayload.Length;
             queuedPayload.Bytes(payload.Buffer, 0, payload.Length);
             unreliable.Add(new Queued { Type = type, Offset = offset, Length = payload.Length });
-            if (MirrorWorldTo != null && IsWorldMessage(type)) MirrorWorldTo.SendUnreliable(type, payload);
         }
 
         private static bool IsWorldMessage(MsgType type)
         {
-            return type != MsgType.PersonalCard && type != MsgType.CardAction &&
+            return type!=MsgType.Admission && type!=MsgType.Intermission && type!=MsgType.SceneRequest &&
+                type != MsgType.PersonalCard && type != MsgType.CardAction &&
                 type != MsgType.Hello && type != MsgType.Welcome && type != MsgType.Reject &&
                 type != MsgType.SeatOrder && type != MsgType.Bye && type != MsgType.Input && type != MsgType.SceneReady &&
                 type != MsgType.Ping && type != MsgType.Pong && type != MsgType.PrivatePause;
@@ -226,7 +242,7 @@ namespace CupheadOnline.Net
                         int first=Protocol.HeaderSize,start=first+6;
                         if(length<start || data[first]!=1 || data[first+1]!=0 || data[first+2]!=0)continue;
                         MsgType kind=(MsgType)data[first+3];
-                        if(kind!=MsgType.Welcome && kind!=MsgType.Reject)continue;
+                        if(kind!=MsgType.Welcome && kind!=MsgType.Reject && kind!=MsgType.Admission)continue;
                         int size=data[first+4] | data[first+5]<<8;
                         if(size>length-start)throw new FormatException("truncated handshake response");
                         dispatchingHandshake=true;
@@ -388,6 +404,7 @@ namespace CupheadOnline.Net
                 {
                     if (probes[i] != sent || answered[i]) continue;
                     answered[i] = true;
+                    lag[i]=(int)Math.Round(sample*1000);
                     LatestRttSeconds = sample;
                     RttSeconds = RttSeconds * 0.85 + sample * 0.15;
                     break;
@@ -416,8 +433,8 @@ namespace CupheadOnline.Net
 
         // Account for one round-trip probe per second. Give late responses three
         // seconds before counting a miss and never interpret a duplicate as a new success.
-        private readonly double[] probes=new double[20];
-        private readonly bool[] answered=new bool[20];
+        private readonly double[] probes=new double[HistorySize];
+        private readonly bool[] answered=new bool[HistorySize];
         private int nextProbe;
         private double lastPing;
         internal double Silence {get {return lastReceive>0?Now-lastReceive:0;}}
@@ -425,7 +442,7 @@ namespace CupheadOnline.Net
         {
             get {
                 int samples=0,missed=0;double cutoff=Now-3;
-                for(int i=0;i<probes.Length;i++)if(probes[i]>0 && probes[i]<=cutoff) {
+                for(int i=0;i<probes.Length;i++)if(probes[i]>0 && probes[i]<=cutoff && probes[i]>cutoff+3-HistorySize) {
                     samples++;if(!answered[i])missed++;
                 }
                 return samples==0?-1:(100*missed+samples/2)/samples;
@@ -437,6 +454,7 @@ namespace CupheadOnline.Net
         {
             if (disposed || !transport.HasPeer) return;
             double now = Now;
+            Assess(now);
             if (now - lastPing > 1.0)
             {
                 lastPing = now;

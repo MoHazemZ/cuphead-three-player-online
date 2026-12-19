@@ -67,7 +67,17 @@ class SeatRun
         try
         {
             int port=Port();
-            host("host",port);second("second",port);third("third",port);
+            host("host",port);
+            second("probe",port);third("probe",port+1);
+            Poll("preflight",()=>second("probe-state")!="busy" && third("probe-state")!="busy");
+            Require(second("probe-state").Contains("10/10") && third("probe-state").Contains("10/10"),"UDP probe reply on both sockets");
+            Require(host("either")=="False/False/False/False","probes must not claim either seat");
+            host("lock",1);second("probe",port);
+            Poll("locked preview",()=>second("probe-state")!="busy");
+            Require(second("probe-state").Contains("No reply"),"locked room does not respond to public tests");
+            host("lock",0);
+            Console.WriteLine("PASS UDP preflight, both ports, no slot adoption, locked listener");
+            second("second",port);third("third",port);
             Poll("initial joins",()=>host("either")=="True/True/False/False"&&host("queues")=="0/0");
             VerifyInputs(0);
             int expected=0;

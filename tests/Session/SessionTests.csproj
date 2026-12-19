@@ -8,5 +8,8 @@
     <Compile Include="../../src/Net/Protocol.cs" Link="Production/Protocol.cs" />
     <Compile Include="../../src/Net/Connection.cs" Link="Production/Connection.cs" />
     <Compile Include="../../src/Net/Session.cs" Link="Production/Session.cs" />
+    <Compile Include="../../src/Net/RoomAccess.cs" Link="Production/RoomAccess.cs" />
+    <Compile Include="../../src/Net/Intermission.cs" Link="Production/Intermission.cs" />
+    <Compile Include="../../src/Net/LinkHealth.cs" Link="Production/LinkHealth.cs" />
   </ItemGroup>
 </Project>

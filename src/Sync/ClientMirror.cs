@@ -16,7 +16,7 @@ namespace CupheadOnline.Sync
     /// sends: SpriteRenderers, SpriteMasks, cameras, UGUI graphics (with mask clipping) and runtime material
     /// parameters. Its own controller input goes to the host as player 2.
     /// </summary>
-    public static class ClientMirror
+    public static partial class ClientMirror
     {
         public static bool Mirroring { get; private set; }
         public static ushort LoadedSerial { get; private set; }
@@ -103,6 +103,9 @@ namespace CupheadOnline.Sync
             public SpriteMask Mask;     // KindMask
             public byte BuiltKind = 255;
             public SpriteState St;
+            public Vector3 Start,Goal;
+            public float Begin,Duration,LastMove;
+            public bool Moving;
             public uint LastFrame;
             public uint DespawnFrame;
             public bool Shown;
@@ -161,7 +164,7 @@ namespace CupheadOnline.Sync
 
         public static void OnConnected()
         {
-            Mirroring = true;
+            Mirroring = true;returnToTitle=false;AwaitScene();
             RemoteInput.BlockLocalGame = true;
             GhostWatch.Reset();UI.BossBar.Reset();UI.PartyHud.Reset();UI.TeamResults.Reset();
             LoadedSerial = 0;
@@ -190,6 +193,7 @@ namespace CupheadOnline.Sync
 
         public static void OnReconnected()
         {
+            AwaitScene();
             if (previousView != null)
             {
                 // A second outage can happen before the first rebuild finishes.
@@ -288,7 +292,7 @@ namespace CupheadOnline.Sync
             if (root != null) UnityEngine.Object.Destroy(root);
             root = null;
             ClearAssets();
-            loadPending = Loading = false;
+            waitingForScene=loadPending = Loading = false;loadingSerial=0;
             LoadedSerial = targetSerial = 0;
             LoadedScene = targetScene = null;
             // The local scene is frozen: return to the title screen so the game is usable again.
@@ -341,6 +345,7 @@ namespace CupheadOnline.Sync
 
         private static void ResetTracking()
         {
+            moving.Clear();
             sprites.Clear();
             spriteUpdates.Clear();
             uiUpdates.Clear();
@@ -360,13 +365,18 @@ namespace CupheadOnline.Sync
         {
             RemoteInput.SampleAndSend(connection);
 
-            if (loadPending && !SceneLoader.CurrentlyLoading && AssetBundleLoader.loadCounter==0) StartLoad();
+            SceneWatch(connection);
+            if(!Mirroring)return;
+            AdvancePlayers();
 
             RefreshAssets();
 
             MaterialSync.Update();
             if (MaterialSync.Rebind.Count > 0) RebindMaterials();
-            if (previousView != null && ReplacementReady()) FinishReconnect();
+            if (previousView != null && ReplacementReady()) {
+                FinishReconnect();
+                SendReady();
+            }
 
             foreach (MirrorCamera c in cameras.Values)
             {
@@ -540,7 +550,9 @@ namespace CupheadOnline.Sync
             r.Bool(); // host multiplayer flag
             if (serial == 0 || string.IsNullOrEmpty(scene) || r.Remaining != 0)
                 throw new FormatException("Invalid scene");
-            if (Loading && serial == targetSerial && scene == targetScene) return;
+            if (!waitingForScene && (Loading || previousView!=null) && serial == targetSerial && scene == targetScene) return;
+            waitingForScene=false;
+            attempts=requests=0;retryAt=Time.realtimeSinceStartup;requestAt=retryAt+7f;
             targetSerial = serial;
             targetScene = scene;
             targetLevel = level;
@@ -551,9 +563,7 @@ namespace CupheadOnline.Sync
                 // Only a reconnect is rebuilding behind the previous picture.
                 if (previousView != null) previousView.SameScene = true;
                 loadPending = false;
-                NetWriter ready = new NetWriter(4);
-                ready.U16(LoadedSerial);
-                if (Session.Connection != null) Session.Connection.SendReliable(MsgType.SceneReady, ready);
+                if(previousView==null)SendReady();
                 return;
             }
             ClearMirror();
@@ -565,6 +575,8 @@ namespace CupheadOnline.Sync
         private static void StartLoad()
         {
             loadPending = false;
+            loadingSerial=targetSerial;attempts++;
+            retryAt=Time.realtimeSinceStartup+8f;
             Plugin.Log.LogInfo("Loading host scene " + targetScene);
             try
             {
@@ -576,7 +588,9 @@ namespace CupheadOnline.Sync
             }
             catch (Exception ex)
             {
-                Plugin.Log.LogError("Could not load " + targetScene + ": " + ex);
+                loadPending=true;
+                retryAt=Time.realtimeSinceStartup+attempts;
+                Plugin.Log.LogWarning("Retrying host scene "+targetScene+" after load error: "+ex.Message);
             }
             finally
             {
@@ -589,7 +603,13 @@ namespace CupheadOnline.Sync
             if (!Mirroring || scene.name == HostSync.LoadHelperScene || UI.NativeShop.IsPrivate(scene,mode)) return;
             // Every scene that loads while mirroring is frozen, even a stale one the host has already left.
             Freeze(scene);
-            if (scene.name != targetScene) return;
+            // A newer order can be for the very same level (retry). Never bind
+            // that new serial to a load started by the discarded connection.
+            if(waitingForScene || scene.name!=targetScene || (loadingSerial!=0 && loadingSerial!=targetSerial)) {
+                if(!waitingForScene && Loading){loadPending=true;retryAt=Time.realtimeSinceStartup+.15f;}
+                return;
+            }
+            loadingSerial=0;attempts=0;
             loadPending = false;
             ReleaseSceneAssets();
             Sprites.Invalidate();
@@ -601,12 +621,7 @@ namespace CupheadOnline.Sync
             LoadedScene = scene.name;
             Loading = false;
             AudioSync.FlushWaiting(LoadedSerial);
-            if (Session.Connection != null)
-            {
-                NetWriter ready = new NetWriter(4);
-                ready.U16(LoadedSerial);
-                Session.Connection.SendReliable(MsgType.SceneReady, ready);
-            }
+            SendReady();
             Plugin.Log.LogInfo("Mirroring host scene " + scene.name);
         }
 
@@ -704,14 +719,22 @@ namespace CupheadOnline.Sync
             {
                 MirrorSprite s;
                 if (!sprites.TryGetValue(update.Id, out s)) sprites[update.Id] = s = new MirrorSprite();
+                uint mask=update.Mask;
+                // A pooled renderer can become a local sprite or a projectile
+                // without moving. Retire any pending eased pose immediately.
+                if(s.Moving && (s.St.Owner!=update.State.Owner || s.St.Presentation!=update.State.Presentation)) {
+                    s.Duration=s.LastMove=0;
+                    mask|=SpriteState.PosXY;
+                }
                 s.St = update.State;
                 s.LastFrame = frame;
-                Apply(s, update.Mask);
+                Apply(s, mask);
             }
         }
 
         private static void Apply(MirrorSprite s, uint mask)
         {
+            bool fresh=!s.Shown || s.Go==null || s.BuiltKind!=s.St.Kind;
             if (s.Go == null || s.BuiltKind != s.St.Kind)
             {
                 if (s.Go != null) UnityEngine.Object.Destroy(s.Go);
@@ -728,7 +751,7 @@ namespace CupheadOnline.Sync
             if (!s.Shown) { s.Go.SetActive(true); s.Shown = true; }
             Transform t = s.Go.transform;
             SpriteState st = s.St;
-            if ((mask & (SpriteState.PosXY | SpriteState.PosZ)) != 0) t.position = new Vector3(st.X, st.Y, st.Z);
+            if ((mask & (SpriteState.PosXY | SpriteState.PosZ)) != 0) Position(s,t,st,fresh);
             if ((mask & SpriteState.Rot) != 0) t.eulerAngles = st.Euler;
             if ((mask & SpriteState.Scale) != 0) t.localScale = new Vector3(st.SX, st.SY, 1f);
             if ((mask & SpriteState.SpriteId) != 0) ApplySpriteAsset(s);

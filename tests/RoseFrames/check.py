@@ -1,5 +1,5 @@
 # Python 3.10+, Cuphead.exe GOG 1.3.4 x64, BepInEx 5 on Unity 2017.4.9f1.
-"""Check Rose's asset references, sprite bounds and the visible jump cycle."""
+"""Check Mercy's legacy references, sprite bounds, jump cycle and new animation cels."""
 import csv
 from collections import defaultdict
 from math import isfinite, sqrt
@@ -20,6 +20,45 @@ def records(filename, columns):
         for line, row in enumerate(csv.reader(stream, delimiter="\t"), 1):
             require(len(row) == columns and all(row), f"{filename} row {line}")
             yield row
+
+
+def mercy_cels():
+    # Pixel positions are top-down, as in MercyArt.Cel before the Unity Y flip.
+    checks = {
+        "mercy-poses": ((1774, 887),
+                        [(round(i * 443.5) + 70, 5, 300, 418) for i in range(4)] +
+                        [(round(i * 443.5) + 3, 424, 437, 462) for i in range(4)]),
+        "mercy-ki": ((1774, 887), [
+            (24, 0, 370, 396), (476, 2, 390, 398), (940, 63, 407, 332), (1389, 50, 383, 393),
+            (39, 477, 361, 409), (443, 479, 367, 398), (860, 520, 416, 313), (1330, 454, 409, 365)]),
+        "mercy-energy": ((1448, 1086),
+                         [(i % 4 * 362 + 2, i // 4 * 362 + 2, 358, 358) for i in range(12)]),
+        "mercy-expressions": ((1254, 1254), [(i % 2 * 627, i // 2 * 627, 627, 627) for i in range(4)])
+    }
+    count = 0
+    for sheet, (dimensions, cells) in checks.items():
+        with Image.open(ART.parent / (sheet + ".png")) as image:
+            require(image.size == dimensions, f"Wrong atlas dimensions for {sheet}")
+            portrait = sheet == "mercy-expressions"
+            require(portrait or "A" in image.getbands(), f"Missing transparency on {sheet}")
+            seen = set()
+            for i, (x, y, w, h) in enumerate(cells):
+                name = f"{sheet} frame {i + 1}"
+                require(0 <= x < x+w <= image.width and 0 <= y < y+h <= image.height, name)
+                cell = image.crop((x, y, x+w, y+h))
+                channel = cell.getchannel("R" if portrait else "A")
+                low, high = channel.getextrema()
+                require(high - low > 130, f"Empty or opaque cell in {name}")
+                raw = cell.tobytes()
+                require(raw not in seen, f"Repeated drawing in {name}")
+                seen.add(raw)
+                if sheet == "mercy-ki":
+                    pixels = cell.get_flattened_data() if hasattr(cell, "get_flattened_data") else cell.getdata()
+                    require(sum(r > 220 and g < 130 and b > 110 and a > 90
+                                for r, g, b, a in pixels) > 160, f"Missing ki blade in {name}")
+                count += 1
+    require(count == 32, "Expected 32 Mercy cels")
+    return count
 
 
 def check():
@@ -77,7 +116,7 @@ def check():
     spread = max(cycle) - min(cycle)
     require(spread <= 5, f"Jump size spread {spread:.2f} exceeds five world units")
     print(f"PASS {len(frames)} frames, {len(aliases)} aliases, {len(pages)} pages, "
-          f"jump size spread {spread:.2f}")
+          f"jump size spread {spread:.2f}, {mercy_cels()} additional Mercy cels")
 
 
 if __name__ == "__main__":

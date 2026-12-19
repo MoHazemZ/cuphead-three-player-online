@@ -43,6 +43,7 @@ namespace CupheadOnline.Net
             int port=LocalPort;LocalPort=other.LocalPort;other.LocalPort=port;
         }
         private IPEndPoint peer;
+        private long nextProbe;
         private EndPoint receiveFrom = new IPEndPoint(IPAddress.Any, 0);
         private readonly byte[] recvBuffer = new byte[2048];
         private readonly bool isHost;
@@ -115,6 +116,15 @@ namespace CupheadOnline.Net
                 try { n = socket.ReceiveFrom(recvBuffer, ref receiveFrom); }
                 catch (SocketException) { return false; }
                 if (n <= 0) continue;
+                if(isHost && PathProbe.Request(recvBuffer,n)) {
+                    long now=System.Diagnostics.Stopwatch.GetTimestamp();
+                    if(!RoomAccess.Locked && now>=nextProbe) {
+                        nextProbe=now+System.Diagnostics.Stopwatch.Frequency/24;
+                        recvBuffer[5]=2;
+                        try{socket.SendTo(recvBuffer,0,n,SocketFlags.None,receiveFrom);}catch(SocketException){}
+                    }
+                    continue;
+                }
                 if (peer == null)
                 {
                     if (!isHost || !Protocol.IsConnectRequest(recvBuffer, n)) continue;

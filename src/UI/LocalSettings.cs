@@ -30,7 +30,7 @@ namespace CupheadOnline.UI
         internal static ConfigEntry<float> TeammateOpacity;
         internal static ConfigEntry<bool> LocalArrow;
         internal static ConfigEntry<int> ArrowSize, CrosshairSize;
-        internal static ConfigEntry<bool> HideTeammates, HideTeammateShots, ShowRevive;
+        internal static ConfigEntry<bool> HideTeammates, HideTeammateShots, ShowRevive, PinkShots, MercyEnergy, SmoothFriends;
         internal static ConfigEntry<float> TeammateShotOpacity;
         private static string teammatePercent, shotPercent;
         private static ConfigEntry<string> graphics;
@@ -53,8 +53,8 @@ namespace CupheadOnline.UI
         internal static bool EscapeHeld {get {return Input.GetKey(KeyCode.Escape);}}
         internal static bool NativePauseDown {get {return EscapeDown && custom!=null && !custom.Value && !Blocked &&
             NativeMenus.InLevel && !NativeMenus.BackContext && NativeMenus.AllowPause;}}
-        internal static bool BlocksNativePause {get {return Open || PrivatePause.Open || mask!=0 || Capturing || suppressUntilRelease;}}
-        internal static bool CanUseMenu {get {return !Open && !Capturing && !Overlay.Visible && !suppressUntilRelease && !NativeOnlineMenu.IsOpen;}}
+        internal static bool BlocksNativePause {get {return Open || PrivatePause.Open || mask!=0 || Intermission.Holding || RoomPanel.Modal || Capturing || suppressUntilRelease;}}
+        internal static bool CanUseMenu {get {return !Open && !Capturing && !RoomPanel.Modal && !Overlay.Visible && !suppressUntilRelease && !NativeOnlineMenu.IsOpen;}}
         internal static bool OtherPause {get {return (mask & ~(1<<((Session.Role==Role.Client?Session.NativeSlot:1)-1)))!=0;}}
         internal static bool MenuButton(CupheadButton button,bool down)
         {
@@ -75,7 +75,7 @@ namespace CupheadOnline.UI
         }
         internal static bool NativeBackDown {get {return EscapeDown && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
         internal static bool NativeBackHeld {get {return EscapeHeld && !Open && !Overlay.Visible && !Capturing && !suppressUntilRelease && NativeMenus.BackContext;}}
-        private static bool Blocked { get { return Open || PrivatePause.Open || mask != 0 || Overlay.Visible || !Application.isFocused || suppressUntilRelease; } }
+        private static bool Blocked { get { return Open || PrivatePause.Open || mask != 0 || Intermission.Holding || RoomPanel.Modal || Overlay.Visible || !Application.isFocused || suppressUntilRelease; } }
         internal static bool NativeMenuDirection(int action,bool down)
         {
             if(custom==null || custom.Value || Blocked || !NativeMenus.BackContext)return false;
@@ -102,6 +102,9 @@ namespace CupheadOnline.UI
             HideTeammates=config.Bind("Local display","Hide teammates",false,"Hide other living characters on this computer only. Your own character stays visible.");
             HideTeammateShots=config.Bind("Local display","Hide teammate shots",false,"Hide friends' bullets and owned weapon effects on this computer. Your own shots and enemy attacks stay visible.");
             TeammateShotOpacity=config.Bind("Local display","Teammate shot opacity",1f,"Other players' bullets opacity on this computer, from 0 to 1.");
+            PinkShots=config.Bind("Local display","Mercy pink shots",false,"Add a pink ki glow to Mercy's shots on this screen.");
+            MercyEnergy=config.Bind("Local display","Mercy energy effects",true,"Show Mercy's cosmetic entrance, death and revival effects.");
+            SmoothFriends=config.Bind("Local display","Smooth teammate movement",false,"Gently smooth remote characters when updates arrive unevenly.");
             ShowRevive=config.Bind("Local display","Always show revive ghosts",true,"Show other players' death ghosts at their native opacity even when teammates are hidden or faded to zero.");
             showCursor = config.Bind("Local controls", "Show aim cursor", true, "Show the cursor when aiming.");
             Bind("Move left", -1, KeyCode.A, KeyCode.LeftArrow); Bind("Move right", -2, KeyCode.D, KeyCode.RightArrow);
@@ -221,7 +224,7 @@ namespace CupheadOnline.UI
                 default:return key;
             }
         }
-        internal static bool PartyPaused {get {return mask!=0 || PrivatePause.Open || Open;}}
+        internal static bool PartyPaused {get {return mask!=0 || Intermission.Holding || PrivatePause.Open || Open;}}
         private static void Freeze(bool value)
         {
             if (value && !ownsFreeze && PauseManager.state == PauseManager.State.Unpaused)
@@ -237,9 +240,16 @@ namespace CupheadOnline.UI
             if (Session.Role != Role.Host) return;
             int bit = 1 << (slot-1), next = value ? (mask|bit) : (mask & ~bit);
             if (next == mask) return;
-            mask = next; Freeze(mask != 0);
+            mask = next; TickPause();
             if (Session.SecondConnected && Session.Connection != null) SendMask(Session.Connection);
             if (Session.ThirdConnected && Session.ThirdConnection != null) SendMask(Session.ThirdConnection);
+        }
+        internal static void TickPause()
+        {
+            if(Session.Role!=Role.Host)return;
+            bool live=NativeMenus.InLevel && !SceneLoader.CurrentlyLoading && Level.Current.Started && !Level.Current.Ending;
+            Intermission.Tick(Time.realtimeSinceStartup,mask,live,HostSync.CurrentSerial);
+            Freeze(mask!=0 || Intermission.Holding);
         }
         internal static void ReceiveMask(int value) { mask = value & 7; }
         internal static void ClientConnected()
@@ -252,6 +262,7 @@ namespace CupheadOnline.UI
         internal static void OpenDisplay() { SetPage(Page.Display); }
         internal static void EndSession()
         {
+            Intermission.Reset();
             PrivatePause.Reset();
             mask = 0; page = Page.Closed; capture = null; Freeze(false); NativeMenus.Reset();
         }
@@ -283,6 +294,7 @@ namespace CupheadOnline.UI
         {
             if (suppressUntilRelease && !EscapeHeld && !controls.Held && !display.Held && !Input.GetMouseButton(0)) suppressUntilRelease = false;
             PrivatePause.CheckScene();
+            if(RoomPanel.HandleKeys()){suppressUntilRelease=true;return;}
             if (Capturing || !Application.isFocused) return;
             if(EscapeDown) {
                 if(Open){SetPage(Page.Closed);return;}
@@ -373,9 +385,13 @@ namespace CupheadOnline.UI
                     SizeSlider("Player marker",ArrowSize,24);
                     SizeSlider("Crosshair",CrosshairSize,16);
                     GUILayout.BeginHorizontal(); GUILayout.Label("Resolution"); width=GUILayout.TextField(width,5); GUILayout.Label("×"); height=GUILayout.TextField(height,5); GUILayout.EndHorizontal();
+                    GUILayout.Label("Mercy on your screen");
+                    PinkShots.Value=GUILayout.Toggle(PinkShots.Value,"Pink projectile glow");
+                    MercyEnergy.Value=GUILayout.Toggle(MercyEnergy.Value,"Entrance, death and revival effects");
                     GUILayout.Label("Other players - only on your screen");
                     HideTeammates.Value=GUILayout.Toggle(HideTeammates.Value,"Hide teammates");
                     OpacityField("Teammate opacity",TeammateOpacity,ref teammatePercent);
+                    SmoothFriends.Value=GUILayout.Toggle(SmoothFriends.Value,"Smooth teammate movement on uneven connections");
                     ShowRevive.Value=GUILayout.Toggle(ShowRevive.Value,"Always show teammates needing revival");
                     HideTeammateShots.Value=GUILayout.Toggle(HideTeammateShots.Value,"Hide friends' bullets and weapon effects");
                     OpacityField("Friends' bullet opacity",TeammateShotOpacity,ref shotPercent);

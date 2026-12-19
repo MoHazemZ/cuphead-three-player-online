@@ -146,16 +146,20 @@ namespace CupheadOnline.Sync
         {
             if(owner==0 || sprite==null || !sprite.enabled || !sprite.gameObject.activeInHierarchy ||
                 (camera.cullingMask & (1<<sprite.gameObject.layer))==0 || !applied.Add(sprite))return;
-            float factor=Multiplier(owner,kind);if(factor>=1)return;
+            float factor=Session.Role==Role.None?1f:Multiplier(owner,kind);
+            if(MercyArt.Cosmetic(sprite.sprite) && !LocalSettings.MercyEnergy.Value)factor=0;
+            bool pink=factor>0 && MercyEffects.PinkOwner(owner,kind) && MercyEffects.Collect(sprite,camera,sprite.color.a*factor);
+            if(factor>=1 && !pink)return;
             originals.Add(new Original {sprite=sprite,color=sprite.color});
             Color color=sprite.color;
             color=factor<=0?Color.clear:new Color(color.r,color.g,color.b,color.a*factor);
+            if(pink)color.g*=.46f;
             sprite.color=color;
         }
         private static void BeforeCamera(Camera camera)
         {
             Restore();applied.Clear();
-            if(Session.Role==Role.None || camera.targetTexture!=null)return;
+            if((Session.Role==Role.None && !MercyEffects.Pink && LocalSettings.MercyEnergy.Value) || camera.targetTexture!=null)return;
             if(last_camera_frame!=Time.frameCount){has_local=false;last_camera_frame=Time.frameCount;}
             if(Session.Role==Role.Client) {
                 var dead=deadGuests;dead.Clear();
@@ -167,8 +171,8 @@ namespace CupheadOnline.Sync
                 dead.Clear();
             } else {
                 ShotOwnership.Prune();
-                bool fadeShots=LocalSettings.HideTeammateShots.Value || LocalSettings.TeammateShotOpacity.Value<1f;
-                if(!fadeShots && !LocalSettings.HideTeammates.Value && LocalSettings.TeammateOpacity.Value>=1f)return;
+                bool fadeShots=MercyEffects.Pink || LocalSettings.HideTeammateShots.Value || LocalSettings.TeammateShotOpacity.Value<1f;
+                if(!fadeShots && LocalSettings.MercyEnergy.Value && !LocalSettings.HideTeammates.Value && LocalSettings.TeammateOpacity.Value>=1f)return;
                 for(int i=roots.Count-1;i>=0;i--) {
                     if(roots[i].root==null){roots.RemoveAt(i);continue;}
                     roots[i].root.GetComponentsInChildren<SpriteRenderer>(false,spriteBuffer);
@@ -188,6 +192,7 @@ namespace CupheadOnline.Sync
         {
             int local=Session.Role==Role.Client?Session.NativeSlot:1;
             if((owner!=local && !names) || sprite==null || sprite.sprite==null || !sprite.enabled || !sprite.gameObject.activeInHierarchy)return;
+            if(MercyArt.Cosmetic(sprite.sprite))return;
             byte kind=guest.kind;
             if(Session.Role!=Role.Client){byte ignored;Describe(sprite,out ignored,out kind);}
             if((kind & Projectile)!=0)return;

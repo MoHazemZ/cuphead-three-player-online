@@ -15,6 +15,7 @@ namespace CupheadOnline.UI
         internal static string HostStatus
         {
             get {
+                if(RoomAccess.Locked)return "ROOM LOCKED";
                 if(!Plugin.ListRoom.Value)return "DIRECT IP ONLY";
                 if(failure!=null)return failure;
                 return hosting && service!=null?"ROOM "+service.Code+(service.HasRadmin?" - LAN / RADMIN":" - LAN"):"";
@@ -54,7 +55,7 @@ namespace CupheadOnline.UI
         internal static void EndSearch() {if(searching)Stop();}
         internal static void Tick()
         {
-            var listener=Session.Role==Role.Host && Plugin.ListRoom.Value && Session.Connection!=null?
+            var listener=Session.Role==Role.Host && !RoomAccess.Locked && Plugin.ListRoom.Value && Session.Connection!=null?
                 Session.GuestLink(2).Transport as UdpTransport:null;
             if(listener!=null) {
                 if(!hosting || listener.LocalPort!=basePort)Start(true,listener.LocalPort);
@@ -70,6 +71,7 @@ namespace CupheadOnline.UI
         }
         internal static void ToggleListing()
         {
+            if(RoomAccess.Locked){GUILayout.Label("Room locked. Hidden from LAN / Radmin search.");return;}
             bool list=GUILayout.Toggle(Plugin.ListRoom.Value,"List IP game on LAN / Radmin");
             if(list!=Plugin.ListRoom.Value)Plugin.ListRoom.Value=list;
         }

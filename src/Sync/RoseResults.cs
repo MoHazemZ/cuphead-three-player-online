@@ -111,12 +111,12 @@ namespace CupheadOnline.Sync
                 // the left margin for trios, with P3 on the right, in reading order.
                 bool trio = count == 3;
                 float x = count == 1 ? -304f : !trio ? (i == 0 ? -454f : 454f)
-                    : (i == 0 ? -548f : i == 1 ? -375f : 454f);
+                    : (i == 0 ? -544f : i == 1 ? -375f : 454f);
                 float y = count == 1 ? -42f : pick == 2 ? -60f : pick == 0 ? -50f : -60f;
                 float size = 1f;
                 if (trio)
                 {
-                    size = pick == 2 ? .56f : pick == 0 ? .53f : .51f;
+                    size = pick == 2 ? .615f : pick == 0 ? .53f : .51f;
                     y = pick == 2 ? -33f : pick == 0 ? -42f : -39f;
                 }
                 Transform t = actor.transform;
@@ -126,7 +126,7 @@ namespace CupheadOnline.Sync
                 t.localScale = scale;
                 float pivot = pick == 1 ? Mathf.Sign(x)*23f*size : 0f;
                 t.position = new Vector3(x-pivot,y,body.transform.position.z);
-                AddLabel(root.transform, x, trio ? -198f : count == 1 ? -296f : -305f,
+                AddLabel(root.transform, x, trio ? 134f : count == 1 ? -296f : 207f,
                     (count > 1 ? "P" + seats[i] + "  " : "") + CharacterSelection.DisplayName(pick).ToUpperInvariant());
             }
         }
@@ -177,7 +177,7 @@ namespace CupheadOnline.Sync
             if ((blink != null && blink.enabled && blink.gameObject.activeInHierarchy &&
                 CustomAnimationLibrary.TryGet(blink.sprite,out art)) ||
                 CustomAnimationLibrary.TryGet(body.sprite,out art))
-                rose.sprite = art;
+                rose.sprite = MercyArt.Victory(art);
             rose.color = body.color;
             if (hideBody)
             {

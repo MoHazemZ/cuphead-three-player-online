@@ -140,6 +140,7 @@ namespace CupheadOnline.UI
             text.AppendLine("  Transport: "+connection.Transport.GetType().Name+"; peer present: "+connection.Transport.HasPeer);
             text.AppendLine(string.Format(CultureInfo.InvariantCulture,"  RTT: {0:0.##} ms; latest RTT: {1:0.##} ms; reliable backlog: {2}",
                 connection.RttSeconds*1000,connection.LatestRttSeconds*1000,connection.PendingReliableCount));
+            if(connected)LinkPanel.Report(text,connection);
             int missed=connection.MissedPercent;
             text.AppendLine("  Recent ping checks missed: "+(missed<0?"waiting for a sample":missed+"%"));
             text.AppendLine("  Datagram bytes sent: "+connection.BytesSent+"; received: "+connection.BytesReceived);

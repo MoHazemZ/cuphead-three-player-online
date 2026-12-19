@@ -1,11 +1,43 @@
-Cuphead 3P 0.8.9 - Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.9.0 - Windows GOG 1.3.4 + The Delicious Last Course
 
-NEW IN 0.8.9
+INSTALL ON EVERY PC
 
-- Close Cuphead and extract one Copy-Paste archive beside Cuphead.exe on every PC. Keep the same version on every PC. This update uses protocol 10.
+1. Close Cuphead and back up the game folder and saves.
+2. Use one 0.9.0 Copy-Paste archive. Extract its contents directly beside Cuphead.exe. Merge folders and replace matching files. Leave the four mercy-*.png sheets next to RoseFrames in BepInEx/plugins/CupheadOnline3P.
+3. Start Cuphead. Everyone must use 0.9.0, network protocol 11. Use a trusted LAN or your shared Radmin VPN. Keep your own game and DLC installed.
+4. Use ONLINE CO-OP on the title menu or F8 in game. F10 opens controls. F11 opens your display settings. Esc backs out of menus or opens the game's own pause menu.
+
+NEW IN 0.9.0
+
+MERCY
+- Stand still on the ground to see his folded arms and blink. Equip Whetstone, jump and press jump again to swing a curved pink ki scythe. Both the blade and the shaft are energy. He raises it again on the results screen. The weapon names, damage, hitboxes and timing are unchanged.
+- Open his equipment card to see the animated portrait. In F11, entrance, death and revival effects start ON. Pink projectile glow starts OFF. These are local choices. Your bullet visibility settings also apply to the glow.
+- F11 > Team statistics after winning adds BOSS %. This is each player's share of boss damage the game can attribute to the team. The regular damage total can also include smaller enemies. A dash means there is no attributable boss damage. Accuracy still measures projectile hits.
+
+HOST OPTIONS
+- Before hosting, choose ONLINE CO-OP > HOST GAME > ROOM OPTIONS. During a session, open F8 > Room options. Both gameplay switches default to OFF and save on the host PC.
+- 3-2-1 before a fight resumes waits for the last pause menu to close. Reopening any pause menu interrupts the count. The next resume starts at three again. Normal map navigation is unchanged.
+- Pause a fight if a guest loses connection holds the fight after about 2.5 seconds of silence. After a timeout the host reserves the seat for up to 60 seconds. A returning guest has up to 18 more seconds to load the fight. In F8 choose Continue without the missing player to release the hold early. A normal exit does not start a lost-connection hold.
+
+ROOM ACCESS
+- Set a room password before hosting or while hosting. Use Set password or Done to save a typed value. Esc discards unsubmitted text. Use Remove password to clear it. Passwords are temporary. Use a unique room password, never one from an account.
+- With Approve each new guest enabled, the host uses F8 to approve or decline. Respond promptly. A password or approval join has about 45 seconds to complete.
+- Lock room and hide from search blocks new guests even by IP. A friend already in the room can still auto-reconnect using the original running game, name and address. Unlock the room for a fresh join after restarting. Room access settings clear when hosting stops.
+- A password controls entry. Game traffic and reconnect tickets are still visible on the underlying network. Stay on a trusted network. The room code is for finding a host.
+
+CONNECTION TOOLS
+- From Join Game choose IP for P2 or P3, enter the address, finish editing and select TEST CONNECTION. F8 also has separate P2 and P3 tests. Each sends ten small checks to the selected game port without joining. Use the host's base address for both seats. No reply can mean a locked room, a wrong port, version mismatch, or an unreachable host. This checks reachability and round-trip delay. It cannot measure full gameplay bandwidth.
+- Expand the 30-second connection history in F8. Newest samples are on the right. Orange shows high delay, red marks a check with no reply after three seconds and grey means pending or no measurement. Variation is how much successive replies differ. F9 saves a local report.
+- If play is smooth, leave both guests on Room. The shared World updates setting still applies. A host can override P2 and P3 separately for this session. Every frame, Every 2 and Every 3 choose how often to send changes to moving sprites. Fewer updates can save bandwidth but look less fluid.
+- Auto is optional. It slows one guest's sprite updates after sustained trouble, then gradually returns to the room rate as that connection improves. New sprites, control inputs and menu actions stay on their normal paths.
+- F11 > Smooth teammate movement on uneven connections is OFF by default. A guest can soften small jumps in the other players' movements. This can add a little visual delay to those bodies. It leaves your own input, bullets, enemies, teleports and ghosts alone.
+- If the host changes scenes during an outage, the guest requests the current scene again when needed. If a scene repeatedly fails to load, check that everyone has the same game, DLC and mod.
+
+OTHER FEATURES AND CONTROLS
+
 - In character selection Left moves backward and Right moves forward. The host skips characters held by other players. If the Mercy portrait is unavailable, the selector can use his idle sprite.
 - While typing an address, X and Z enter text. Enter or Esc finishes editing. Esc again goes Back. Esc is reserved for Back and pause. An older binding that used Esc for the online panel now uses F8.
-- After a timeout, keep the same player name and network address while reconnecting. A changed UDP source port is OK. The host checks the previous address and name to reduce accidental seat swaps. Two people sharing both values can still match. Play with people you trust.
+- After a timeout, keep the same player name and network address while reconnecting. A changed UDP source port is OK. Automatic reconnect also checks a temporary ticket kept by this game process. A new connection cannot use only a matching name and address to reclaim your seat.
 - On reconnect, a still picture can stay visible briefly while the same scene reloads. Once the camera is ready, the mod allows up to two more seconds for missing artwork. If the host entered a level while you were offline, you load that level.
 - In a 3-player room, a timed-out seat reopens after 60 seconds. A 2-player session ends if the missing guest does not return within that time. Leaving normally releases the seat.
 - Removing P2 while P3 is connected moves P3 to P2. The health bars follow the new order. Teammate names can appear on the map. The local arrow shortens near the boss bar or connection display, and teammate names move clear of the arrow.
@@ -22,7 +54,7 @@ FROM 0.8.8
 - Delayed updates are less likely to leave old characters or menus on screen. The marker follows a floating ghost while a revive is possible.
 - Save backups use separate folders even for quick successive changes. Keep any manual backups outside the automatic backup folder.
 
-Close Cuphead and install this version on every PC. This release uses protocol 10.
+Use 0.9.0 on every PC. This release uses protocol 11.
 
 F11 - YOUR SCREEN
 
@@ -69,7 +101,7 @@ FIND A FRIEND ON LAN OR RADMIN VPN
 2. The host opens ONLINE CO-OP > HOST GAME. Leave LIST ON LAN / RADMIN on and choose 2 or 3 players. Continue to the save screen or the map. Find your five-character room code on the save screen or in F8.
 3. Friends open ONLINE CO-OP > JOIN GAME > FIND SESSIONS. Match the code. If several rooms appear, select the room line to cycle through them. Choose JOIN AS P2 or JOIN AS P3. Unavailable seats cannot be selected. You can also use Find sessions in the F8 lobby.
 4. If the host is missing, check the listing switch, then use Refresh. A room disappears after about five seconds without a reply. If broadcasts are blocked, use F8 > Next network on the host, choose the Radmin address, copy it and use Paste IP on the other PC. Search uses UDP 27959 separately from the game ports. Keep that port free for discovery. No internet directory or router setup is needed for local search.
-5. The code identifies a room. It is not a password. Other people on the same networks can see the listing and try to join. The listing is on by default only while hosting by IP. It sends a temporary room code, version, game port and seat status. Disable List IP game on LAN / Radmin for direct IP only. The switch does not restrict who can connect by address.
+5. The code identifies a room. It is not a password. Other people on the same networks can see the listing and try to join. The listing is on by default only while hosting by IP. It sends a temporary room code, version, game port and seat status. Disable List IP game on LAN / Radmin for direct IP only. The listing switch alone leaves direct IP open. Use Room options to restrict entry.
 
 AIM, PLAYER MARKER AND PAUSE
 
@@ -87,7 +119,7 @@ AIM, PLAYER MARKER AND PAUSE
 
 RETAINED FROM 0.8.1 - CONNECTION RELIABILITY AND DIAGNOSTICS
 
-This release uses network protocol 10. Builds using protocol 9 or earlier cannot join.
+This release uses network protocol 11. Builds using protocol 10 or earlier cannot join.
 
 - Update notifications and download links now use MoHazemZ/cuphead-three-player-online.
 - F8 shows separate P2/P3 traffic rates, RTT and reliable backlog, plus total sampled traffic. Replaced/disconnected links reset their measurement; P3 rates remain available when P2 leaves.
@@ -149,7 +181,7 @@ Hide toggles override the matching percentage while enabled. The revive option o
 
 Each computer saves its own preferences. Your friend can choose entirely different values. Visibility changes affect camera rendering only, preserving collisions, damage, parrying/revival, and the state streamed to other players. Defaults retain the prior behavior: 40% teammate opacity, 100% friend-shot opacity, hide toggles off, revive visibility on.
 
-Use the current release on every PC. Protocol 10 retains the explicit shot ownership and revive flags introduced in protocol 7.
+Use the current release on every PC. Protocol 11 retains the explicit shot ownership and revive flags introduced in protocol 7.
 
 RETAINED FROM 0.7.6 - PACKET-LOSS RECOVERY AND BANDWIDTH CONTROL
 
@@ -201,7 +233,7 @@ Choose a save, then press Left or Right in the orange PLEASE SELECT PLAYER row. 
 
 In an online game, open F8 to choose Cuphead, Mugman or Mercy for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character before the host enters a level. Press I'm Ready only when the host enables Require everyone Ready in F8. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
 
-Mercy uses 1,273 custom drawings across 115 action sheets. The installed art pack contains 353 revised drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. Mercy uses the same colors in every seat. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The separate sprite-sheet download is for viewing or editing.
+Mercy's original 1,273 custom drawings across 115 action sheets are joined by 32 new animation and effect frames across four sheets. The installed art pack contains 353 revised drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. Mercy uses the same colors in every seat. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The separate 0.9.0 sprite pack contains the four new sheets for viewing or editing.
 
 HOST AND JOIN
 

@@ -14,5 +14,6 @@
     <Compile Include="../../src/Net/RoomDiscovery.cs" Link="Production/RoomDiscovery.cs" />
     <Compile Include="ProtocolChecks.cs" />
     <Compile Include="Stubs.cs" />
+    <Compile Include="../../src/Net/LinkHealth.cs" Link="Production/LinkHealth.cs" />
   </ItemGroup>
 </Project>

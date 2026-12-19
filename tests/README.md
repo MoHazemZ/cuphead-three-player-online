@@ -1,8 +1,8 @@
-# Supplemental v0.8.9 checks
+# Supplemental v0.9.0 checks
 
 The [UDP and game metadata tests](Extra-checks-0.8.9/README.md) cover promotion during packet loss and the runtime lookups omitted by the normal hook checker. The UDP test runs on localhost without game files.
 
-# Rose sprite checks
+# Mercy sprite checks
 
 Use Python 3.10 or newer and Pillow. Run these commands from the repository root.
 
@@ -11,7 +11,7 @@ python -m pip install Pillow
 python tests/RoseFrames/check.py
 ```
 
-The check reads the atlas images without changing them. It validates frame rectangles, opacity, aliases, revive and results poses, and the visible size of the eight jump frames.
+The check reads the atlas images without changing them. It validates frame rectangles, opacity, aliases, revive and results poses, and the visible size of the eight jump frames. The four additional sheets must contain all 32 distinct Mercy frames with valid dimensions, transparency on the action sheets and a visible pink blade on each Whetstone frame.
 
 # Standalone production protocol checks
 
@@ -23,11 +23,11 @@ dotnet run --project tests/Protocol/ProtocolChecks.csproj --configuration Releas
 
 The console suite exits nonzero on failure and prints JSON describing its checks. Supply an optional output path after `--` to save that JSON. It links the actual `src/Net/Protocol.cs` and `src/Net/Connection.cs`; those production files are not copied into the test project. Only logging and the datagram transport interface are stubbed. There are no test-framework package dependencies or committed game binaries.
 
-Coverage includes 100,016 float bit patterns (signed zero, negative values, subnormals, infinities and NaN payloads), UTF-8 strings including Arabic, emoji and malformed surrogates, length-prefix boundaries, primitive roundtrips, writer growth/reset, caller mutation after queuing, multi-datagram payloads, exact-MTU and one-byte-oversize boundaries, queue reuse, independent P2/P3 flush order, reliable ACK/retransmission ownership, duplicate/reordered reliable delivery, and disposal. A golden v10 header test checks its 13-byte layout, endian encoding and generation field. The reliable-Hello restart check verifies transport transfer, fresh sequence ownership, trailing-opener isolation and retired-owner send/disposal behavior. The client handshake check verifies stale ACK/data suppression until its callback accepts a Welcome, retention of unrelated queued requests, response-tail isolation, wrong-generation Welcome/ACK/high-sequence packet rejection and Reject delivery. These connection checks do not simulate the game's session manager or validate its nonce policy.
+Coverage includes 100,016 float bit patterns (signed zero, negative values, subnormals, infinities and NaN payloads), UTF-8 strings including Arabic, emoji and malformed surrogates, length-prefix boundaries, primitive roundtrips, writer growth/reset, caller mutation after queuing, multi-datagram payloads, exact-MTU and one-byte-oversize boundaries, queue reuse, independent P2/P3 flush order, reliable ACK/retransmission ownership, duplicate/reordered reliable delivery, and disposal. A golden v11 header test checks its 13-byte layout, endian encoding and generation field. The reliable-Hello restart check verifies transport transfer, fresh sequence ownership, trailing-opener isolation and retired-owner send/disposal behavior. The client handshake check verifies stale ACK/data suppression until its callback accepts a Welcome, retention of unrelated queued requests, response-tail isolation, wrong-generation Welcome/ACK/high-sequence packet rejection and Reject delivery. These connection checks do not simulate the game's session manager or validate its nonce policy.
 
 These are deterministic protocol correctness tests on modern .NET. They do not claim Unity Mono performance, game FPS, actual socket/Steam transport coverage, or session/gameplay correctness. Game integration and session scenarios require separate verification. No old implementation or timing threshold is used as a correctness oracle.
 
-The separate session suite links actual `Session.cs`, `Protocol.cs` and `Connection.cs` with controlled game/transport collaborators:
+The separate session suite links the production networking, room access, countdown and connection history code with controlled game and transport substitutes. It also checks password prompts, guest approval, private reconnects, pause interrupts and separate guest rates.
 
 ```powershell
 dotnet run --project tests/Session/SessionTests.csproj --configuration Release

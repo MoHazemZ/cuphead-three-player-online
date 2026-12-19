@@ -59,6 +59,7 @@ namespace CupheadOnline.Sync
                 }
             }
             CustomAnimationLibrary.Load();
+            MercyArt.Load();
         }
 
         internal static void Track(Component root, PlayerId slot)
@@ -92,6 +93,7 @@ namespace CupheadOnline.Sync
         {
             Restore();
             RoseResults.Tick();
+            MercyEffects.Begin();
 
             for (int i = owners.Count - 1; i >= 0; --i)
             {
@@ -104,6 +106,8 @@ namespace CupheadOnline.Sync
                 {
                     Sprite source = renderer.sprite, art;
                     if (!renderer.enabled || source == null || !CustomAnimationLibrary.TryGet(source, out art)) continue;
+                    int phase;
+                    art=MercyArt.Resolve(art,out phase);
                     var swap = new Swap { renderer = renderer, source = source, art = art };
                     // The stock multiplayer slot color multiplies the authored palette. Keep flashes, fades and chosen colors.
                     if (art != null && owner.slot == PlayerId.PlayerThree && SameRgb(renderer.color,originalP3Tint) &&
@@ -115,6 +119,7 @@ namespace CupheadOnline.Sync
                     }
                     swaps.Add(swap);
                     renderer.sprite = art;
+                    if(phase!=0)MercyEffects.Frame(owner.root,renderer,phase);
                     if (trace && art != null)
                     {
                         int id = renderer.GetInstanceID();

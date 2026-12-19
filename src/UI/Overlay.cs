@@ -67,7 +67,7 @@ namespace CupheadOnline.UI
         public static void SetGameCursorVisible(bool visible)
         {
             bool aiming=LocalSettings.Aiming;
-            bool show=!aiming && (visible || Visible || LocalSettings.Open || PrivatePause.Open || NativeOnlineMenu.IsOpen || !Application.isFocused);
+            bool show=!aiming && (visible || Visible || RoomPanel.Modal || LocalSettings.Open || PrivatePause.Open || NativeOnlineMenu.IsOpen || !Application.isFocused);
             if(Cursor.visible!=show)Cursor.visible=show;
             if(aiming && Cursor.lockState!=CursorLockMode.None)Cursor.lockState=CursorLockMode.None;
         }
@@ -86,7 +86,7 @@ namespace CupheadOnline.UI
             SampleRates();
             if (!NativeOnlineMenu.Available) DrawBadge();
             DrawSaveScreenSelector();
-            if (!Visible) return;
+            if (!Visible || RoomPanel.Modal) return;
             GUISkin previous=GUI.skin;
             Matrix4x4 matrix=GUI.matrix;
             float scale=Mathf.Min(1f,Screen.width/760f,Screen.height/660f);
@@ -221,6 +221,11 @@ namespace CupheadOnline.UI
             if(listener==null) {lastListener=null;hostAddresses=null;return;}
             if(listener!=lastListener){lastListener=listener;hostAddresses=new HostAddressMenu(listener.LocalPort);}
         }
+        internal static void Probe(string input,int slot)
+        {
+            string host;int port;ParseAddress(input,out host,out port);
+            PathProbe.Begin(host,JoinPort(input,slot,port),slot);
+        }
         internal static void ValidateEndpoint(string input) {string host;int port;ParseAddress(input,out host,out port);}
         internal static void JoinEndpoint(string input,int slot) {address=input;ConnectByIp(slot);}
 
@@ -238,6 +243,7 @@ namespace CupheadOnline.UI
             GUILayout.EndHorizontal();
             Plugin.ShowBossBar.Value=GUILayout.Toggle(Plugin.ShowBossBar.Value,"Show boss HP bar, numbers and phase progress");
             if(Session.Role==Role.Host) { CupheadOnline.Sync.BossScaling.Draw();HostParty.Draw(); }
+            RoomPanel.Controls();
             DiagnosticsExport.DrawControls();
             if (Session.Role == Role.Host && Session.ThirdMode)
             {
@@ -275,6 +281,7 @@ namespace CupheadOnline.UI
                 }
                 else DrawPeerRates("Host link (you are P"+Session.ClientSlot+")",Session.Connection,
                     Session.State==LinkState.Connected,primaryRates);
+                LinkPanel.Draw();
                 if (Session.Role == Role.Host && SteamSupport.HasLobby && GUILayout.Button("Invite a Steam friend…"))
                 {
                     SteamSupport.InviteFriend();
@@ -412,7 +419,8 @@ namespace CupheadOnline.UI
             }
             GUILayout.BeginHorizontal();
             GUILayout.Label("IP:port", GUILayout.Width(70));
-            address = GUILayout.TextField(address);
+            string nextAddress=GUILayout.TextField(address);
+            if(address!=nextAddress){PathProbe.Clear();address=nextAddress;}
             if (GUILayout.Button("Paste IP", GUILayout.Width(85)))
             {
                 GUI.FocusControl(null);
@@ -423,7 +431,12 @@ namespace CupheadOnline.UI
             if (GUILayout.Button("Join as P2")) Guard(() => ConnectByIp(2));
             if (GUILayout.Button("Join as P3")) Guard(() => ConnectByIp(3));
             GUILayout.EndHorizontal();
-            GUILayout.Label("P2 joins the entered port; P3 joins that port + 1.");
+            GUILayout.Label("P2 joins the entered port. P3 joins that port + 1.");
+            GUILayout.BeginHorizontal();
+            if(GUILayout.Button("Test P2 connection"))Guard(()=>Probe(address,2));
+            if(GUILayout.Button("Test P3 connection"))Guard(()=>Probe(address,3));
+            GUILayout.EndHorizontal();
+            if(!string.IsNullOrEmpty(PathProbe.Result))GUILayout.Label(PathProbe.Result);
 
             GUILayout.Space(6);
             GUILayout.BeginHorizontal();
@@ -439,6 +452,7 @@ namespace CupheadOnline.UI
             string host;
             int port;
             ParseAddress(pasted, out host, out port);
+            PathProbe.Clear();
             address = pasted;
         }
 

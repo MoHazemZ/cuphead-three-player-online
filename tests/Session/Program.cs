@@ -6,7 +6,7 @@ using CupheadOnline;
 using CupheadOnline.Net;
 using CupheadOnline.Sync;
 
-internal static class Program
+internal static partial class Program
 {
     private sealed class Wire
     {
@@ -34,7 +34,7 @@ internal static class Program
     private static void Require(bool condition,string text){assertions++;if(!condition)throw new Exception(text);}
     private static byte[] Hello(int slot,uint nonce,byte version=Protocol.Version,string game="1.3.4",bool extra=false,ushort ack=0,string name=null)
     {
-        var payload=new NetWriter();payload.U8(version);payload.Str(name??"Player "+slot);payload.Str(game);payload.U32(nonce);payload.U8((byte)slot);if(extra)payload.U8(99);
+        var payload=new NetWriter();payload.U8(version);payload.Str(name??"Player "+slot);payload.Str(game);payload.U32(nonce);payload.U8((byte)slot);payload.Bytes(new byte[16],0,16);if(extra)payload.U8(99);
         var packet=new NetWriter();packet.U8(Protocol.Magic0);packet.U8(Protocol.Magic1);packet.U8(Protocol.Version);packet.U16(ack);packet.U32(0);packet.U32(nonce);
         packet.U8(1);packet.U16(0);packet.U8((byte)MsgType.Hello);packet.U16((ushort)payload.Length);packet.Bytes(payload.Buffer,0,payload.Length);return packet.ToArray();
     }
@@ -127,7 +127,7 @@ internal static class Program
         Require(Session.ClientSlot==2 && Session.NativeSlot==3,"invalid seat order ignored");
         var next=new Wire();uint next_nonce=BeginClient(next,2);Require(next_nonce!=nonce && next_nonce!=0,"back-to-back Dial uses distinct nonzero generation");
         var reject=new NetWriter();reject.Str("Wrong game version");reject.U32(next_nonce);next.Incoming.Enqueue(Response(MsgType.Reject,reject,generation:next_nonce));Session.PreUpdate();Require(Session.State==LinkState.Failed,"matching Reject fails promptly while awaiting Welcome");
-        var legacy=new Wire();BeginClient(legacy,2);legacy.Incoming.Enqueue(Welcome(2,null));Session.PreUpdate();Require(Session.State==LinkState.Failed && Session.Status.Contains("0.8.1"),"nonce-less old host gives clear upgrade error");
+        var legacy=new Wire();BeginClient(legacy,2);legacy.Incoming.Enqueue(Welcome(2,null));Session.PreUpdate();Require(Session.State==LinkState.Failed && Session.Status.Contains("0.9.0"),"nonce-less old host gives clear upgrade error");
         Session.Stop("client tests complete");
     }
     private static void CheckWaitingSeats()
@@ -256,7 +256,7 @@ internal static class Program
     }
     public static int Main()
     {
-        try{CheckReservedGuest(2,false);CheckReservedGuest(2,true);CheckReservedGuest(3,true);CheckWaitingSeats();RunSeat(2);RunSeat(3);RunParty();RunClientHandshake();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation and host-only removal/promotion; assertions="+assertions);return 0;}
+        try{CheckReservedGuest(2,false);CheckReservedGuest(2,true);CheckReservedGuest(3,true);CheckWaitingSeats();RunSeat(2);RunSeat(3);RunParty();RunClientHandshake();CheckIntermission();CheckPrivacy();CheckConnections();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation and host-only removal/promotion, per-seat passwords, approval, reconnect tickets, menu and disconnect holds, 30-second history and independent pacing; assertions="+assertions);return 0;}
         catch(Exception error){Console.Error.WriteLine(error);return 1;}
         finally{Session.Stop("cleanup");}
     }
