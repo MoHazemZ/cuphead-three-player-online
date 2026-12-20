@@ -1,0 +1,490 @@
+{
+  "version": "0.9.1",
+  "protocol": 11,
+  "game": "GOG Cuphead 1.3.4 x64 on Windows with DLC, Unity 2017.4.9f1, BepInEx 5.4.23.5",
+  "scope": "Scripted inputs and local UDP on one PC. For attempts, setup and limitations see ../RELEASE-0.9.1-CHECKS.md.",
+  "archives": {
+    "Cuphead-3P-0.9.1-Copy-Paste.zip": "580d1db1fa66b66470442de81befef9a2a467d4742c8f0e9df8d4842b5938c28",
+    "Cuphead-3P-0.9.1-Copy-Paste.rar": "cad10f8e2a4d3ccadc4eec28a059edac895a7004563c3d13616de1c0b28d59aa"
+  },
+  "mod_sha256": "def9c0c4a20b70150a5067115519a2fe1f7cad2194c6e47c576691e051cd9a0a",
+  "passed_runs_by_process_count": {
+    "one": 9,
+    "two": 8,
+    "three": 8
+  },
+  "pause": {
+    "scene": "Honeycomb Herald",
+    "hold_seconds": 2.4,
+    "audio": {
+      "P1": {
+        "mixed_rms_before": 0.0018963,
+        "mixed_rms_during": 0.0003635,
+        "mixed_rms_after": 0.0011795,
+        "change_db": -12.53
+      },
+      "P2": {
+        "mixed_rms_before": 0.0018758,
+        "mixed_rms_during": 0.0003803,
+        "mixed_rms_after": 0.0011975,
+        "change_db": -12.13
+      }
+    },
+    "positions_unchanged": true
+  },
+  "dash": {
+    "scope": "Direction and net displacement in game units during scripted tests. Running can add extra travel.",
+    "tests": [
+      {
+        "seat": 1,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -377
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": true,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 255
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": 1,
+        "aim": false,
+        "cursor_dash": true,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": 1,
+        "aim": false,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 385
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": true,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -263
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": -1,
+        "aim": false,
+        "cursor_dash": true,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": -1,
+        "aim": false,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": true,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 1,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": true,
+        "moving_opposite": false,
+        "air": true,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -393
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": true,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 246
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": 1,
+        "aim": false,
+        "cursor_dash": true,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": 1,
+        "aim": false,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 369
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": true,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -254
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": -1,
+        "aim": false,
+        "cursor_dash": true,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": -1,
+        "aim": false,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": true,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 2,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": true,
+        "moving_opposite": false,
+        "air": true,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -377
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": true,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 189
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": 1,
+        "aim": false,
+        "cursor_dash": true,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": 1,
+        "aim": false,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 426
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": true,
+        "moving_opposite": true,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -246
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": -1,
+        "aim": false,
+        "cursor_dash": true,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": -1,
+        "aim": false,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": false,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": 1,
+        "aim": true,
+        "cursor_dash": false,
+        "moving_opposite": false,
+        "air": false,
+        "locked": true,
+        "direction": 1,
+        "net_dx": 312
+      },
+      {
+        "seat": 3,
+        "pointer_x_sign": -1,
+        "aim": true,
+        "cursor_dash": true,
+        "moving_opposite": false,
+        "air": true,
+        "locked": false,
+        "direction": -1,
+        "net_dx": -312
+      }
+    ]
+  },
+  "plane_reconnect": {
+    "timeout_seconds": 12.25,
+    "repeat_hp_before": [
+      3,
+      3,
+      3
+    ],
+    "repeat_hp_during": [
+      3,
+      3,
+      null
+    ],
+    "repeat_hp_after": [
+      3,
+      3,
+      1
+    ]
+  },
+  "pink_projectile_samples": {
+    "scope": "Counts of tinted sprites on rendered frames, not unique projectiles.",
+    "players": [
+      "P1",
+      "P2"
+    ],
+    "weapons": [
+      "Spread",
+      "Charge",
+      "Lobber"
+    ],
+    "both_enabled": [
+      [
+        1362,
+        94,
+        307
+      ],
+      [
+        3812,
+        245,
+        808
+      ]
+    ],
+    "only_lobber_fired_and_guest_disabled": [
+      [
+        0,
+        0,
+        523
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ]
+  }
+}

@@ -215,7 +215,10 @@ namespace CupheadOnline.Sync
         {
             for(int i=roots.Count-1;i>=0;i--)if(roots[i].root==null)roots.RemoveAt(i);
             if(Session.Role!=Role.None)return;
-            Restore();deadGuests.Clear();arrowSprites.Clear();ShotOwnership.Roots.Clear();ShotOwnership.PendingExplosions.Clear();guests.Clear();
+            Restore();deadGuests.Clear();arrowSprites.Clear();guests.Clear();
+            // Solo play has no host capture to rediscover bullets. Keep each live
+            // shot's owner until it actually despawns, even across a level retry.
+            if (!MercyEffects.Pink) { ShotOwnership.Roots.Clear(); ShotOwnership.PendingExplosions.Clear(); }
         }
         private static Texture2D Shape(bool is_cursor)
         {

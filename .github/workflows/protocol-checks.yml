@@ -27,6 +27,8 @@ jobs:
         run: dotnet build tests/Protocol/ProtocolChecks.csproj --configuration Release --nologo
       - name: Run correctness and packet lifetime checks
         run: dotnet run --project tests/Protocol/ProtocolChecks.csproj --configuration Release --no-build
+      - name: Check mouse dash flags and controller press edges
+        run: python3 tests/Controller/check.py
       - name: Build exact production session checks
         run: dotnet build tests/Session/SessionTests.csproj --configuration Release --nologo
       - name: Run session handshake and reconnect checks

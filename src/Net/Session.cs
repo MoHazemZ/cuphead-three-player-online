@@ -227,39 +227,26 @@ namespace CupheadOnline.Net
             State = SecondConnected || ThirdConnected ? LinkState.Connected : LinkState.Waiting;
         }
 
-        /// <summary>
-        /// The link timed out (or the client redialled): keep the session and wait for it to come back. The host
-        /// keeps its game and Mugman, and listens again; the client keeps its mirrored scene, and redials.
-        /// </summary>
+        // A lost guest keeps their lobby reservation, not an unplugged gamepad.
+        // Use the same leave, pause and rejoin path for two- and three-seat rooms.
         private static void LoseConnection(string why)
         {
-            if (Role == Role.Host && ThirdMode)
+            if (Role == Role.Host)
             {
                 DropSecond(why, true);
                 return;
             }
-            if (Role == Role.Host) {Intermission.Lost(2,true);UI.LocalSettings.SetSlotPaused(2, false);}
-            if (Role == Role.Client) { UI.LocalSettings.EndSession();PersonalMenus.Reset(); }
-            else PersonalMenus.ResetSeat(2);
+            UI.LocalSettings.EndSession();
+            PersonalMenus.Reset();
             Plugin.Log.LogInfo("Connection lost (" + why + "); reconnecting for up to " + ReconnectWindow + " s");
-            Connection.Dispose(); // no goodbye: the other side should keep waiting for us
+            Connection.Dispose();
             Connection = null;
             Reconnecting = true;
             reconnectDeadline = Time.realtimeSinceStartup + ReconnectWindow;
             try
             {
-                if (Role == Role.Host)
-                {
-                    SecondConnected = false;
-                    RemoteInput.ResetHost(); // Mugman lets go of every button while his player is away
-                    Listen(openTransport());
-                    Status = RemoteName + " lost connection — waiting for them to come back";
-                }
-                else
-                {
-                    Dial(openTransport());
-                    Status = "Connection lost — reconnecting to " + RemoteName + " ...";
-                }
+                Dial(openTransport());
+                Status = "Connection lost \u2014 reconnecting to " + RemoteName + " ...";
             }
             catch (Exception ex)
             {
@@ -410,14 +397,14 @@ namespace CupheadOnline.Net
             }
             if (Reconnecting && (ThirdMode ? !SecondConnected : State != LinkState.Connected) && Time.realtimeSinceStartup > reconnectDeadline)
             {
-                if (Role == Role.Host && ThirdMode) {
+                if (Role == Role.Host) {
                     Reconnecting = false; RoomAccess.Forget(2);
                     if(Intermission.Forget(2))HostSync.OnSecondDisconnected();
                     Status = PartyStatus(); CharacterSelection.Broadcast();
                 }
                 else
                 {
-                    Stop(Role == Role.Host ? RemoteName + " did not come back" : "lost the connection to the host");
+                    Stop("lost the connection to the host");
                     return;
                 }
             }
@@ -600,8 +587,7 @@ namespace CupheadOnline.Net
                     break;
                 case MsgType.Bye:
                     if (!SecondConnected) return;
-                    if (ThirdMode) DropSecond("left", false);
-                    else Stop("player 2 left");
+                    DropSecond("left", false);
                     break;
             }
         }
@@ -721,7 +707,7 @@ namespace CupheadOnline.Net
                     bool rejoined = Reconnecting && ClientMirror.Mirroring;
                     string hostName=r.Str();int assignedSlot=r.U8();
                     if(r.Remaining==0) {
-                        Stop("Use the same v0.9.0 mod release on every PC.");State=LinkState.Failed;return;
+                        Stop("Use the same v"+Plugin.Version+" mod release on every PC.");State=LinkState.Failed;return;
                     }
                     if(r.Remaining!=4 || r.U32()!=helloNonce)return;
                     RemoteName=PlayerLabel(hostName);

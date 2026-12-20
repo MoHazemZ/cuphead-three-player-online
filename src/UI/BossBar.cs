@@ -94,7 +94,10 @@ namespace CupheadOnline.UI
         internal static void Draw()
         {
             if(Event.current.type!=EventType.Repaint)return;
-            if(!Plugin.ShowBossBar.Value || Overlay.Visible || LocalSettings.Open || PrivatePause.Open || SceneLoader.CurrentlyLoading) {
+            // The shared pause notice uses the same space. Suspend the bar on
+            // every screen, including players without a local pause menu.
+            if(!Plugin.ShowBossBar.Value || Overlay.Visible || LocalSettings.PartyPaused ||
+                PauseManager.state==PauseManager.State.Paused || SceneLoader.CurrentlyLoading) {
                 previous=-1;return;
             }
             Reading v;

@@ -1,6 +1,16 @@
-# Supplemental v0.9.0 checks
+# Supplemental v0.9.1 checks
 
 The [UDP and game metadata tests](Extra-checks-0.8.9/README.md) cover promotion during packet loss and the runtime lookups omitted by the normal hook checker. The UDP test runs on localhost without game files.
+
+# Mouse dash and controller packets
+
+Run `python tests/Controller/check.py` from the repository root using Python 3.10+ and the .NET 10 SDK. The check compiles the actual `PadState`, `VirtualPad` and protocol source in a temporary directory. Small Unity clock, vector and rounding substitutes let the packet and button logic run without a game installation.
+
+The checks cover every combination of cursor aim and cursor dash, all 27 actions, invalid and truncated packets, held buttons, short taps across rendered and physics frames, stale taps after pause, and seat reset. In-game movement checks are recorded in [0.9.1 verification](../docs/RELEASE-0.9.1-CHECKS.md).
+
+# Music when guests join
+
+The session suite also links the production `AudioSync.cs` and uses a small event recorder in place of Unity's audio output. It connects two test transports, queues a map cue before a scene loads and checks which connection receives it. It exercises the default track, alternate tracks 0 and 5, scene changes, stopped music, local sound suppression during mirroring and repeated pause and resume events. The separate game checks use the native audio engine.
 
 # Mercy sprite checks
 
@@ -11,7 +21,7 @@ python -m pip install Pillow
 python tests/RoseFrames/check.py
 ```
 
-The check reads the atlas images without changing them. It validates frame rectangles, opacity, aliases, revive and results poses, and the visible size of the eight jump frames. The four additional sheets must contain all 32 distinct Mercy frames with valid dimensions, transparency on the action sheets and a visible pink blade on each Whetstone frame.
+The check reads the atlas images without changing them. It validates frame rectangles, opacity, aliases, revive and results poses, and the visible size of the eight jump frames. It also checks motion across loop boundaries, grounded foot drift, jump and aircraft wobble, and all 48 parry bindings on both underlying rigs. The four additional sheets must contain all 32 distinct Mercy frames with valid dimensions, transparency on the action sheets and a visible pink blade on each Whetstone frame.
 
 # Standalone production protocol checks
 

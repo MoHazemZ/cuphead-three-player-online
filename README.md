@@ -1,24 +1,36 @@
 # Cuphead three-player online
 
-Version 0.9.0 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
+Version 0.9.1 for Windows x64, Cuphead GOG 1.3.4 and Unity 2017.4.9f1, with The Delicious Last Course.
 
 Three players can connect by IP from separate computers. The host runs the game and saves progress. Each player can choose Cuphead, Mugman or Mercy. Character reservations prevent duplicate picks.
 
-**[Download the Copy-Paste ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.0/Cuphead-3P-0.9.0-Copy-Paste.zip) or [download the RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.0/Cuphead-3P-0.9.0-Copy-Paste.rar)**
+**[Download v0.9.1 ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.1/Cuphead-3P-0.9.1-Copy-Paste.zip)** or **[download the RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.1/Cuphead-3P-0.9.1-Copy-Paste.rar)**
 
-Choose one archive. Both contain the same 48 files. Everyone needs v0.9.0 to play together. This release uses protocol 11, which is incompatible with [v0.8.9](https://github.com/MoHazemZ/cuphead-three-player-online/releases/tag/v0.8.9).
+Choose one full Copy-Paste archive. Both include the same 48 files. Install v0.9.1 on every PC. The mod uses protocol 11.
 
-[Installation](#download-and-install) · [Full guide](USER-GUIDE.txt) · [Changes since v0.7.4](CHANGELOG.md) · [Checks and limits](docs/RELEASE-0.9.0-CHECKS.md)
+[Installation](#download-and-install) · [Full guide](USER-GUIDE.txt) · [Changelog](CHANGELOG.md) · [Checks and limits](docs/RELEASE-0.9.1-CHECKS.md)
 
-## 0.9.0 gives Mercy a ki scythe
+## 0.9.1 fixes pauses, guest departures and Mercy's movement
 
-Choose Mercy, equip **Whetstone** and press Jump again in the air. The pink blade and handle form a single arc of light. He folds his arms when idle and holds the scythe on the results screen. His animated equipment card keeps the normal power names. The artwork leaves damage, hitboxes and attack timing unchanged.
+- **Dash toward cursor** in F10 makes an on-foot dash go left or right toward the pointer, even while running the other way. It starts off. If only mouse aim is on, a standing or locked dash follows your visible facing. Planes keep their usual controls.
+- **Esc** freezes Mercy's idle along with the fight. Private pause menus use the game's paused audio mix. Every player who paused needs to close their menu to resume. Late arrivals start with the gameplay mix and the map music chosen by the host.
+- **Keep playing after a disconnect.** Leave the optional disconnect hold off. After about 12 seconds without a packet, the missing guest leaves the fight. The host keeps playing and reserves the guest's place for up to 60 seconds. Rejoining during a pause waits for Resume.
+- **Mercy** has a steadier folded-arm idle and smoother running, aiming, rolling, flying and walking. His ki scythe appears on ordinary on-foot parries. Whetstone still controls axe damage.
+- **Pink projectile glow** in F11 saves immediately and works in solo play and after restarting. Apply only changes resolution, fullscreen and VSync.
+
+| Mercy parries without Whetstone | F10 controls |
+| --- | --- |
+| ![Mercy with his ki scythe during a normal jump parry](docs/images/mercy-parry-0.9.1.png) | ![The new Dash toward cursor option enabled with mouse aim off](docs/images/cursor-dash-0.9.1.png) |
+
+[Download the playtest gallery](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.1/Playtest-0.9.1.html) to compare 17 captures, including the host and guest during the same pause. [Download Mercy in Motion](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.1/Mercy-0.9.1-Animation-Viewer.zip) to inspect 120 clips and 18 sprite sheets. Extract the viewer ZIP separately and open Mercy-in-motion.html. Both extras are optional.
+
+## Mercy's ki scythe and equipment card
+
+Choose Mercy and press Jump again in the air. Equip **Whetstone** to add the game's axe damage. The pink blade and handle form a single arc of light. He folds his arms when idle and holds the scythe on the results screen. His animated equipment card keeps the normal power names. The artwork leaves damage, hitboxes and attack timing unchanged.
 
 | Whetstone parry | Animated equipment card |
 | --- | --- |
 | ![Mercy spins with his ki scythe](docs/images/mercy-ki-0.9.0.png) | ![Mercy on his plum card with the original weapon name](docs/images/mercy-equip-0.9.0.png) |
-
-[Download the offline animation viewer](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.0/Mercy-0.9.0-Preview.html) or [get the four new sprite sheets and frame index](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.0/Mercy-0.9.0-Sprite-Sheets.zip). These extras are optional. The game archives already include Mercy's artwork.
 
 ### Playing with friends
 
@@ -69,7 +81,7 @@ Use the matching artwork and plugin together. [Checks and limitations](docs/RELE
 
 ## 0.8.7 online play and visibility
 
-Version 0.8.7 used protocol 10. Install 0.9.0 on every PC for the current protocol. [Installation](#download-and-install) · [Full guide](USER-GUIDE.txt)
+Version 0.8.7 used protocol 10. Install 0.9.1 on every PC for the current protocol. [Installation](#download-and-install) · [Full guide](USER-GUIDE.txt)
 
 - **F11 → Show teammates after my ghost leaves** starts on. While a parry is still possible, teammate opacity stays at your chosen value. Once the game considers your ghost above the play area, surviving teammates become fully visible on your screen. Your opacity returns when you rejoin the fight. Projectiles keep their separate settings.
 - F11 also has optional teammate names, ping and missed checks, team results after a win, and boss bar layout controls. Each player chooses their own settings.
@@ -178,7 +190,7 @@ Version 0.7.5 adds an ONLINE CO-OP title-menu entry with native Host 2/3 Players
 
 ## Download and install
 
-Choose one v0.9.0 Copy-Paste archive. The automatic source archives are for developers. Back up your game folder and saves before merging.
+Choose the [v0.9.1 ZIP](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.1/Cuphead-3P-0.9.1-Copy-Paste.zip) or [RAR](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.1/Cuphead-3P-0.9.1-Copy-Paste.rar). Back up your game folder and saves before merging. The automatic source archives are for developers. [SHA-256 checksums](https://github.com/MoHazemZ/cuphead-three-player-online/releases/download/v0.9.1/SHA256SUMS-0.9.1.txt) cover both downloads and the optional extras.
 
 1. Close Cuphead.
 2. Extract the archive into the folder containing Cuphead.exe. Allow folders to merge and matching files to be replaced.
@@ -203,7 +215,7 @@ Copy-Paste includes the loader, multiplayer assembly, matching resources, GOG co
 - Custom ground, map, plane and DLC event artwork, including the rose energy scythe.
 - 1,273 custom drawings and 1,268 alternate sprite bindings across 13 pages.
 
-Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the v0.7.4–v0.9.0 history. All PCs should install v0.9.0. The network protocol is 11.
+Read [USER-GUIDE.txt](USER-GUIDE.txt) for installation, ports, controls, character trading and troubleshooting, and [CHANGELOG.md](CHANGELOG.md) for the v0.7.4–v0.9.1 history. All PCs should install v0.9.1. The network protocol is 11.
 
 ## Build on Windows
 
@@ -217,7 +229,7 @@ Run PowerShell from this repository.
 .\scripts\Build.ps1 -GameDirectory 'D:\Games\Cuphead-3P'
 ```
 
-The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.9.0-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
+The script compiles CupheadOnline3P.dll and CupheadGogCompat.dll, then creates dist/Cuphead-3P-0.9.1-Plugin-Update.zip. Extract that update into an existing compatible installation. The script reads dependencies from the selected game folder and writes its outputs under this repository's dist directory.
 
 The SDK-style CupheadOnline.csproj is also available for development of the online plugin.
 
@@ -238,7 +250,7 @@ dotnet build .\CupheadOnline.csproj -c Release -p:GameManaged='D:\Games\Cuphead-
 
 ## Verification
 
-See the [0.9.0 test report](docs/RELEASE-0.9.0-CHECKS.md) for the current build.
+See the [0.9.1 test report](docs/RELEASE-0.9.1-CHECKS.md) for the current build.
 
 ### Earlier releases
 
@@ -254,7 +266,7 @@ v0.7.9 compiled and passed exact-source codec/queue tests, actual-game Mono oper
 
 All v0.7.5-v0.7.8 plugins compiled. Local three-instance checks covered native menus/original HUD, protocol-6 simulated loss/reconnect recovery, independent visibility with death/revival/plane/DLC rendering, and scripted Esc routing. Real Escape was observed in the v0.7.8 host Join P2 lobby; physical guest/map/equipment coverage remains unverified. Full RAR/ZIP payloads were independently tested, extracted and compared; SHA-256 checksums are attached to the release.
 
-For current coverage and the separate-PC test plan, see the [0.9.0 verification report](docs/RELEASE-0.9.0-CHECKS.md). The [0.7.8 checklist](docs/testing/Friend-Test-Checklist.md) describes older menus and protocol 7. The update checker uses this repository's latest GitHub release.
+For current coverage and the separate-PC test plan, see the [0.9.1 verification report](docs/RELEASE-0.9.1-CHECKS.md). The [0.7.8 checklist](docs/testing/Friend-Test-Checklist.md) describes older menus and protocol 7. The update checker uses this repository's latest GitHub release.
 
 ## Credits and licensing
 

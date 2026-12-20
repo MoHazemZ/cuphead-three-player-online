@@ -142,9 +142,21 @@ namespace CupheadOnline.Net
 
         public void SendReliable(MsgType type, NetWriter payload)
         {
+            EnqueueReliable(type, payload, true);
+        }
+
+        // A joining player can miss the map's music cue. Playing it on the
+        // other connection too would restart the track for an existing guest.
+        internal void SendInitialAudio(NetWriter payload)
+        {
+            EnqueueReliable(MsgType.Audio, payload, false);
+        }
+
+        private void EnqueueReliable(MsgType type, NetWriter payload, bool mirror)
+        {
             if (disposed) return;
             if (payload.Length > MaxReliablePayload) throw new ArgumentException("Reliable payload too large: " + payload.Length);
-            if (MirrorWorldTo != null && IsWorldMessage(type)) MirrorWorldTo.SendReliable(type, payload);
+            if (mirror && MirrorWorldTo != null && IsWorldMessage(type)) MirrorWorldTo.SendReliable(type, payload);
             // Re-enter the usual reconnect flow before sequence comparisons become
             // ambiguous. A stalled guest must not stall the other guest's stream.
             if (reliableOverflow || unacked.Count >= ReliableLimit) { reliableOverflow = true; return; }

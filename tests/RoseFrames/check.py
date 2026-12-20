@@ -61,6 +61,37 @@ def mercy_cels():
     return count
 
 
+def check_motion(poses):
+    # Position is measured in game units, so sprite trim and scale cannot hide
+    # a bad pivot. Include the wrap from the last frame back to the first.
+    def limit(group, dx, dy):
+        loop = [v for _, v in sorted(poses[group].items())]
+        require(len(loop) >= 3, f"Missing cycle {group}")
+        for i, (x, y, _) in enumerate(loop):
+            prev_x, prev_y, _ = loop[i - 1]
+            require(abs(x - prev_x) <= dx and abs(y - prev_y) <= dy,
+                    f"{group} frame {i+1} moves by {x-prev_x:.3f}, {y-prev_y:.3f}")
+
+    limit("cuphead_jump", 1, 1)
+    limit("cuphead_run", 2.2, 7.5)
+    limit("cuphead_run_shoot", 4, 5.25)
+    limit("cuphead_run_shoot_diagonal_up", 5, 5)
+    # Both strides have five support drawings followed by three with the foot up.
+    for run in ("cuphead_run", "cuphead_run_shoot", "cuphead_run_shoot_diagonal_up"):
+        require(set(poses[run]) == set(range(1, 17)), f"Incomplete stride in {run}")
+        soles = [v[2] for i, v in poses[run].items() if (i - 1) % 8 < 5]
+        require(max(soles) - min(soles) <= 4, f"Ground contact shifts in {run}")
+    for direction in ("up", "down", "straight"):
+        limit("cuphead_plane_idle_" + direction, 1.25, 1.25)
+        limit("cuphead_schmup_shrink_idle_" + direction, 1.25, 1.25)
+    for direction in ("up", "down", "side", "diag_up", "diag_down"):
+        limit("cuphead_world_map_" + direction + "_walk", .025, .041)
+    for name, seq in poses.items():
+        if name.startswith(("cuphead_aim_", "cuphead_shoot_", "cuphead_duck_shoot", "cuphead_duck_idle")):
+            floor = [value[2] for value in seq.values()]
+            require(max(floor) - min(floor) <= .3, f"Soles slip on {name}")
+
+
 def check():
     pages = defaultdict(list)
     frames = set()
@@ -77,6 +108,7 @@ def check():
 
     # Unity's origin is bottom left. A pivot outside the cell is legal, e.g. for a portal.
     sizes = {}
+    poses = defaultdict(dict)
     for page, rows in pages.items():
         rects = []
         with Image.open(ART / page) as image:
@@ -93,6 +125,23 @@ def check():
                 rects.append((x, y, right, top, key))
                 cell = alpha.crop((x, image.height - top, right, image.height - y))
                 require(cell.getbbox() is not None, f"Empty frame {key}")
+                group, _, index = key.rpartition("_")
+                if (index.isdecimal() and group.startswith(("cuphead_jump", "cuphead_run",
+                        "cuphead_plane_idle_", "cuphead_schmup_shrink_idle_", "cuphead_world_map_",
+                        "cuphead_aim_", "cuphead_shoot_", "cuphead_duck_shoot", "cuphead_duck_idle"))):
+                    pixels = cell.get_flattened_data() if hasattr(cell, "get_flattened_data") else cell.getdata()
+                    n = xsum = ysum = 0
+                    for j, a in enumerate(pixels):
+                        if a <= 160:
+                            continue
+                        n += 1
+                        xsum += j % width
+                        ysum += j // width
+                        last = j
+                    require(n > 0, f"No solid pixels in {key}")
+                    poses[group][int(index)] = ((xsum/n + .5 - px*width)/ppu,
+                                                (height - ysum/n - .5 - py*height)/ppu,
+                                                (height - last//width - 1 - py*height)/ppu)
                 if key.startswith("cuphead_jump_"):
                     # Ignore soft edges and empty padding when comparing the rolled silhouette.
                     sizes[key] = sqrt(sum(cell.histogram()[101:])) / ppu
@@ -112,11 +161,18 @@ def check():
     require(len(results) >= 13, "Missing results or blink poses")
     for key in results:
         require(aliases.get(key.replace("_ch_", "_mm_")) == key, key)
+    check_motion(poses)
+    for i in range(1, 9):
+        for source, other in (("cuphead_parry", "mugman_parry"),
+                              ("cuphead_parry_pink", "mugman_parry_pink"),
+                              ("ch_charm_parry_attack", "mm_charm_parry_attack")):
+            key = f"{source}_{i:04d}"
+            require(key in frames and aliases.get(f"{other}_{i:04d}") == key, f"Missing parry pose {key}")
     cycle = [sizes[f"cuphead_jump_{i:04d}"] for i in range(1, 9)]
     spread = max(cycle) - min(cycle)
     require(spread <= 5, f"Jump size spread {spread:.2f} exceeds five world units")
     print(f"PASS {len(frames)} frames, {len(aliases)} aliases, {len(pages)} pages, "
-          f"jump size spread {spread:.2f}, {mercy_cels()} additional Mercy cels")
+          f"stance and loop motion, 48 parry bindings, jump size spread {spread:.2f}, {mercy_cels()} source cels")
 
 
 if __name__ == "__main__":

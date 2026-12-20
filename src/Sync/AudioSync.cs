@@ -19,6 +19,11 @@ namespace CupheadOnline.Sync
         private static readonly List<MethodInfo> methods = new List<MethodInfo>();
         private static readonly Dictionary<MethodBase, int> indexOf = new Dictionary<MethodBase, int>();
 
+        // Keep only the map track, never dialogue, effects or a queue of old sounds.
+        private static MethodBase playBgm, alternateBgm, stopBgm;
+        private static ushort musicScene;
+        private static int musicMethod, alternateTrack;
+
         [ThreadStatic] private static int depth;
         /// <summary>Client: true while replaying a host call (lets the call through the block).</summary>
         [ThreadStatic] public static bool Replaying;
@@ -62,6 +67,9 @@ namespace CupheadOnline.Sync
             foreach (MethodInfo m in found)
             {
                 if (m == null) continue;
+                if (m.Name == nameof(AudioManager.PlayBGM)) playBgm = m;
+                if (m.Name == nameof(AudioManager.StartBGMAlternate)) alternateBgm = m;
+                if (m.Name == nameof(AudioManager.StopBGM)) stopBgm = m;
                 indexOf[m] = methods.Count;
                 methods.Add(m);
                 harmony.Patch(m, prefix: prefix, finalizer: finalizer);
@@ -85,6 +93,18 @@ namespace CupheadOnline.Sync
             }
             __state = true;
             depth++;
+            // SelectMusic can run before hosting starts or while both seats
+            // are empty. Remember the actual selection, including DLC variants.
+            if (depth == 1 && !Replaying)
+            {
+                if (__originalMethod == stopBgm) musicScene = 0;
+                else if (__originalMethod == playBgm || __originalMethod == alternateBgm)
+                {
+                    musicScene = Map.Current != null ? HostSync.CurrentSerial : (ushort)0;
+                    musicMethod = indexOf[__originalMethod];
+                    alternateTrack = __originalMethod == alternateBgm ? (int)__args[0] : -1;
+                }
+            }
             if (depth == 1 && Session.IsHost)
             {
                 int index;
@@ -155,6 +175,20 @@ namespace CupheadOnline.Sync
             connection.SendReliable(MsgType.Audio, msg);
         }
 
+        internal static void SendMapMusic(Connection guest)
+        {
+            if (guest == null || musicScene == 0 || musicScene != HostSync.CurrentSerial ||
+                Map.Current == null || SceneLoader.CurrentlyLoading) return;
+            // Same ordered, scene-tagged packet as a live call. A new client
+            // holds it until its local scene has registered the audio components.
+            var cue = new NetWriter(10);
+            cue.U16(musicScene);
+            cue.VarU(1);
+            cue.U8((byte)musicMethod);
+            if (methods[musicMethod] == alternateBgm) cue.I32(alternateTrack);
+            guest.SendInitialAudio(cue);
+        }
+
         // ---------------------------------------------------------------- client
 
         public static void OnAudioMessage(NetReader r, int length)
@@ -170,6 +204,18 @@ namespace CupheadOnline.Sync
         /// <summary>Client finished loading the scene with this serial: play what the host did meanwhile.</summary>
         public static void FlushWaiting(ushort loadedSerial)
         {
+            // Native SceneLoader resets the mixer locally, but mirrored clients
+            // block local sound. Establish the native gameplay mix first so a
+            // late join cannot inherit FrontEnd. Queued host changes take priority.
+            string scene = ClientMirror.LoadedScene;
+            if (!string.IsNullOrEmpty(scene) && (scene.StartsWith("scene_level_", StringComparison.Ordinal) ||
+                scene.StartsWith("scene_map", StringComparison.Ordinal)))
+            {
+                bool prior = Replaying;
+                Replaying = true;
+                try { AudioManager.SnapshotReset(scene, .15f); }
+                finally { Replaying = prior; }
+            }
             for (int i = 0; i < waiting.Count; i++)
             {
                 if (waiting[i].Serial != loadedSerial) continue;
@@ -177,6 +223,23 @@ namespace CupheadOnline.Sync
                 catch (FormatException ex) { Plugin.Log.LogWarning("Dropping malformed queued audio: " + ex.Message); }
             }
             waiting.RemoveAll(q => (short)(q.Serial - loadedSerial) <= 0);
+        }
+
+        // Pause and mixer calls are events. A new connection may arrive after
+        // the pause, or miss the release while rebuilding the same scene. Only
+        // reconcile at scene boundaries, never against an in-flight menu press.
+        internal static void RestorePause(bool paused)
+        {
+            if (!ClientMirror.Mirroring || (PauseManager.state == PauseManager.State.Paused) == paused) return;
+            bool prior = Replaying;
+            Replaying = true;
+            try
+            {
+                UI.LocalSettings.PauseMix(paused);
+                if (paused) PauseManager.Pause();
+                else PauseManager.Unpause();
+            }
+            finally { Replaying = prior; }
         }
 
         public static void ClearWaiting() { waiting.Clear(); batchCount = 0; batch.Reset(); }

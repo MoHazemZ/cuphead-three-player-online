@@ -85,7 +85,7 @@ namespace CupheadOnline.Sync
         private static void Postfix(Effect __result)
         {
             var explosion=__result as WeaponExploderProjectileExplosion;
-            if(explosion!=null && Session.Role!=Role.None)ShotOwnership.PendingExplosions.Add(explosion);
+            if(explosion!=null && (Session.Role!=Role.None || MercyEffects.Pink))ShotOwnership.PendingExplosions.Add(explosion);
         }
     }
 

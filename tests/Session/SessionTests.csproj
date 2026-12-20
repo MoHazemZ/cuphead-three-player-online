@@ -5,6 +5,7 @@
     <LangVersion>7.3</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/Sync/AudioSync.cs" Link="Production/AudioSync.cs" />
     <Compile Include="../../src/Net/Protocol.cs" Link="Production/Protocol.cs" />
     <Compile Include="../../src/Net/Connection.cs" Link="Production/Connection.cs" />
     <Compile Include="../../src/Net/Session.cs" Link="Production/Session.cs" />

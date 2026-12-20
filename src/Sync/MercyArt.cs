@@ -10,10 +10,18 @@ namespace CupheadOnline.Sync
     // Cosmetic cels only. Leave the native animation clock, game events and colliders alone.
     internal static class MercyArt
     {
-        private static readonly Sprite[] idle=new Sprite[4],victory=new Sprite[4],swing=new Sprite[8],expressions=new Sprite[4],effects=new Sprite[12];
+        private static readonly Sprite[] idle=new Sprite[15],victory=new Sprite[4],swing=new Sprite[8],expressions=new Sprite[4],effects=new Sprite[12];
         private static readonly Dictionary<Sprite,int> sequences=new Dictionary<Sprite,int>();
         private static readonly HashSet<Sprite> decorations=new HashSet<Sprite>();
         private static bool loaded;
+        // Cuphead pauses its own clocks instead of Unity timeScale. Characters and
+        // combat effects must advance together, independent of the menus and link.
+        internal static double PlayTime {get;private set;}
+        internal static void Advance()
+        {
+            if(!CupheadTime.IsPaused() && !UI.LocalSettings.PartyPaused)
+                PlayTime+=CupheadTime.Delta[CupheadTime.Layer.Player];
+        }
         private static float resultStart=-1;
         private static int resultFrame=-1;
         private static Texture2D Open(string file,int width,int height,bool readable)
@@ -44,13 +52,13 @@ namespace CupheadOnline.Sync
         {
             if(loaded)return;
             loaded=true;
-            var poses=Open("mercy-poses",1774,887,false);
+            var poses=Open("mercy-poses",1774,887,true);
             var ki=Open("mercy-ki",1774,887,false);
             if(poses!=null) {
+                LoadIdle(poses);
+                poses.Apply(false,true);
                 for(int i=0;i<4;i++) {
                     int left=Mathf.RoundToInt(i*443.5f);
-                    // The pivot is the same boot contact throughout the breathing cycle.
-                    idle[i]=Cel(poses,"Fold",i,left+70,5,300,418,175,379,2.56f);
                     victory[i]=Cel(poses,"Triumph",i,left+3,424,437,462,235,193,1.4f);
                 }
             }
@@ -66,6 +74,68 @@ namespace CupheadOnline.Sync
             LoadPortrait();
             LoadEffects();
         }
+        // Assemble once, at load, so the existing sprite mirror only needs a frame
+        // ID. The boots stay planted. The torso and folded sleeves move as one,
+        // overlapping the trousers at the broadest part of the knees (row 328).
+        // No scale, blending, extra renderers or changes to the player's hitbox.
+        private static void LoadIdle(Texture2D poses)
+        {
+            const int w=300,h=418,columns=5,rows=3,hip=328;
+            int[] key  ={3,3,3, 0,0,0,0,0,0, 1,1,1,1, 2,2};
+            int[] drop ={5,4,3, 3,2,0,-2,-3,-4, 1,0,-1,-2, -2,-3};
+            int[] dx   ={0,1,-2,-1};
+            var sheet=new Texture2D(w*columns,h*rows,TextureFormat.RGBA32,false);
+            sheet.name="Mercy_Fold";
+            sheet.hideFlags=HideFlags.HideAndDontSave;
+            sheet.filterMode=FilterMode.Bilinear;
+            sheet.wrapMode=TextureWrapMode.Clamp;
+            try {
+                var src=poses.GetPixels32();
+                var cell=new Color32[w*h];
+                for(int i=0;i<idle.Length;i++) {
+                    int k=key[i],left=Mathf.RoundToInt(k*443.5f)+70-dx[k];
+                    for(int y=0;y<h;y++) {
+                        bool legs=y>=hip;
+                        int sy=legs?y:y-drop[i];
+                        int offset=(h-1-y)*w;
+                        if(sy<0 || y>=415) {Array.Clear(cell,offset,w);continue;}
+                        Array.Copy(src,(poses.height-1-5-sy)*poses.width+(legs?70:left),cell,offset,w);
+                        // The victory blade grazes the very bottom of the source row.
+                        if(y>=388)for(int x=offset;x<offset+w;x++) {
+                            Color32 p=cell[x];
+                            if(p.r>p.g+24 && p.b>p.g+16)cell[x]=new Color32();
+                        }
+                    }
+                    sheet.SetPixels32(i%columns*w,(rows-1-i/columns)*h,w,h,cell);
+                }
+                sheet.Apply(false,true);
+                for(int i=0;i<idle.Length;i++)
+                    idle[i]=Cel(sheet,"Fold",i,i%columns*w,i/columns*h,w,h,175,379,2.56f);
+            } catch(Exception e) {
+                UnityEngine.Object.Destroy(sheet);
+                Plugin.Log.LogWarning("Using the original folded-arm poses: "+e.Message);
+                for(int i=0;i<idle.Length;i++)
+                    idle[i]=Cel(poses,"Fold",i,Mathf.RoundToInt(key[i]*443.5f)+70,5,w,h,175,379,2.56f);
+            }
+        }
+
+        // One breath spans 32 film ticks. Ease through the two turnarounds and
+        // blink briefly every third breath. Start level after a run or landing.
+        private static readonly int[] breath={
+            5,6,7,8,9,10,11,12,12,12,11,10,9,8,7,6,
+            5,4,3,2,1,1,0,0,0,0,1,1,2,3,4,5
+        };
+        private static int idleFrame=-1;
+        private static double idleStart;
+        private static Sprite Standing()
+        {
+            if(idleFrame<0 || Time.frameCount-idleFrame>1)idleStart=PlayTime;
+            idleFrame=Time.frameCount;
+            int t=(int)((PlayTime-idleStart)*24.0%96.0);
+            if(t>=70 && t<=73)return idle[t==70 || t==73 ? 13 : 14];
+            return idle[breath[t%breath.Length]];
+        }
+
         private static void LoadPortrait()
         {
             var sheet=Open("mercy-expressions",1254,1254,true);
@@ -110,7 +180,10 @@ namespace CupheadOnline.Sync
             if(sequences.TryGetValue(art,out sequence))return sequence;
             string n=art.name;
             if(n.StartsWith("Rose_cuphead_idle_",StringComparison.Ordinal))sequence=1;
-            else if(n.StartsWith("Rose_ch_charm_parry_attack_",StringComparison.Ordinal)) {
+            else if(n.StartsWith("Rose_ch_charm_parry_attack_",StringComparison.Ordinal) ||
+                    n.StartsWith("Rose_cuphead_parry_",StringComparison.Ordinal)) {
+                // Ordinary, pink contact and Whetstone have matching eight-frame tracks.
+                // Replace only the render cel. A normal parry still deals no axe damage.
                 int frame=n[n.Length-1]-'0';if(frame>0 && frame<9)sequence=10+frame;
             } else if(n.StartsWith("Rose_cuphead_intro_",StringComparison.Ordinal) ||
                       n.StartsWith("Rose_cuphead_plane_intro_",StringComparison.Ordinal))sequence=2;
@@ -127,10 +200,7 @@ namespace CupheadOnline.Sync
             effect=sequence>=2 && sequence<=4?sequence-1:0;
             if(sequence>=11 && swing[sequence-11]!=null)return swing[sequence-11];
             if(sequence!=1 || idle[0]==null)return art;
-            float beat=Time.time%4f;
-            int frame=beat<.36f?0:beat<.73f?1:beat<1.04f?3:beat<1.42f?0:beat<1.76f?1:beat<1.9f?2:
-                beat<2.19f?3:beat<2.62f?0:beat<3.01f?1:beat<3.38f?3:beat<3.72f?0:1;
-            return idle[frame];
+            return Standing();
         }
         internal static bool Cosmetic(Sprite sprite){return sprite!=null && decorations.Contains(sprite);}
         internal static Sprite Effect(int index){return effects[index];}

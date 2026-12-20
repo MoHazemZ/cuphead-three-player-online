@@ -1,16 +1,26 @@
-Cuphead 3P 0.9.0 - Windows GOG 1.3.4 + The Delicious Last Course
+Cuphead 3P 0.9.1 - Windows GOG 1.3.4 + The Delicious Last Course
 
 INSTALL ON EVERY PC
 
 1. Close Cuphead and back up the game folder and saves.
-2. Use one 0.9.0 Copy-Paste archive. Extract its contents directly beside Cuphead.exe. Merge folders and replace matching files. Leave the four mercy-*.png sheets next to RoseFrames in BepInEx/plugins/CupheadOnline3P.
-3. Start Cuphead. Everyone must use 0.9.0, network protocol 11. Use a trusted LAN or your shared Radmin VPN. Keep your own game and DLC installed.
+2. Use one 0.9.1 Copy-Paste archive. Extract its contents directly beside Cuphead.exe. Merge folders and replace matching files. Leave the four mercy-*.png sheets next to RoseFrames in BepInEx/plugins/CupheadOnline3P.
+3. Start Cuphead. Everyone must use 0.9.1, network protocol 11. Use a trusted LAN or your shared Radmin VPN. Keep your own game and DLC installed.
 4. Use ONLINE CO-OP on the title menu or F8 in game. F10 opens controls. F11 opens your display settings. Esc backs out of menus or opens the game's own pause menu.
 
-NEW IN 0.9.0
+NEW IN 0.9.1
+
+- F10 > Dash toward cursor starts OFF and is saved on your PC. Turn it on to dash to the left or right of your character according to the mouse, even when moving the other way. It works with or without Aim weapons at cursor. Moving the mouse after the dash begins cannot steer it.
+- With just Aim weapons at cursor on, a standing or locked dash follows your visible facing. While running, movement takes priority. With both options off, the game controls dash direction. Planes keep their normal shrink and firing controls.
+- Pausing a fight stops Mercy's breathing and combat effects. The boss bar hides and the game uses its normal paused music mix until the last menu and any countdown close. The music can still be audible at its paused level.
+- To keep playing through a disconnect, leave F8 > Room options > Pause a fight if a guest loses connection OFF. After about 12 seconds without a packet, the missing player leaves the fight automatically. The host keeps playing. The game reserves the guest's place for up to 60 seconds. If the guest reconnects while you are paused, their entrance waits for Resume.
+- Joining on the map starts the current music on your PC. The track begins at the start for you and keeps playing on the other PCs. Music playback time is local.
+- Mercy now swings his ki scythe on a normal on-foot parry as well as a Whetstone parry. Only Whetstone adds the game's axe damage. His new folded-arm idle follows the game clock and his boots stay in place. Map, shooting, running, jump and flight frames have steadier positions.
+- Turn on F11 > Pink projectile glow once per PC. The toggle saves immediately. The Apply button is for screen resolution, fullscreen and VSync. The glow works after a restart or retry, including solo play with Lobber, Spread and charged shots.
+
+FEATURES FROM 0.9.0
 
 MERCY
-- Stand still on the ground to see his folded arms and blink. Equip Whetstone, jump and press jump again to swing a curved pink ki scythe. Both the blade and the shaft are energy. He raises it again on the results screen. The weapon names, damage, hitboxes and timing are unchanged.
+- Stand still on the ground to see his folded arms and blink. Jump and press jump again to swing a curved pink ki scythe. Both the blade and the shaft are energy. He raises it again on the results screen. The weapon names, damage, hitboxes and timing are unchanged.
 - Open his equipment card to see the animated portrait. In F11, entrance, death and revival effects start ON. Pink projectile glow starts OFF. These are local choices. Your bullet visibility settings also apply to the glow.
 - F11 > Team statistics after winning adds BOSS %. This is each player's share of boss damage the game can attribute to the team. The regular damage total can also include smaller enemies. A dash means there is no attributable boss damage. Accuracy still measures projectile hits.
 
@@ -54,7 +64,7 @@ FROM 0.8.8
 - Delayed updates are less likely to leave old characters or menus on screen. The marker follows a floating ghost while a revive is possible.
 - Save backups use separate folders even for quick successive changes. Keep any manual backups outside the automatic backup folder.
 
-Use 0.9.0 on every PC. This release uses protocol 11.
+Use 0.9.1 on every PC. This release uses protocol 11.
 
 F11 - YOUR SCREEN
 
@@ -107,6 +117,7 @@ AIM, PLAYER MARKER AND PAUSE
 
 - Esc opens your own game menu on the map or in a level. On a card, dialog or submenu it goes Back. Friends see who paused and can open their own menu. Play resumes when everyone closes their menus. The host can retry or exit to the map once the guests have closed theirs. Guests can leave individually.
 - F10 opens your controls. Aim weapons at cursor is optional. While shooting or holding Lock on foot, point in one of eight directions. Running right and pointing left still shoots right. Stop or hold Lock to shoot behind you. Point up and right while running right for a diagonal shot. Moving the mouse alone does not turn your character.
+- Enable Dash toward cursor in F10 to override the normal dash direction. Directly above or below your character, the game keeps the current facing. This option never changes your running direction.
 - Planes keep the original firing directions and have no aiming crosshair. Mouse buttons still work if bound.
 - F10 and F11 adjust the crosshair from 16 to 120 pixels. The default is 44. F11 adjusts the numbered arrow from 24 to 120 pixels. The default is 52. The arrow follows your horizontal position along the floor when you jump. In a plane it follows both axes.
 - The card follows your chosen character even when you swap slots. Mercy keeps the plum illustration. The game supplies all power names and descriptions.
@@ -231,9 +242,9 @@ PICK YOUR CHARACTER
 
 Choose a save, then press Left or Right in the orange PLEASE SELECT PLAYER row. Cycle through Cuphead, Mugman and Mercy. Confirm when your portrait appears. P1's choice is saved per slot and works solo or while hosting.
 
-In an online game, open F8 to choose Cuphead, Mugman or Mercy for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character before the host enters a level. Press I'm Ready only when the host enables Require everyone Ready in F8. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Equip the Whetstone charm to replace the axe parry with the rose energy scythe. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
+In an online game, open F8 to choose Cuphead, Mugman or Mercy for your own player slot. Each character can belong to one connected player. Buttons show who has taken a character. The host validates every pick, including simultaneous requests. Use Release my character on the map or before entering the game to free your current pick, then select an available character. Players can trade this way. Choices are locked during a level. Everyone needs a character before the host enters a level. Press I'm Ready only when the host enables Require everyone Ready in F8. A joining player starts with an available character. Leaving frees that player's character. Each player can choose any of the three. Mercy's normal parry shows his ki scythe. Equip Whetstone for axe damage. The character uses Cuphead's existing moves, damage and animation timing. The skin includes ground, world-map, plane, DLC character-event and solo results-screen artwork. The plane's shrink control still intentionally makes it smaller.
 
-Mercy's original 1,273 custom drawings across 115 action sheets are joined by 32 new animation and effect frames across four sheets. The installed art pack contains 353 revised drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. Mercy uses the same colors in every seat. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The separate 0.9.0 sprite pack contains the four new sheets for viewing or editing.
+Mercy has 1,273 custom drawings in 115 animation groups, plus 32 animation and effect frames on four additional sheets. The game builds the 15 folded-arm idle poses from four of those drawings when it starts. The installed art pack contains 353 revised drawings, including the running finger-gun, crouch and downward shots, spin jump, map walk, DLC sleep, plane roll and scythe, stone plane, flying super, death flashes and victory blink. Each frame follows the game's existing animation timing. Mercy uses the same colors in every seat. A player color you explicitly select can still tint the character. The game reads the installed artwork from BepInEx\plugins\CupheadOnline3P\RoseFrames. The optional Mercy-0.9.1-Animation-Viewer.zip contains the sheets, the idle poses and a frame index. Extract it in a separate folder and open Mercy-in-motion.html there. The game does not need the viewer.
 
 HOST AND JOIN
 
@@ -250,7 +261,7 @@ Use ONLINE CO-OP on the title menu, or F8 in the save screen/map/level to open t
 
 MOUSE AIM AND INPUTS
 
-Press F10 or choose My controls in F8. Enable Use custom keyboard and mouse bindings to use the table below. Leave it off to use the game's existing controller and keyboard mappings. Aim weapons at cursor and Show aim cursor are independent toggles. To play with mouse aiming and mouse buttons, enable the custom bindings and cursor aiming together.
+Press F10 or choose My controls in F8. Enable Use custom keyboard and mouse bindings to use the table below. Leave it off to use the game's existing controller and keyboard mappings. Aim weapons at cursor, Dash toward cursor and Show aim cursor are independent toggles. To play with mouse aiming and mouse buttons, enable the custom bindings and cursor aiming together.
 
 Cursor aim picks a normal on-foot firing direction. Each player aims on their own screen. Plane weapons, bomb arcs, homing, spread and special attacks retain their own behavior.
 
@@ -283,7 +294,7 @@ GAME PAUSE AND PRIVATE SETTINGS
 
 Press Esc or your Pause binding to open your personal game menu. Esc backs out of the current page. F10 and F11 are private settings shortcuts. Everyone who has a menu open must close it to resume play.
 
-Press F11 or click My display in F8. Enter a width and height, choose fullscreen or windowed mode, toggle VSync, and select Apply display settings.
+Press F11 or click My display in F8. Enter a width and height, choose fullscreen or windowed mode, toggle VSync, and select Apply resolution, fullscreen and VSync. Other toggles save as you change them.
 
 CAMERA AND THREE-PLAYER MODE
 
@@ -299,4 +310,4 @@ SAVES, SETTINGS AND CONNECTION TROUBLE
 • P2 works but P3 cannot join. Start Host three players by IP and make sure the second UDP port is reachable. P3 should paste the base port exactly as the host copied it.
 • A guest can connect on Wi-Fi but not over the internet. Check the host firewall, UDP forwarding and whether the provider uses carrier-grade NAT. The address alone does not establish an inbound route.
 • Custom bindings seem inactive. Open F10 and enable Use custom keyboard and mouse bindings. If aiming still follows the keyboard, enable Aim weapons at cursor too.
-• To return to native input, turn off the two custom input toggles. F8 also provides My controls and My display if you change a shortcut.
+• To return to native input, open F10 and turn off Use custom keyboard and mouse bindings, Aim weapons at cursor and Dash toward cursor. F8 also provides My controls and My display if you change a shortcut.

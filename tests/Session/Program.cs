@@ -49,6 +49,21 @@ internal static partial class Program
         }return found;
     }
     private static void Clear(Wire a,Wire b){a.Outgoing.Clear();b.Outgoing.Clear();}
+    private static void CheckInitialAudio()
+    {
+        using(var guest = new Connection(new Wire().Open()))
+        using(var other = new Connection(new Wire().Open()))
+        {
+            var music = new NetWriter(10);
+            music.U16(7); music.VarU(1); music.U8(0);
+            guest.MirrorWorldTo = other;
+            guest.SendInitialAudio(music);
+            Require(guest.PendingReliableCount == 1, "initial music queued for joining guest");
+            Require(other.PendingReliableCount == 0, "no music restart for other guest");
+            guest.SendReliable(MsgType.Audio, music);
+            Require(guest.PendingReliableCount == 2 && other.PendingReliableCount == 1, "world audio still reaches both guests");
+        }
+    }
     private static void RunSeat(int seat)
     {
         var second=new Wire();var third=new Wire();Session.StartHostThree(second.Open,third.Open,"Host");
@@ -127,7 +142,7 @@ internal static partial class Program
         Require(Session.ClientSlot==2 && Session.NativeSlot==3,"invalid seat order ignored");
         var next=new Wire();uint next_nonce=BeginClient(next,2);Require(next_nonce!=nonce && next_nonce!=0,"back-to-back Dial uses distinct nonzero generation");
         var reject=new NetWriter();reject.Str("Wrong game version");reject.U32(next_nonce);next.Incoming.Enqueue(Response(MsgType.Reject,reject,generation:next_nonce));Session.PreUpdate();Require(Session.State==LinkState.Failed,"matching Reject fails promptly while awaiting Welcome");
-        var legacy=new Wire();BeginClient(legacy,2);legacy.Incoming.Enqueue(Welcome(2,null));Session.PreUpdate();Require(Session.State==LinkState.Failed && Session.Status.Contains("0.9.0"),"nonce-less old host gives clear upgrade error");
+        var legacy=new Wire();BeginClient(legacy,2);legacy.Incoming.Enqueue(Welcome(2,null));Session.PreUpdate();Require(Session.State==LinkState.Failed && Session.Status.Contains(Plugin.Version),"nonce-less old host gives clear upgrade error");
         Session.Stop("client tests complete");
     }
     private static void CheckWaitingSeats()
@@ -189,10 +204,15 @@ internal static partial class Program
         Session.PreUpdate(); Session.PostUpdate();
         var wire = seat == 2 ? p2 : p3;
         var peer = Session.GuestLink(5 - seat);
+        int drops = seat == 2 ? HostSync.DroppedSecond : HostSync.DroppedThird;
+        CupheadOnline.UI.LocalSettings.Paused[seat]=true;
         string method = trio ? (seat == 2 ? "DropSecond" : "DropThird") : "LoseConnection";
         typeof(Session).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)
             .Invoke(null, trio ? new object[]{"timeout", true} : new object[]{"timeout"});
         Require(Session.Reserved(seat), "missing reservation for P" + seat);
+        Require(!CupheadOnline.UI.LocalSettings.Paused[seat], "departed guest held the game paused");
+        Require((seat == 2 ? HostSync.DroppedSecond : HostSync.DroppedThird) == drops + 1,
+            "default timeout must remove the virtual controller in duo and trio rooms");
         Clear(p2,p3);
         wire.Identity = "different-peer";
         wire.Incoming.Enqueue(Hello(seat, 7001));
@@ -212,6 +232,25 @@ internal static partial class Program
         Require(HasWelcome(wire, seat) && CharacterSelection.Rejoined[seat] && !Session.Reserved(seat),
             "original guest could not recover P" + seat);
         if (trio) Require(Session.GuestLink(5 - seat) == peer, "reservation check changed the other connection");
+        if (!trio)
+        {
+            typeof(Session).GetMethod("LoseConnection",BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null,new object[]{"timeout again"});
+            var waiting=Session.Connection;
+            int removed=HostSync.DroppedSecond;
+            UnityEngine.Time.realtimeSinceStartup+=Session.ReconnectWindow+1;
+            Session.PreUpdate();
+            Require(!Session.Reserved(2) && Session.Role==Role.Host && !Session.SecondConnected &&
+                Session.State==LinkState.Waiting && waiting==Session.Connection,
+                "solo host must keep playing and accepting joins after a duo timeout expires");
+            Require(HostSync.DroppedSecond==removed,"expired controller removed twice");
+            Clear(p2,p3);
+            wire.Identity="new-peer";
+            wire.Incoming.Enqueue(Hello(2,7004,name:"new player"));
+            Session.PreUpdate();Session.PostUpdate();
+            Require(Session.SecondConnected && HasWelcome(wire,2) && !CharacterSelection.Rejoined[2],
+                "a new guest must be able to join after the reservation expires");
+        }
         Session.Stop("reservation checks");
     }
 
@@ -256,7 +295,7 @@ internal static partial class Program
     }
     public static int Main()
     {
-        try{CheckReservedGuest(2,false);CheckReservedGuest(2,true);CheckReservedGuest(3,true);CheckWaitingSeats();RunSeat(2);RunSeat(3);RunParty();RunClientHandshake();CheckIntermission();CheckPrivacy();CheckConnections();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation and host-only removal/promotion, per-seat passwords, approval, reconnect tickets, menu and disconnect holds, 30-second history and independent pacing; assertions="+assertions);return 0;}
+        try{CheckAudioDelivery();CheckInitialAudio();CheckReservedGuest(2,false);CheckReservedGuest(2,true);CheckReservedGuest(3,true);CheckWaitingSeats();RunSeat(2);RunSeat(3);RunParty();RunClientHandshake();CheckIntermission();CheckPrivacy();CheckConnections();Require(Plugin.Log.Errors.Count==0,"unexpected session warnings/errors");Console.WriteLine("PASS actual Session/Connection first-Hello handover, reliable ACK/seq wrap, stale ACK/Welcome rejection, nonce replay, invalid/duplicate openers and P2/P3 isolation and host-only removal/promotion, per-seat passwords, approval, reconnect tickets, menu and disconnect holds, 30-second history and independent pacing, late map music and pause mix; assertions="+assertions);return 0;}
         catch(Exception error){Console.Error.WriteLine(error);return 1;}
         finally{Session.Stop("cleanup");}
     }

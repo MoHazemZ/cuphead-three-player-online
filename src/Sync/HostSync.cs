@@ -154,6 +154,7 @@ namespace CupheadOnline.Sync
             RemoteInput.ResetSecond();
             RemoteInput.DriveHostPlayerTwo = true;
             PrepareJoin();
+            AudioSync.SendMapMusic(connection);
         }
 
         public static void OnThirdClientJoined()
@@ -162,6 +163,7 @@ namespace CupheadOnline.Sync
             RemoteInput.ResetThird();
             RemoteInput.DriveHostPlayerThree = true;
             PrepareJoin();
+            AudioSync.SendMapMusic(Session.ThirdConnection);
         }
 
         internal static void ResendScene(){if(active)PrepareJoin();}

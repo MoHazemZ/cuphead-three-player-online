@@ -10,11 +10,12 @@ namespace UnityEngine
 }
 namespace CupheadOnline
 {
-    public static class Plugin {public static readonly TestLog Log=new TestLog();}
+    public static class Plugin {public const string Version="0.9.1";public static readonly TestLog Log=new TestLog();}
     public sealed class TestLog
     {
         public readonly List<string> Errors=new List<string>();
         public void LogInfo(string text) { }
+        public void LogDebug(string text) {Errors.Add(text);}
         public void LogWarning(string text) {Errors.Add(text);}
         public void LogError(string text) {Errors.Add(text);}
     }
@@ -32,6 +33,7 @@ namespace CupheadOnline.UI
 {
     public static class LocalSettings
     {
+        public static void PauseMix(bool paused){AudioManager.Events.Add(paused ? "paused" : "resumed");}
         public static readonly bool[] Paused=new bool[4];
         public static void SetSlotPaused(int seat,bool paused){
             if(Paused[seat]==paused)return;Paused[seat]=paused;
@@ -48,6 +50,7 @@ namespace CupheadOnline.Sync
 {
     public static class HostSync
     {
+        public static ushort CurrentSerial;
         public static int JoinedSecond,JoinedThird,DroppedSecond,DroppedThird;
         public static void OnClientJoined(Connection connection){JoinedSecond++;}
         public static void OnThirdClientJoined(){JoinedThird++;}
@@ -90,7 +93,9 @@ namespace CupheadOnline.Sync
     }
     public static class ClientMirror
     {
-        public static bool Mirroring;
+        public static bool Mirroring, Loading;
+        public static string LoadedScene;
+        public static ushort LoadedSerial;
         public static void OnSessionEnded(){Mirroring=false;}
         public static void OnReconnected(){Mirroring=true;}
         public static void OnConnected(){Mirroring=true;}

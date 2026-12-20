@@ -1,6 +1,17 @@
-# Changes from v0.7.4 to v0.9.0
+# Changes from v0.7.4 to v0.9.1
 
-v0.9.0 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+v0.9.1 targets Windows x64 GOG Cuphead 1.3.4 with The Delicious Last Course, Unity 2017.4.9f1 and BepInEx 5. Install the same release on every participating PC. The maximum remains three players. Two-player hosting is still available.
+
+## v0.9.1
+
+- A standing or locked mouse-aim dash follows the visible facing. F10 adds an independent **Dash toward cursor** option for P1, P2 and P3. It starts off. Dashes keep their native distance, timing and cooldown.
+- Mercy's new idle uses 15 poses with fixed boots and a blink. Corrected 293 sprite positions or sizes across 49 animation groups and removed walking poses from two map idle loops.
+- The ki scythe appears on regular, pink-contact and Whetstone parry frames on foot. Only the Whetstone charm grants its usual axe hit.
+- F11 pink glow survives restarts and retries. Fixed lost offline projectile tracking and a filter that hid Lobber, Spread and fully charged shots. Only video settings need Apply.
+- Online pause freezes Mercy's animation clock and applies the game's paused music and effects mix. The boss bar hides while paused so the pause message stays readable. A returning guest enters after play resumes.
+- With the optional disconnect hold off, a timed-out guest leaves the fight in either room size. The host continues playing while the guest's seat is reserved for up to 60 seconds. A voluntary departure frees the seat immediately.
+- Late arrivals start with the gameplay audio mix and hear the host's selected map track. Only the joining guest receives the missed music cue.
+- Protocol 11 is unchanged. Use 0.9.1 on all PCs for the new pointer controls.
 
 ## v0.9.0 — Mercy's ki scythe and online rooms
 

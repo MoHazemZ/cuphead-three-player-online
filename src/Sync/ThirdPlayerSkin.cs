@@ -93,6 +93,7 @@ namespace CupheadOnline.Sync
         {
             Restore();
             RoseResults.Tick();
+            MercyArt.Advance();
             MercyEffects.Begin();
 
             for (int i = owners.Count - 1; i >= 0; --i)

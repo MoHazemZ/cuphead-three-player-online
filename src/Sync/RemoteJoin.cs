@@ -52,7 +52,10 @@ namespace CupheadOnline.Sync
             }
             if (!scene.StartsWith("scene_map", StringComparison.Ordinal) &&
                 !scene.StartsWith("scene_level_", StringComparison.Ordinal)) return;
-            if (!PlayerData.Initialized || SceneLoader.CurrentlyLoading) return;
+            // A native level entrance owns its own Pause/Unpause pair. Do not
+            // start one on top of a menu, countdown, or another guest's entrance.
+            if (!PlayerData.Initialized || SceneLoader.CurrentlyLoading || UI.LocalSettings.PartyPaused ||
+                PauseManager.state==PauseManager.State.Paused) return;
             bool on_map = Map.Current != null && Map.Current.players != null &&
                 Map.Current.players.Length > 0 && Map.Current.players[0] != null;
             if (!on_map && !PlayerManager.DoesPlayerExist(PlayerId.PlayerOne)) return;

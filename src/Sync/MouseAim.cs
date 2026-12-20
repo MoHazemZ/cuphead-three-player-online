@@ -12,16 +12,19 @@ namespace CupheadOnline.Sync
         private static readonly int lookX=Animator.StringToHash("LookX"),lookY=Animator.StringToHash("LookY"),
             moveX=Animator.StringToHash("MoveX"),locked=Animator.StringToHash("Locked");
 
-        private static bool Direction(PlayerId slot,Vector3 origin,out Vector2 delta)
+        private static PadState Pointer(PlayerId slot)
+        {
+            if (Session.Role==Role.Client || CupheadLevelCamera.Current==null || CupheadTime.IsPaused() ||
+                UI.LocalSettings.PartyPaused || SceneLoader.CurrentlyLoading)return null;
+            if(slot==PlayerId.PlayerOne) { UI.LocalSettings.SampleAim(local); return local; }
+            if(slot==PlayerId.PlayerTwo && RemoteInput.DriveHostPlayerTwo)return RemoteInput.Remote.Latest;
+            if(slot==PlayerId.PlayerThree && RemoteInput.DriveHostPlayerThree)return RemoteInput.RemoteThree.Latest;
+            return null;
+        }
+
+        private static bool Direction(PadState state,Vector3 origin,out Vector2 delta)
         {
             delta=Vector2.zero;
-            if (CupheadLevelCamera.Current == null || Session.Role == Role.Client || PauseManager.state==PauseManager.State.Paused) return false;
-            PadState state;
-            if (slot == PlayerId.PlayerOne) { UI.LocalSettings.SampleAim(local); state = local; }
-            else if (slot == PlayerId.PlayerTwo && RemoteInput.DriveHostPlayerTwo) state = RemoteInput.Remote.Latest;
-            else if (slot == PlayerId.PlayerThree && RemoteInput.DriveHostPlayerThree) state = RemoteInput.RemoteThree.Latest;
-            else return false;
-            if (!state.MouseAim) return false;
             Camera cam = CupheadLevelCamera.Current.camera;
             if (cam == null) return false;
             Vector2 uv = state.MouseViewport;
@@ -32,11 +35,12 @@ namespace CupheadOnline.Sync
         private static bool Pose(LevelPlayerController player,out int x,out int y)
         {
             x=y=0;
-            Vector2 d;
             if(player==null || player.IsDead || !player.levelStarted || player.motor.Dashing || player.motor.Ducking ||
                 (!player.motor.Locked && !player.input.actions.GetButton((int)CupheadButton.Shoot) &&
-                 !player.input.actions.GetButton((int)CupheadButton.Super)) ||
-                !Direction(player.id,player.center,out d))return false;
+                 !player.input.actions.GetButton((int)CupheadButton.Super)))return false;
+            var state=Pointer(player.id);
+            Vector2 d;
+            if(state==null || !state.MouseAim || !Direction(state,player.center,out d))return false;
             // Nearest native 45-degree pose. The motor still owns movement, duck and dash.
             float ax=Mathf.Abs(d.x),ay=Mathf.Abs(d.y);
             if(ax>=ay*.41421356f)x=d.x<0?-1:1;
@@ -49,6 +53,34 @@ namespace CupheadOnline.Sync
             }
             return true;
         }
+        // HandleDash latches TrueLookDirection before applying any velocity on
+        // the next physics step. The cursor pose only changes the visible facing.
+        // Correct the latch once, leaving buffered input, speed and cooldown native.
+        [HarmonyPatch(typeof(LevelPlayerMotor),"HandleDash")]
+        private static class DashDirection
+        {
+            private static void Postfix(LevelPlayerMotor __instance,LevelPlayerMotor.DashManager ___dashManager)
+            {
+                if(___dashManager.state!=LevelPlayerMotor.DashManager.State.Start)return;
+                var player=__instance.player;
+                if(player==null || player.IsDead || !player.levelStarted)return;
+                var state=Pointer(player.id);
+                if(state==null || (!state.MouseAim && !state.MouseDash))return;
+                // Standard aim keeps steering with the stick/keys when running, but
+                // from a standstill the last visible pose beats a stale walk direction.
+                if(!state.MouseDash && !__instance.Locked && (int)__instance.LookDirection.x!=0)return;
+                Vector2 d;
+                int sign=0;
+                if(state.MouseDash && Direction(state,player.center,out d) && Mathf.Abs(d.x)>2f)
+                    sign=d.x<0 ? -1 : 1;
+                else if(player.animationController!=null) {
+                    float facing=player.animationController.transform.localScale.x;
+                    if(Mathf.Abs(facing)>.01f)sign=facing<0 ? -1 : 1;
+                }
+                if(sign!=0)___dashManager.direction=sign;
+            }
+        }
+
         [HarmonyPatch(typeof(LevelPlayerAnimationController),"Update")]
         private static class FaceCursor
         {

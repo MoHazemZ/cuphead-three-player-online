@@ -15,11 +15,12 @@ namespace CupheadOnline.Sync
             internal Component root;
             internal SpriteRenderer art;
             internal int kind,seen;
-            internal float start;
+            internal double start;
         }
         private static readonly List<Phase> active=new List<Phase>(6);
         internal static void Begin()
         {
+            if(largeCells.Count>0 && SceneLoader.CurrentlyLoading)largeCells.Clear();
             for(int i=active.Count-1;i>=0;i--) {
                 var phase=active[i];
                 if(phase.root==null || phase.art==null) {active.RemoveAt(i);continue;}
@@ -38,11 +39,11 @@ namespace CupheadOnline.Sync
                 phase=new Phase{root=root,art=go.GetComponent<SpriteRenderer>()};active.Add(phase);
             }
             if(phase.seen==Time.frameCount && phase.kind==kind)return;
-            if(kind!=phase.kind || Time.frameCount-phase.seen>2) {phase.start=Time.time;phase.kind=kind;}
+            if(kind!=phase.kind || Time.frameCount-phase.seen>2) {phase.start=MercyArt.PlayTime;phase.kind=kind;}
             phase.seen=Time.frameCount;
             var art=phase.art;
             float duration=kind==1?1.75f:kind==2?.56f:.52f;
-            float t=(Time.time-phase.start)/duration;
+            float t=(float)(MercyArt.PlayTime-phase.start)/duration;
             if(t>=1) {art.enabled=false;return;}
             var bounds=actor.bounds;
             var parent=root.transform.lossyScale;
@@ -75,6 +76,23 @@ namespace CupheadOnline.Sync
             return (kind&PlayerPresentation.Projectile)!=0 && owner>0 && owner<=3 && Pink &&
                 CharacterSelection.Custom((PlayerId)(owner-1));
         }
+        // Some flight drawings have the same bounds as the muzzle flash or
+        // explosion. Resolve the large cells by sprite name once, on either rig.
+        private static readonly Dictionary<Sprite,bool> largeCells=new Dictionary<Sprite,bool>();
+        private static bool LargeBullet(Sprite sprite)
+        {
+            bool bullet;
+            if(largeCells.TryGetValue(sprite,out bullet))return bullet;
+            string name=sprite.name;
+            bullet=(name.StartsWith("weapon_charge_",System.StringComparison.Ordinal) && name.Contains("_loop_")) ||
+                (name.StartsWith("spread_",System.StringComparison.Ordinal) && name.Contains("_idle_")) ||
+                name.StartsWith("weapon_wide_bullet_",System.StringComparison.Ordinal) ||
+                name.StartsWith("weapon_upshot_bullet_",System.StringComparison.Ordinal) ||
+                name.StartsWith("crack_bullet_",System.StringComparison.Ordinal);
+            if(largeCells.Count>=128)largeCells.Clear();
+            largeCells[sprite]=bullet;
+            return bullet;
+        }
         // The overlay is local. Do not recolor shared materials or upload a
         // guest's preferences, and don't draw through another player's menus.
         internal static bool Collect(SpriteRenderer body,Camera view,float alpha)
@@ -87,7 +105,8 @@ namespace CupheadOnline.Sync
             Vector3 cell=body.sprite.bounds.size,scale=body.transform.lossyScale;
             float x=Mathf.Abs(cell.x*scale.x),y=Mathf.Abs(cell.y*scale.y);
             float size=Mathf.Min(x,y);
-            if(size<2f || size>116f || Mathf.Max(x,y)>232f)return false;
+            // Lobber is 152x146, Spread is 182x182, a charged shot is 363x363.
+            if(size<2f || ((size>175f || Mathf.Max(x,y)>248f) && !LargeBullet(body.sprite)))return false;
             var p=view.WorldToScreenPoint(body.bounds.center);
             Rect viewport=view.pixelRect;
             if(p.x<viewport.xMin || p.y<viewport.yMin || p.x>=viewport.xMax || p.y>=viewport.yMax)return false;
@@ -98,7 +117,7 @@ namespace CupheadOnline.Sync
         internal static void Draw()
         {
             if(!Pink || recorded!=Time.frameCount || count==0 || Event.current.type!=EventType.Repaint ||
-                !NativeMenus.InLevel || LocalSettings.PartyPaused || Overlay.Visible || RoomPanel.Modal)return;
+                !NativeMenus.InLevel || CupheadTime.IsPaused() || LocalSettings.PartyPaused || Overlay.Visible || RoomPanel.Modal)return;
             if(halo==null) {
                 var data=new Color32[48*48];
                 for(int y=0;y<48;y++)for(int x=0;x<48;x++) {

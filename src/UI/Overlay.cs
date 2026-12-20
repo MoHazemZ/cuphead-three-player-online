@@ -66,7 +66,7 @@ namespace CupheadOnline.UI
         /// </summary>
         public static void SetGameCursorVisible(bool visible)
         {
-            bool aiming=LocalSettings.Aiming;
+            bool aiming=LocalSettings.PointerEnabled;
             bool show=!aiming && (visible || Visible || RoomPanel.Modal || LocalSettings.Open || PrivatePause.Open || NativeOnlineMenu.IsOpen || !Application.isFocused);
             if(Cursor.visible!=show)Cursor.visible=show;
             if(aiming && Cursor.lockState!=CursorLockMode.None)Cursor.lockState=CursorLockMode.None;

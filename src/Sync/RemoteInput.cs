@@ -16,7 +16,10 @@ namespace CupheadOnline.Sync
         public static readonly int[] AxisActions = { 0, 1, 22, 23 }; // MoveHorizontal, MoveVertical, MenuHorizontal, MenuVertical
 
         public uint Held;
-        public bool MouseAim;
+        // v11 uses 27 action bits. Keep the point and buttons in the same
+        // datagram and strip the two option bits before exposing held input.
+        private const uint DashWithAim=1u<<27, DashOnly=1u<<28, PointerFlags=DashWithAim|DashOnly;
+        public bool MouseAim, MouseDash;
         public Vector2 MouseViewport;
         public readonly byte[] Presses = new byte[ActionCount];
         public readonly float[] Axes = new float[AxisActions.Length];
@@ -29,14 +32,15 @@ namespace CupheadOnline.Sync
 
         public void Write(NetWriter w, byte[] counters = null)
         {
-            w.U32(Held);
+            bool point=MouseAim || MouseDash;
+            w.U32((Held & ~PointerFlags) | (MouseDash ? (MouseAim ? DashWithAim : DashOnly) : 0u));
             w.Bytes(counters ?? Presses, 0, ActionCount);
             for (int i = 0; i < Axes.Length; i++)
             {
                 w.I8((sbyte)Mathf.RoundToInt(Mathf.Clamp(Axes[i], -1f, 1f) * 127f));
             }
-            w.Bool(MouseAim);
-            if (MouseAim) { w.U16((ushort)Mathf.RoundToInt(Mathf.Clamp01(MouseViewport.x) * 65535f)); w.U16((ushort)Mathf.RoundToInt(Mathf.Clamp01(MouseViewport.y) * 65535f)); }
+            w.Bool(point);
+            if (point) { w.U16((ushort)Mathf.RoundToInt(Mathf.Clamp01(MouseViewport.x) * 65535f)); w.U16((ushort)Mathf.RoundToInt(Mathf.Clamp01(MouseViewport.y) * 65535f)); }
         }
 
         public void Read(NetReader r)
@@ -45,11 +49,16 @@ namespace CupheadOnline.Sync
             if(r.Remaining!=baseLength && r.Remaining!=baseLength+4)throw new FormatException("Invalid controller message length");
             byte aim=r.PeekU8(baseLength-1);
             if(aim>1 || r.Remaining!=baseLength+(aim==1?4:0))throw new FormatException("Invalid mouse aim payload");
-            Held = r.U32();
+            uint bits=r.U32();
+            uint mode=bits & PointerFlags;
+            if(mode==PointerFlags || (mode!=0 && aim==0))throw new FormatException("Invalid mouse dash flags");
+            Held=bits & ~PointerFlags;
             for (int i = 0; i < ActionCount; i++) Presses[i] = r.U8();
             for (int i = 0; i < Axes.Length; i++) Axes[i] = r.I8() / 127f;
-            MouseAim = r.Bool();
-            if (MouseAim) MouseViewport = new Vector2(r.U16() / 65535f, r.U16() / 65535f);
+            bool point=r.Bool();
+            MouseAim=point && mode!=DashOnly;
+            MouseDash=mode!=0;
+            MouseViewport=point ? new Vector2(r.U16() / 65535f, r.U16() / 65535f) : Vector2.zero;
         }
     }
 
@@ -112,7 +121,7 @@ namespace CupheadOnline.Sync
         public void Reset()
         {
             Latest.Held = 0;
-            Latest.MouseAim = false;
+            Latest.MouseAim = Latest.MouseDash = false;
             Array.Clear(Latest.Axes, 0, Latest.Axes.Length);
             frameLoop.Reset(Latest);
             fixedLoop.Reset(Latest);
@@ -299,14 +308,14 @@ namespace CupheadOnline.Sync
             {
                 released = true;
                 Remote.Latest.Held = 0;
-                Remote.Latest.MouseAim = false;
+                Remote.Latest.MouseAim = Remote.Latest.MouseDash = false;
                 Array.Clear(Remote.Latest.Axes, 0, Remote.Latest.Axes.Length);
             }
             if (hasRemoteThree && !releasedThree && thirdNow - lastInputTimeThree >= 0.25)
             {
                 releasedThree = true;
                 RemoteThree.Latest.Held = 0;
-                RemoteThree.Latest.MouseAim = false;
+                RemoteThree.Latest.MouseAim = RemoteThree.Latest.MouseDash = false;
                 Array.Clear(RemoteThree.Latest.Axes, 0, RemoteThree.Latest.Axes.Length);
             }
         }
@@ -459,22 +468,15 @@ namespace CupheadOnline.Sync
             if (!__result && TestDriver.KeyboardPulse > 0 && __instance is Rewired.Keyboard) __result = true;
         }
 
-        /// <summary>
-        /// A network player has no physical controller to lose. P2 counts as disconnected only while their link is
-        /// down: then the game's own "reconnect controller" prompt pauses the host's game (as in couch co-op), and
-        /// it dismisses itself and unpauses once they are back (ControllerDisconnectedPrompt.Update).
-        /// </summary>
+        // Only physical devices can cause Cuphead's controller prompt. A retained guest
+        // uses Intermission so the host can choose to continue without that guest.
         [HarmonyPatch(typeof(PlayerManager), "IsControllerDisconnected"), HarmonyPrefix]
         private static bool IsControllerDisconnected(PlayerId playerId, ref bool __result)
         {
-            if (RemoteInput.DriveHostPlayerTwo && playerId == PlayerId.PlayerTwo)
+            if ((RemoteInput.DriveHostPlayerTwo && playerId == PlayerId.PlayerTwo) ||
+                (RemoteInput.DriveHostPlayerThree && playerId == PlayerId.PlayerThree))
             {
-                __result = Session.Role == Role.Host && Session.Reconnecting && PlayerManager.Multiplayer;
-                return false;
-            }
-            if (RemoteInput.DriveHostPlayerThree && playerId == PlayerId.PlayerThree)
-            {
-                __result = Session.Role == Role.Host && Session.ThirdReconnecting && PlayerManager.DoesPlayerExist(PlayerId.PlayerThree);
+                __result = false;
                 return false;
             }
             return true;

@@ -26,7 +26,7 @@ namespace CupheadOnline.UI
         private static readonly VirtualPad keyboard = new VirtualPad(), blocked = new VirtualPad();
         private static Binding controls, display, pause, unequip;
         private static Binding zoomOut, zoomIn, zoomReset;
-        private static ConfigEntry<bool> custom, mouseAim, showCursor;
+        private static ConfigEntry<bool> custom, mouseAim, mouseDash, showCursor;
         internal static ConfigEntry<float> TeammateOpacity;
         internal static ConfigEntry<bool> LocalArrow;
         internal static ConfigEntry<int> ArrowSize, CrosshairSize;
@@ -45,10 +45,10 @@ namespace CupheadOnline.UI
         private static bool fullscreen, vsync;
         internal static bool Capturing { get { return capture != null || captureFrame == Time.frameCount; } }
         internal static bool Open { get { return page != Page.Closed; } }
-        internal static bool Aiming { get { return mouseAim!=null && mouseAim.Value && !Blocked &&
+        internal static bool PointerEnabled { get { return mouseAim!=null && (mouseAim.Value || mouseDash.Value) && !Blocked &&
             NativeMenus.InLevel && Level.Current!=null && Level.Current.playerMode==PlayerMode.Level &&
             !NativeMenus.BackContext && !SceneLoader.CurrentlyLoading; } }
-        internal static bool AimCursor { get { return Aiming && showCursor.Value; } }
+        internal static bool AimCursor { get { return PointerEnabled && showCursor.Value; } }
         internal static bool EscapeDown {get {return Input.GetKeyDown(KeyCode.Escape);}}
         internal static bool EscapeHeld {get {return Input.GetKey(KeyCode.Escape);}}
         internal static bool NativePauseDown {get {return EscapeDown && custom!=null && !custom.Value && !Blocked &&
@@ -95,6 +95,7 @@ namespace CupheadOnline.UI
             var config = Plugin.Instance.Config;
             custom = config.Bind("Local controls", "Use custom keyboard", false, "Use the F10 bindings for the local seat.");
             mouseAim = config.Bind("Local controls", "Aim at cursor", false, "Choose a shooting direction on foot. Planes use the original controls.");
+            mouseDash = config.Bind("Local controls", "Dash toward cursor", false, "On foot, dash left or right toward the mouse even while running the other way. Does not steer shots or planes.");
             TeammateOpacity=config.Bind("Local display","Teammate opacity",.4f,"Other characters opacity on this computer, from 0 to 1.");
             LocalArrow=config.Bind("Local display","Arrow below my character",true,"Mark the character controlled on this computer.");
             ArrowSize=config.Bind("Local display","Player marker size",52,"Arrow height in pixels (24 to 120).");
@@ -139,13 +140,14 @@ namespace CupheadOnline.UI
         }
         internal static void SampleAim(PadState pad)
         {
-            pad.MouseAim = false;
-            if (!Aiming || Screen.width < 1 || Screen.height < 1) return;
+            pad.MouseAim = pad.MouseDash = false;
+            if (!PointerEnabled || Screen.width < 1 || Screen.height < 1) return;
             Rect area;
             Vector2 point=AimPoint(out area);
             if(area.width<=0 || area.height<=0)return;
             pad.MouseViewport = new Vector2((point.x-area.x)/area.width,(point.y-area.y)/area.height);
-            pad.MouseAim = true;
+            pad.MouseAim = mouseAim.Value;
+            pad.MouseDash = mouseDash.Value;
         }
         private static void SampleKeyboard()
         {
@@ -224,12 +226,45 @@ namespace CupheadOnline.UI
                 default:return key;
             }
         }
-        internal static bool PartyPaused {get {return mask!=0 || Intermission.Holding || PrivatePause.Open || Open;}}
+        internal static bool SharedPause {get {return mask!=0 || Intermission.Holding;}}
+        internal static bool PartyPaused {get {return SharedPause || PrivatePause.Open || Open;}}
         private static void Freeze(bool value)
         {
-            if (value && !ownsFreeze && PauseManager.state == PauseManager.State.Unpaused)
-            { PauseManager.Pause(); ownsFreeze = true; }
-            if (!value && ownsFreeze) { ownsFreeze = false; PauseManager.Unpause(); }
+            // PrivatePause opens the native card immediately, bypassing the game's
+            // OnPauseSound coroutine. Apply the same mix once per shared pause.
+            // AudioSync delivers these calls to the guests with the world pause.
+            if (value && PauseManager.state == PauseManager.State.Unpaused)
+            {
+                // The native join banner may have just released its own freeze.
+                if (!ownsMix && !SceneLoader.CurrentlyLoading && (NativeMenus.InLevel || Map.Current != null))
+                {
+                    PauseMix(true);
+                    ownsMix = true;
+                }
+                PauseManager.Pause();
+                ownsFreeze = true;
+            }
+            if (!value && ownsFreeze)
+            {
+                ownsFreeze = false;
+                if (ownsMix) { ownsMix = false; PauseMix(false); }
+                PauseManager.Unpause();
+            }
+        }
+        private static bool ownsMix;
+        internal static void PauseMix(bool paused)
+        {
+            if (paused)
+            {
+                AudioManager.HandleSnapshot(AudioManager.Snapshots.Paused.ToString(), .15f);
+                AudioManager.PauseAllSFX();
+            }
+            else
+            {
+                if (!SceneLoader.CurrentlyLoading)
+                    AudioManager.SnapshotReset(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, .1f);
+                AudioManager.UnpauseAllSFX();
+            }
         }
         internal static void SendMask(Connection connection)
         {
@@ -249,7 +284,7 @@ namespace CupheadOnline.UI
             if(Session.Role!=Role.Host)return;
             bool live=NativeMenus.InLevel && !SceneLoader.CurrentlyLoading && Level.Current.Started && !Level.Current.Ending;
             Intermission.Tick(Time.realtimeSinceStartup,mask,live,HostSync.CurrentSerial);
-            Freeze(mask!=0 || Intermission.Holding);
+            Freeze(SharedPause);
         }
         internal static void ReceiveMask(int value) { mask = value & 7; }
         internal static void ClientConnected()
@@ -365,7 +400,8 @@ namespace CupheadOnline.UI
                 {
                     custom.Value=GUILayout.Toggle(custom.Value,"Use custom keyboard and mouse bindings");
                     mouseAim.Value=GUILayout.Toggle(mouseAim.Value,"Aim weapons at cursor");
-                    GUILayout.Label("On foot only. Stop or hold Lock to fire behind you.");
+                    mouseDash.Value=GUILayout.Toggle(mouseDash.Value,"Dash toward cursor");
+                    GUILayout.Label("On foot, the mouse picks the dash direction. Run controls stay the same.");
                     showCursor.Value=GUILayout.Toggle(showCursor.Value,"Show aim cursor");
                     scroll=GUILayout.BeginScrollView(scroll);
                     SizeSlider("Crosshair",CrosshairSize,16);
@@ -386,7 +422,7 @@ namespace CupheadOnline.UI
                     SizeSlider("Crosshair",CrosshairSize,16);
                     GUILayout.BeginHorizontal(); GUILayout.Label("Resolution"); width=GUILayout.TextField(width,5); GUILayout.Label("×"); height=GUILayout.TextField(height,5); GUILayout.EndHorizontal();
                     GUILayout.Label("Mercy on your screen");
-                    PinkShots.Value=GUILayout.Toggle(PinkShots.Value,"Pink projectile glow");
+                    PinkShots.Value=GUILayout.Toggle(PinkShots.Value,"Pink projectile glow (auto-saved)");
                     MercyEnergy.Value=GUILayout.Toggle(MercyEnergy.Value,"Entrance, death and revival effects");
                     GUILayout.Label("Other players - only on your screen");
                     HideTeammates.Value=GUILayout.Toggle(HideTeammates.Value,"Hide teammates");
@@ -397,7 +433,7 @@ namespace CupheadOnline.UI
                     OpacityField("Friends' bullet opacity",TeammateShotOpacity,ref shotPercent);
                     GUILayout.Label("Your own character, shots and enemy attacks stay visible.");
                     fullscreen=GUILayout.Toggle(fullscreen,"Fullscreen"); vsync=GUILayout.Toggle(vsync,"VSync");
-                    if (GUILayout.Button("Apply display settings"))
+                    if (GUILayout.Button("Apply resolution, fullscreen and VSync"))
                     {
                         int w,h;
                         if (int.TryParse(width,out w) && int.TryParse(height,out h) && ValidSize(w,h))

@@ -39,6 +39,18 @@ namespace CupheadOnline.Sync
             return frames.TryGetValue(key, out art) && art != null;
         }
 
+        // Two back-facing idle strips include walking poses and a turn to a
+        // different direction. Keep both soles down and the same view through
+        // the loop. Do this before resolving aliases for the other rig.
+        private static void SetStandingPose(string direction,int from,int to)
+        {
+            string key="cuphead_world_map_"+direction+"_idle_000";
+            Sprite old,pose;
+            if (!frames.TryGetValue(key+from,out old) || !frames.TryGetValue(key+to,out pose)) return;
+            frames[key+from]=pose;
+            UnityEngine.Object.Destroy(old);
+        }
+
         // In the DLC swap intro the departing character is baked into the portal.
         // Keep Mercy's hand in the opening, then close it along the native sprite's
         // measured path. The shatter effect starting at 0065 still belongs to the game.
@@ -99,6 +111,11 @@ namespace CupheadOnline.Sync
                     sprite.name = "Rose_" + f[0];
                     frames.Add(f[0], sprite);
                 }
+                SetStandingPose("up",4,2);
+                SetStandingPose("up",5,1);
+                SetStandingPose("diag_up",1,3);
+                SetStandingPose("diag_up",2,3);
+                SetStandingPose("diag_up",5,4);
                 AddPortalFrames();
                 foreach (string line in File.ReadAllLines(Path.Combine(dir, "aliases.tsv")))
                 {

@@ -286,6 +286,7 @@ namespace CupheadOnline.Sync
         public static void OnSessionEnded()
         {
             if (!Mirroring) return;
+            AudioSync.RestorePause(false);
             Mirroring = false;
             RemoteInput.BlockLocalGame = false;
             ClearMirror();
@@ -551,6 +552,7 @@ namespace CupheadOnline.Sync
             if (serial == 0 || string.IsNullOrEmpty(scene) || r.Remaining != 0)
                 throw new FormatException("Invalid scene");
             if (!waitingForScene && (Loading || previousView!=null) && serial == targetSerial && scene == targetScene) return;
+            bool joining=waitingForScene;
             waitingForScene=false;
             attempts=requests=0;retryAt=Time.realtimeSinceStartup;requestAt=retryAt+7f;
             targetSerial = serial;
@@ -561,6 +563,7 @@ namespace CupheadOnline.Sync
             {
                 // A second guest's arrival broadcasts Scene to the first one.
                 // Only a reconnect is rebuilding behind the previous picture.
+                if (joining) AudioSync.RestorePause(UI.LocalSettings.SharedPause);
                 if (previousView != null) previousView.SameScene = true;
                 loadPending = false;
                 if(previousView==null)SendReady();
@@ -582,6 +585,7 @@ namespace CupheadOnline.Sync
             {
                 try { SceneLoader.SetCurrentLevel((Levels)targetLevel); } catch { }
                 try { Level.SetCurrentMode((Level.Mode)targetMode); } catch { }
+                AudioSync.RestorePause(false);
                 PauseManager.Reset();
                 AllowSceneLoad = true;
                 SceneLoader.LoadScene(targetScene, SceneLoader.Transition.Fade, SceneLoader.Transition.Fade, SceneLoader.Icon.Hourglass);
@@ -621,6 +625,7 @@ namespace CupheadOnline.Sync
             LoadedScene = scene.name;
             Loading = false;
             AudioSync.FlushWaiting(LoadedSerial);
+            if (UI.LocalSettings.SharedPause) AudioSync.RestorePause(true);
             SendReady();
             Plugin.Log.LogInfo("Mirroring host scene " + scene.name);
         }
